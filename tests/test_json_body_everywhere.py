@@ -110,7 +110,7 @@ _CASES: dict[str, tuple[str, _Call, Any]] = {
     "gprofiler": (
         "gprofiler",
         lambda m, c: m.go_enrichment(c, ["AT1G01010"], "arabidopsis_thaliana"),
-        {"result": []},
+        {"result": [], "meta": {"genes_metadata": {"failed": []}}},
     ),
     "jaspar": (
         "jaspar",

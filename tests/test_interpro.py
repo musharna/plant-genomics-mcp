@@ -452,3 +452,28 @@ async def test_a_page_with_unreadable_rows_is_refused_not_shortened(
         ("cd05157", [{"start": 38, "end": 336}])
     ]
     assert len(httpx_mock.get_requests()) == 3
+
+
+@pytest.mark.asyncio
+async def test_a_next_link_off_the_interpro_api_is_not_followed(httpx_mock: HTTPXMock) -> None:
+    """``next`` is fetched as given, so a page naming another host (or scheme)
+    would send the next request there and merge its rows into the answer.
+    Such a page is unreadable: asked once more, then an outage, and the foreign
+    URL is never requested. Positive control: a ``next`` on InterPro's own API
+    is followed and its rows merged."""
+    foreign = {**_PAGE, "next": "http://evil.example/steal"}
+    httpx_mock.add_response(url=_URL, json=foreign)
+    httpx_mock.add_response(url=_URL, json=foreign)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError, match="next"):
+            await interpro.lookup_by_uniprot(client, "Q9SZ92")
+    assert not httpx_mock.get_requests(url="http://evil.example/steal")
+
+    other = f"{interpro.BASE_URL}/interpro/api/entry/all/protein/uniprot/Q9SZ93/"
+    own_next = f"{other}?page=2"
+    httpx_mock.add_response(url=other, json={**_PAGE, "count": 4, "next": own_next})
+    httpx_mock.add_response(url=own_next, json={**_PAGE, "count": 4})
+    async with httpx.AsyncClient() as client:
+        r = await interpro.lookup_by_uniprot(client, "Q9SZ93")
+    assert r["domain_count"] == 4
+    assert len(r["domains"]) == 4

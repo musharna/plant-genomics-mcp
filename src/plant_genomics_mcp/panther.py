@@ -179,6 +179,7 @@ async def lookup_locus(
                 f"PANTHER geneinfo answered without mapped_genes or unmapped_list "
                 f"({str(body)[:120]}); this is not an unmapped gene"
             )
+        _release(search)  # the stated release too: read after the store, it was not
         _CACHE.set(key, body)
         cached = body
     search = cached.get("search") or {}

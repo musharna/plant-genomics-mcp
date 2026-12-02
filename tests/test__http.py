@@ -751,6 +751,67 @@ async def test_unparseable_retry_after_falls_back_to_the_backoff(
 
 
 @pytest.mark.asyncio
+async def test_a_body_that_fails_to_decode_is_a_typed_upstream_fault(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A body sent as gzip that is not gzip raised ``httpx.DecodingError`` out of
+    the streamed read, past the typed envelope, with no retry: it is a sibling
+    of ``TransportError`` under ``RequestError``, not a subclass. It is retried
+    like a transport failure and, once the budget is spent, raised as
+    ``UpstreamUnavailableError`` naming it."""
+    import gzip
+
+    sleeps = _record_sleeps(monkeypatch)
+    calls = 0
+
+    def corrupt(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, headers={"Content-Encoding": "gzip"}, content=b"not gzip")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(corrupt)) as client:
+        with pytest.raises(UpstreamUnavailableError, match=r"DecodingError"):
+            await _http.request_with_retry(client, "GET", "https://example.test/gz", service="ex")
+    assert calls == 3, calls
+    assert sleeps == [1.0, 2.0], sleeps
+
+    # Positive control: a body that is gzip is decoded and returned.
+    def good(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, headers={"Content-Encoding": "gzip"}, content=gzip.compress(b'{"ok": true}')
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(good)) as client:
+        resp = await _http.request_with_retry(
+            client, "GET", "https://example.test/gz", service="ex"
+        )
+    assert resp.json() == {"ok": True}
+
+
+@pytest.mark.parametrize(
+    ("header", "expected"),
+    [("nan", 1.0), ("-100", 1.0), ("NaN", 1.0), ("2", 2.0)],
+    ids=["nan", "negative", "nan-mixed-case", "valid-control"],
+)
+@pytest.mark.asyncio
+async def test_retry_after_that_is_not_a_wait_falls_back_to_the_backoff(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch, header: str, expected: float
+) -> None:
+    """``float()`` parses "nan" and "-100", but neither is a wait: NaN reached
+    ``asyncio.sleep`` (ValueError: Invalid delay, a raw error past the typed
+    envelope) and a negative one retried at once. Both take the backoff; a
+    real header ("2") is still honoured exactly."""
+    sleeps = _record_sleeps(monkeypatch)
+    url = "https://example.test/retry-after-nan"
+    httpx_mock.add_response(url=url, status_code=503, headers={"Retry-After": header})
+    httpx_mock.add_response(url=url, json={"ok": True})
+    async with httpx.AsyncClient() as client:
+        resp = await _http.request_with_retry(client, "GET", url, service="example")
+    assert resp.json() == {"ok": True}
+    assert sleeps == [expected], sleeps
+
+
+@pytest.mark.asyncio
 async def test_size_cap_is_inclusive_at_the_boundary(
     httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:

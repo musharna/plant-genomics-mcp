@@ -544,6 +544,50 @@ async def test_blast_semaphore_caps_concurrent_at_two(
     assert peak >= 2, f"semaphore unused — got peak={peak}, expected at least 2"
 
 
+def test_blast_cap_works_on_a_second_event_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The cap was a module-level ``asyncio.Semaphore``, which binds to the first
+    loop that waits on it: a second ``asyncio.run`` (a restarted host loop, the
+    next test) raised ``RuntimeError: ... is bound to a different event loop``
+    for any call that had to queue. Each loop now gets its own cap
+    (``_http.UpstreamLimit``), still holding the in-flight count to two."""
+    peaks: list[int] = []
+    in_flight = 0
+
+    async def slow_submit(*_args: object, **_kwargs: object) -> tuple[str, int]:
+        nonlocal in_flight
+        in_flight += 1
+        peaks.append(in_flight)
+        try:
+            await _REAL_ASYNCIO_SLEEP(0.02)
+        finally:
+            in_flight -= 1
+        return ("RIDLOOP", 0)
+
+    async def fast_poll(*_args: object, **_kwargs: object) -> str:
+        return "READY"
+
+    async def fast_fetch(*_args: object, **_kwargs: object) -> str:
+        return RESULT_REPORT
+
+    monkeypatch.setattr(blast, "submit", slow_submit)
+    monkeypatch.setattr(blast, "poll_status", fast_poll)
+    monkeypatch.setattr(blast, "fetch_result", fast_fetch)
+
+    async def three_at_once() -> list[dict]:
+        async with httpx.AsyncClient() as client:
+            return await asyncio.gather(
+                *[
+                    blast.blast_sequence(client, "MNSAKQ", program="blastp", max_wait=10.0)
+                    for _ in range(3)
+                ]
+            )
+
+    for _ in range(2):  # two loops, each with a call that has to queue
+        results = asyncio.run(three_at_once())
+        assert [r["rid"] for r in results] == ["RIDLOOP"] * 3
+    assert max(peaks) == blast.MAX_CONCURRENT_BLAST, peaks
+
+
 # ---------- live integration (real-execution check) ----------
 
 

@@ -36,6 +36,7 @@ from plant_genomics_mcp import __version__, _http, cache, organisms, validators
 from plant_genomics_mcp.errors import (
     NotFoundError,
     OrganismNotSupported,
+    UpstreamUnavailableError,
 )
 
 BASE_URL = "https://bar.utoronto.ca/api"
@@ -205,7 +206,7 @@ async def gene_summary(
         )
     row = results[0]
     if not isinstance(row, list) or len(row) <= _GI_TAIR_SHORT:
-        raise NotFoundError(
+        raise UpstreamUnavailableError(
             f"BAR /thalemine/gene_information/{locus}: malformed row "
             f"({type(row).__name__} of len {len(row) if hasattr(row, '__len__') else '?'})"
         )

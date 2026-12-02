@@ -1,8 +1,8 @@
 name: docker
 
 # Builds and pushes the MCP server image to GHCR.
-#   - on push to main: tags `:edge`
-#   - on release published: tags `:vX.Y.Z` + `:vX.Y` + `:latest` (canonical)
+#   - on push to main: tags `:main` (type=ref ignores `value=edge`)
+#   - on release published: tags `:X.Y.Z` + `:X.Y` + `:latest` (canonical)
 #   - on push of tag `v*.*.*`: same tags (fallback — see release runbook below)
 # Multi-arch (linux/amd64, linux/arm64) for client portability.
 #

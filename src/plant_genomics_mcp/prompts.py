@@ -18,8 +18,8 @@ Three prompts ship:
   * ``biological_context``  — args: ``locus`` (required), ``organism``
     (opt), ``top_n`` (opt, default 10). Chains homology (Gramene) →
     pathways (KEGG) → interactions (STRING) → coexpression (ATTED-II);
-    KEGG + ATTED steps are skipped automatically for non-Arabidopsis
-    organisms.
+    the KEGG and ATTED steps are each skipped for an organism that backend
+    does not cover.
 
 Why prompts (vs. just describing the chain in a tool docstring):
 prompts/list is the discoverable surface clients use to populate a
@@ -27,8 +27,8 @@ slash-command menu — bundling the chain into a named prompt makes the
 workflow one selection deep instead of forcing the user to remember the
 ordering.
 
-Wiring sits in ``server.py``: ``@server.list_prompts()`` returns
-``PROMPTS``, ``@server.get_prompt()`` dispatches via ``get_prompt``.
+Wiring sits in ``server.py``: ``_list_prompts`` returns
+``PROMPTS``, ``_get_prompt`` dispatches via ``get_prompt``.
 """
 
 from __future__ import annotations
@@ -68,8 +68,7 @@ PROMPTS: list[types.Prompt] = [
                 description=(
                     f"Plant organism (default {DEFAULT_ORGANISM}). Accepts "
                     "canonical slug, scientific name, common name, or NCBI "
-                    "taxid. Used for ensembl_plants_lookup_locus, "
-                    "get_gene_xrefs, and locus_literature."
+                    "taxid. Passed to every step of the chain."
                 ),
                 required=False,
             ),
@@ -102,13 +101,11 @@ PROMPTS: list[types.Prompt] = [
         name=BIOLOGICAL_CONTEXT,
         description=(
             "Build a biological-context profile for a plant locus by "
-            "chaining homology (Gramene) → pathways (KEGG, Arabidopsis "
-            "only) → interactions (STRING) → coexpression (ATTED-II, "
-            "Arabidopsis only). Cross-references the result lists to "
-            "surface high-confidence functional partners. For "
-            "non-Arabidopsis organisms, KEGG + ATTED steps are omitted "
-            "automatically because those backends only ship Arabidopsis "
-            "data — the chain still runs Gramene + UniProt + STRING."
+            "chaining homology (Gramene) → pathways (KEGG) → interactions "
+            "(STRING) → coexpression (ATTED-II). Cross-references the result "
+            "lists to surface high-confidence functional partners. The KEGG "
+            "and ATTED-II steps are each left out for an organism that backend "
+            "does not cover; the chain still runs Gramene + UniProt + STRING."
         ),
         arguments=[
             types.PromptArgument(
@@ -123,8 +120,8 @@ PROMPTS: list[types.Prompt] = [
                 description=(
                     f"Plant organism (default {DEFAULT_ORGANISM}). Accepts "
                     "canonical slug, scientific name, common name, or NCBI "
-                    "taxid. For arabidopsis_thaliana the full 5-step chain "
-                    "runs; for other organisms KEGG + ATTED are skipped."
+                    "taxid. KEGG and ATTED-II steps run only for organisms "
+                    "those backends cover."
                 ),
                 required=False,
             ),
@@ -159,7 +156,8 @@ def _render_analyze_locus(locus: str, organism: str | int) -> str:
         "length, recommended name).\n"
         f"4. `locus_literature` with locus={locus!r}, organism={canonical!r}, size=10 "
         "— pull recent Europe PMC articles citing this locus.\n"
-        f"5. `locus_go_annotations` with locus={locus!r} — list GO term annotations "
+        f"5. `locus_go_annotations` with locus={locus!r}, organism={canonical!r} — list "
+        "GO term annotations "
         "(molecular_function / biological_process / cellular_component).\n"
         "\n"
         "Then summarize: what is this gene, what does its product do, where is it "
@@ -232,7 +230,8 @@ def _render_biological_context(locus: str, organism: str | int, top_n: int) -> s
     )
     if has_atted:
         steps.append(
-            f"`atted_coexpression` with locus={locus!r}, top_n={top_n} — "
+            f"`atted_coexpression` with locus={locus!r}, organism={canonical!r}, "
+            f"top_n={top_n} — "
             "fetch co-expression neighbors from ATTED-II."
         )
     numbered = "".join(f"{i}. {step}\n" for i, step in enumerate(steps, 1))

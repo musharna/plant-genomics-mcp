@@ -48,13 +48,25 @@ from plant_genomics_mcp.errors import PlantGenomicsError
 
 MAX_BATCH = 50  # bound the wire payload; matches Ensembl's documented limit
 
+
 # Cap concurrent per-locus fan-out (env-tunable). 8 keeps a full 50-locus
 # two-stage batch well under httpx's default 100-connection pool and polite to
 # upstreams, while still overlapping most of the latency.
-try:
-    _CONCURRENCY = int(os.environ.get("PLANT_GENOMICS_MCP_BATCH_CONCURRENCY", "8"))
-except ValueError:
-    _CONCURRENCY = 8
+def _concurrency_from_env(raw: str | None) -> int:
+    """Parse ``PLANT_GENOMICS_MCP_BATCH_CONCURRENCY``; refuse a value below 1.
+
+    ``Semaphore(0)`` would make every batch wait forever, and a negative value
+    raises only at the first batch call, so both stop the server at import."""
+    try:
+        n = int(raw) if raw else 8
+    except ValueError:
+        return 8
+    if n < 1:
+        raise ValueError(f"PLANT_GENOMICS_MCP_BATCH_CONCURRENCY must be >= 1, got {raw!r}")
+    return n
+
+
+_CONCURRENCY = _concurrency_from_env(os.environ.get("PLANT_GENOMICS_MCP_BATCH_CONCURRENCY"))
 
 
 def _bound(loci: list[str]) -> list[str]:

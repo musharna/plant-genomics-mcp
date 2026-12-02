@@ -171,6 +171,8 @@ async def test_gene_summary_empty_results(httpx_mock: HTTPXMock) -> None:
 
 @pytest.mark.asyncio
 async def test_gene_summary_malformed_row(httpx_mock: HTTPXMock) -> None:
+    """A row too short to read is an upstream shape fault, not "no such gene":
+    reporting it as NotFoundError told a caller the locus does not exist."""
     httpx_mock.add_response(
         url="https://bar.utoronto.ca/api/thalemine/gene_information/AT1G01010",
         json={"wasSuccessful": True, "results": [["AT1G01010", "short"]]},
@@ -180,7 +182,7 @@ async def test_gene_summary_malformed_row(httpx_mock: HTTPXMock) -> None:
         json=_GAIA_OK,
     )
     async with httpx.AsyncClient() as client:
-        with pytest.raises(NotFoundError, match="malformed row"):
+        with pytest.raises(UpstreamUnavailableError, match="malformed row"):
             await bar.gene_summary(client, "AT1G01010")
 
 

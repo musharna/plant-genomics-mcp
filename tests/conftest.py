@@ -114,16 +114,26 @@ def _record_the_live_gate(record_testsuite_property: Callable[[str, object], Non
     )
 
 
+_DESELECTED = pytest.StashKey[bool]()
+
+
+def pytest_deselected(items: list[pytest.Item]) -> None:
+    """Note that this run is a subset (``-k``, ``-m``, ``--lf``, ``--deselect``)."""
+    if items:
+        items[0].config.stash[_DESELECTED] = True
+
+
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     """On a run of the whole suite, fail if a tool's answers were never checked.
 
     A check that never engaged reads the same as a check that passed. A
-    subset run (one file, a node id, mutmut's per-mutant runs) is not
-    expected to reach every tool, so this only applies to a run of tests/.
+    subset run (one file, a node id, a ``-k``/``-m``/``--lf`` selection,
+    mutmut's per-mutant runs) is not expected to reach every tool, so this
+    only applies to a run of all of tests/.
     """
     tests_dir = Path(__file__).parent.resolve()
     args = [Path(a).resolve() for a in session.config.args]
-    if args != [tests_dir] or exitstatus != 0:
+    if args != [tests_dir] or exitstatus != 0 or session.config.stash.get(_DESELECTED, False):
         return
     targets, _ = output_contract.dispatch_targets()
     unseen = sorted(set(targets) - set(output_contract.validated_calls))

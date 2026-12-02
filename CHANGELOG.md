@@ -2,6 +2,83 @@
 
 ## Unreleased
 
+- **A `Retry-After` of `nan` or a negative number takes the backoff.**
+  `float()` parses both, so `nan` reached `asyncio.sleep` and failed the call
+  with a raw `ValueError` instead of retrying, and a negative value retried at
+  once with no wait. Both now wait the normal backoff.
+
+- **A body that fails to decode is an upstream fault, retried and typed.** A
+  response labeled `Content-Encoding: gzip` whose body is not gzip raised a raw
+  `httpx.DecodingError` on the first attempt, outside `PlantGenomicsError`, so
+  a batch call aborted. It is now retried like a dropped connection and, once
+  the retries are spent, raised as `UpstreamUnavailableError`.
+
+- **The two-search BLAST cap works on every event loop.** It was a
+  module-level `asyncio.Semaphore`, which binds to the first loop that waits
+  on it, so after a host restarted its loop any BLAST call that had to queue
+  failed with `RuntimeError: ... bound to a different event loop`. The cap is
+  now kept per loop (`_http.UpstreamLimit`), still two searches at a time.
+
+- **`panther_family` no longer caches an answer whose release it cannot
+  read.** The stated release was checked after the answer was stored, so an
+  unusable `product.version` failed every call for the cache lifetime without
+  asking PANTHER again. It is checked before the store now.
+
+- **The `analyze_locus` and `biological_context` prompts pass the organism to
+  every tool that takes one.** The GO step of `analyze_locus` and the ATTED-II
+  step of `biological_context` named only the locus, although the prompt says
+  to pass the same organism to each, so for a non-Arabidopsis gene those tools
+  fell back to their Arabidopsis default.
+
+- **`locus_plant_ontology` upper-cases an AGI, as the other locus tools do.**
+  Planteome's transcript-label match is case-sensitive, so a lowercase AGI
+  answered with fewer annotations and no sign of it (live: `at5g16970` 31,
+  `AT5G16970` 37). The answer now echoes the AGI upper-cased.
+
+- **`go_enrichment` refuses an answer that does not list the genes g:Profiler
+  could not map.** Without `meta.genes_metadata.failed` the tool reported
+  every gene as mapped. Such an answer is now `UpstreamUnavailableError`
+  (every live answer carries the list, empty when no gene failed).
+
+- **`pytest -k`, `-m` and `--lf` runs exit 0 when their tests pass.** The
+  suite-wide check that every tool's answers were schema-checked ran on any
+  selection, because a selection has the same arguments as a whole-suite run,
+  and failed it. It now skips a run that deselected tests.
+
+- **`gene_tree_members` refuses a `gene_tree_id` with a trailing newline.**
+  The id pattern ended in `$`, which accepts one, so the id reached httpx
+  and failed as a raw `InvalidURL` with no error class. It is now refused
+  before any request, as a malformed id.
+
+- **Tool, prompt and resource text that contradicted the code is corrected.**
+  `consensus_homologs` dedupes on UniProt accession, not a locus token; the
+  `biological_context` prompt no longer says KEGG and ATTED-II are
+  Arabidopsis-only (each runs for the organisms it covers); the coverage
+  resource no longer points at a `resolve_organism` tool that does not exist;
+  `blast_sequence`'s `poll_interval` is refused below 60 s, not clamped.
+
+- **Docs and metadata state the current counts and settings.** CITATION.cff
+  and .zenodo.json said 50 and 56 tools over 23 backends (58 over 24);
+  `docs/reference.md` listed a `PLANT_GENOMICS_MCP_BLAST_CONCURRENCY` setting
+  nothing reads (the cap is a constant, 2) and left out
+  `PLANT_GENOMICS_MCP_BATCH_CONCURRENCY` and
+  `PLANT_GENOMICS_MCP_MAX_RESPONSE_BYTES`, which are read; CONTRIBUTING.md
+  and SECURITY.md carried 11- and 23-backend counts and an old CI matrix.
+
+- **InterPro paging follows only links on InterPro's own API.**
+  `interpro_domains` fetched each page's `next` link as given, so a page naming
+  another host or scheme would have sent the next request there and merged its
+  rows. A `next` off `https://www.ebi.ac.uk/interpro/api/` is now an unreadable
+  page (an outage once retried), as AraGWAS and UniProt already do.
+
+- **`PLANT_GENOMICS_MCP_BATCH_CONCURRENCY` below 1 stops the server at
+  startup.** `0` built `Semaphore(0)`, so every batch call waited forever, and
+  a negative value failed only at the first batch call.
+
+- **A malformed BAR row is an outage, not "no such gene".** `bar_gene_summary`
+  raised `NotFoundError` for a `gene_information` row too short to read, which
+  told a caller the locus does not exist. It is now `UpstreamUnavailableError`.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a

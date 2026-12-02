@@ -156,6 +156,20 @@ async def test_a_malformed_id_never_reaches_the_wire() -> None:
             await ensembl_plants.gene_tree_members(client, "EPlGT0094/../x")
 
 
+@pytest.mark.asyncio
+async def test_a_trailing_newline_is_a_malformed_id(httpx_mock: HTTPXMock) -> None:
+    """The id regex ended in ``$``, which matches before a trailing newline (the
+    case validators.py anchors with ``\\Z`` against), so ``TREE_ID + "\\n"``
+    passed and reached httpx as a raw InvalidURL. It is refused before the
+    wire; the same id without the newline is the positive control."""
+    httpx_mock.add_response(url=TREE_URL, json=_tree())
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(NotFoundError, match="invalid gene_tree_id"):
+            await ensembl_plants.gene_tree_members(client, TREE_ID + "\n")
+        ok = await ensembl_plants.gene_tree_members(client, TREE_ID)
+    assert ok["total"] == 5
+
+
 @pytest.mark.skipif(
     os.environ.get("PLANT_GENOMICS_MCP_LIVE") != "1",
     reason="set PLANT_GENOMICS_MCP_LIVE=1 to hit rest.ensembl.org",

@@ -194,6 +194,24 @@ async def test_an_unusable_stated_release_raises(httpx_mock: HTTPXMock, product)
     assert r["upstream_version"] == "19"
 
 
+@pytest.mark.asyncio
+async def test_an_unusable_release_is_not_cached(httpx_mock: HTTPXMock) -> None:
+    """The release was read after the body was stored, so a body with an
+    unusable ``product`` was served back as the same error for the whole TTL
+    without asking PANTHER again — the #96 failure the comment above the
+    store says was fixed. The next call now asks again and gets the answer."""
+    bad = {"search": {"product": {"version": True}, "mapped_genes": {}}}
+    good = {"search": {"product": {"version": "19"}, "mapped_genes": {}}}
+    httpx_mock.add_response(url=_URL, json=bad)
+    httpx_mock.add_response(url=_URL, json=good)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(PlantGenomicsError, match=r"PANTHER geneinfo product"):
+            await panther.lookup_locus(client, "AT1G01060", "arabidopsis")
+        r = await panther.lookup_locus(client, "AT1G01060", "arabidopsis")
+    assert r["upstream_version"] == "19"
+    assert len(httpx_mock.get_requests(url=_URL)) == 2
+
+
 @live_only
 @pytest.mark.asyncio
 async def test_live_arabidopsis_family() -> None:

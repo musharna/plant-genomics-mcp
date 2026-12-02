@@ -359,7 +359,8 @@ async def region_query(
     }
 
 
-GENE_TREE_ID_RE = re.compile(r"^EPlGT\d{14}$")
+# ``\Z``, not ``$``: ``$`` also matches before a trailing newline (validators.py).
+GENE_TREE_ID_RE = re.compile(r"^EPlGT\d{14}\Z")
 # An unknown tree is `400 {"error":"No GeneTree found for ID ..."}` (live,
 # 2026-09-25): no "not found" in it, so the module pattern misses it. By
 # member (live, 2026-10-16) an unknown id is "Unable to find given object: X",

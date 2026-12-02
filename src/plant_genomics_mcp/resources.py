@@ -18,13 +18,13 @@ Four resources, all derived from in-process state:
                                       the catalog in ``server.py``'s module
                                       docstring but in a parseable form.
   * ``pgmcp://organisms/coverage``  — markdown table of the full 12-organism
-                                      × 8-backend coverage matrix. Lets a
+                                      × 9-slot coverage matrix. Lets a
                                       client introspect supported coverage
                                       in one read instead of probing
-                                      ``resolve_organism`` per organism.
+                                      each tool per organism.
 
-Wiring sits in ``server.py``: ``@server.list_resources()`` returns
-``RESOURCES``, ``@server.read_resource()`` dispatches to ``read_resource``.
+Wiring sits in ``server.py``: ``_list_resources`` returns
+``RESOURCES``, ``_read_resource`` dispatches to ``read_resource``.
 
 Why a separate module: keeps the server file focused on tool dispatch,
 makes the URI → payload mapping unit-testable without spinning up MCP,
@@ -116,8 +116,7 @@ RESOURCES: list[types.Resource] = [
             "(ncbi_taxid, ensembl, phytozome, string, europe_pmc, kegg, atted, "
             "gprofiler, plantcyc). "
             "Missing slots render as em-dash. Lets a client introspect "
-            "coverage in one read instead of probing resolve_organism "
-            "per organism."
+            "coverage in one read instead of probing each tool per organism."
         ),
         mime_type="text/markdown",
     ),
@@ -329,8 +328,8 @@ def _backends_status_payload() -> list[dict[str, object]]:
             "base_url": blast.BASE_URL,
             "kind": "live",
             "subscription_gated": False,
-            # Concurrency-capped (NCBI etiquette, Wave B4); see
-            # PLANT_GENOMICS_MCP_BLAST_CONCURRENCY for the operator knob.
+            # Concurrency-capped (NCBI etiquette, Wave B4); a constant,
+            # blast.MAX_CONCURRENT_BLAST, not an operator knob.
             "concurrency_cap": blast.MAX_CONCURRENT_BLAST,
         },
         {

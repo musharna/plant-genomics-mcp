@@ -31,9 +31,11 @@ is available it will be released and the advisory disclosed.
 Understanding the attack surface helps scope reports.
 
 - **Outbound third-party calls.** The server makes outbound HTTPS requests to
-  **11 public bioinformatics APIs** — Ensembl Plants, Phytozome (JGI
-  BioMart), UniProtKB, Europe PMC, QuickGO, NCBI BLAST, Gramene, KEGG,
-  STRING-DB, ATTED-II, and BAR. By default **no credentials are sent** to any
+  **24 public bioinformatics APIs** — Ensembl Plants, Phytozome (JGI
+  BioMart), UniProt, Europe PMC, QuickGO, Planteome, PlantCyc/PMN,
+  g:Profiler, AlphaFold, PDBe, InterPro, JASPAR, ThaleMine, PANTHER, OrthoDB,
+  AraGWAS, 1001 Genomes, NCBI BLAST, Gramene, KEGG, STRING-DB, ATTED-II, BAR
+  and MaizeGDB. By default **no credentials are sent** to any
   of them; responses are untrusted upstream data. The optional
   `PLANT_GENOMICS_MCP_NCBI_EMAIL` is an etiquette contact string, not a secret.
 
