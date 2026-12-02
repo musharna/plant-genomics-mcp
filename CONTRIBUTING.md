@@ -1,7 +1,7 @@
 # Contributing
 
-Thanks for helping improve `plant-genomics-mcp` — an MCP server exposing 50
-tools across 23 live plant-genomics backends. Contributions are welcome:
+Thanks for helping improve `plant-genomics-mcp` — an MCP server exposing 58
+tools across 24 live plant-genomics backends. Contributions are welcome:
 bug fixes, new backends, new tools, and additions to the organism coverage
 matrix.
 
@@ -44,15 +44,16 @@ Coverage is gated: `[tool.coverage.report] fail_under = 92` in
 build if total coverage drops below 92%**. Measured total is ~94%, so there is
 a little slack — but new code should land with tests.
 
-Two optional test groups are gated behind environment variables and are **not**
-run in CI (live ones avoid upstream flakiness):
+Two optional test groups are gated behind environment variables. CI runs the
+stdio smoke on every PR; the live probes run in the nightly live workflow, not
+on PRs (upstreams are flaky):
 
 ```bash
-PLANT_GENOMICS_MCP_LIVE=1        .venv/bin/pytest -q   # adds live-network probes against the 11 backends
+PLANT_GENOMICS_MCP_LIVE=1        .venv/bin/pytest -q   # adds live-network probes against the 24 backends
 PLANT_GENOMICS_MCP_STDIO_SMOKE=1 .venv/bin/pytest -q   # adds a stdio init / tools/list smoke test
 ```
 
-CI runs the mocked suite + stdio smoke on Python 3.11 and 3.12. If you add or
+CI runs the mocked suite + stdio smoke on Python 3.11 through 3.14. If you add or
 change a backend, please run the live gate locally and (where relevant) the
 scientific-validation sweep:
 
@@ -62,10 +63,14 @@ scientific-validation sweep:
 
 ## Linting
 
-CI runs ruff exactly as:
+CI runs, in this order:
 
 ```bash
 .venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/mypy src/plant_genomics_mcp
+.venv/bin/mypy tests
+.venv/bin/python -m tests.perf.ratchet   # work counts must equal tests/perf/baseline.json
 ```
 
 Line length is 100, target version `py311` (see `[tool.ruff]` in
@@ -89,7 +94,11 @@ and run the `plant-genomics-mcp` entry point. The optional HTTP transport is
 
 Before opening a PR, confirm all of the following pass locally:
 
-- `ruff check .` is clean.
+- `ruff check .` and `ruff format --check .` are clean, and both `mypy` runs
+  above pass.
+- `python -m tests.perf.ratchet` reports every workload equal (or the baseline
+  was updated with `--update`, and `--allow-increase` for a rise, with the
+  reason in the PR).
 - `pytest -q --cov=src --cov-report=term` passes, including the **92% coverage
   floor** (new code comes with tests).
 - For user-facing changes, `CHANGELOG.md` is updated.

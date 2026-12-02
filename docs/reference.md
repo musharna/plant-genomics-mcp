@@ -85,7 +85,7 @@ Clients discover them via `resources/list` and `prompts/list`.
 | -------------------- | ---------- | ------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `analyze_locus`      | `locus`    | `organism` (default `arabidopsis_thaliana`) | Ensembl → xrefs → UniProt → Europe PMC → QuickGO.                                    |
 | `find_homologs`      | `sequence` | `program` (default `blastp`)                | `blast_sequence` → per-hit `resolve_locus_to_uniprot` for UniProt-shaped accessions. |
-| `biological_context` | `locus`    | `top_n` (default 10)                        | Gramene → KEGG → UniProt → STRING → ATTED-II.                                        |
+| `biological_context` | `locus`    | `organism`, `top_n` (default 10)            | Gramene → KEGG → UniProt → STRING → ATTED-II.                                        |
 
 ## Transports and configuration
 
@@ -108,7 +108,8 @@ The rest, with their defaults:
 | `PLANT_GENOMICS_MCP_HTTP_MAX_BODY`       | `2097152` (2 MiB) | Reject POSTs with `Content-Length` larger than this.               |
 | `PLANT_GENOMICS_MCP_HTTP_STATELESS`      | `1`               | `0` keeps per-client session state (SSE-style).                    |
 | `PLANT_GENOMICS_MCP_HTTP_JSON`           | `1`               | `0` switches the response shape to streaming SSE events.           |
-| `PLANT_GENOMICS_MCP_BLAST_CONCURRENCY`   | `2`               | Max in-flight BLAST searches per process (NCBI per-IP rate limit). |
+| `PLANT_GENOMICS_MCP_BATCH_CONCURRENCY`   | `8`               | Max per-locus calls in flight in one batch tool call.              |
+| `PLANT_GENOMICS_MCP_MAX_RESPONSE_BYTES`  | `67108864`        | Refuse an upstream response larger than this (64 MiB).             |
 | `PLANT_GENOMICS_MCP_CACHE_TTL`           | `600`             | Per-backend TTL+LRU cache entry lifetime, in seconds. 200-only.    |
 | `PLANT_GENOMICS_MCP_CACHE_SIZE`          | `256`             | Max entries per backend before LRU eviction.                       |
 | `PLANT_GENOMICS_MCP_CACHE_DISABLED`      | unset             | Any non-empty value makes every cache a no-op.                     |

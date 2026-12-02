@@ -52,6 +52,14 @@
   resource no longer points at a `resolve_organism` tool that does not exist;
   `blast_sequence`'s `poll_interval` is refused below 60 s, not clamped.
 
+- **Docs and metadata state the current counts and settings.** CITATION.cff
+  and .zenodo.json said 50 and 56 tools over 23 backends (58 over 24);
+  `docs/reference.md` listed a `PLANT_GENOMICS_MCP_BLAST_CONCURRENCY` setting
+  nothing reads (the cap is a constant, 2) and left out
+  `PLANT_GENOMICS_MCP_BATCH_CONCURRENCY` and
+  `PLANT_GENOMICS_MCP_MAX_RESPONSE_BYTES`, which are read; CONTRIBUTING.md
+  and SECURITY.md carried 11- and 23-backend counts and an old CI matrix.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a

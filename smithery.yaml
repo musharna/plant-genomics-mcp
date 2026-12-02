@@ -1,9 +1,8 @@
 # Smithery configuration — https://smithery.ai/docs/build/project-config/smithery.yaml
 #
 # stdio mode, launched against the GHCR-published image. No config required —
-# all four live backends (Ensembl Plants, Phytozome BioMart, UniProt REST,
-# Europe PMC, QuickGO) are public; TAIR / PlantCyc tools return informational
-# stubs and do not call the subscription-gated upstreams.
+# all 24 backends are public and keyless; tair_locus_info answers from BAR,
+# not the subscription-gated TAIR API.
 
 startCommand:
   type: stdio
