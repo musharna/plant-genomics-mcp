@@ -907,3 +907,24 @@ async def test_live_batch_tomato_lookup_resolves() -> None:
         )
     assert env["errors"] == {}, env["errors"]
     assert env["results"]["Solyc01g005610.4"]["id"] == "gene-Solyc01g005610.4"
+
+
+@pytest.mark.parametrize("raw", ["0", "-3"])
+def test_batch_concurrency_below_one_is_refused_at_import(
+    raw: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``Semaphore(0)`` makes every batch wait forever, so a value below 1
+    stops the server at import. Positive control: a positive value is read."""
+    import importlib
+
+    try:
+        monkeypatch.setenv("PLANT_GENOMICS_MCP_BATCH_CONCURRENCY", raw)
+        with pytest.raises(ValueError, match="BATCH_CONCURRENCY must be >= 1"):
+            importlib.reload(batch)
+        monkeypatch.setenv("PLANT_GENOMICS_MCP_BATCH_CONCURRENCY", "3")
+        importlib.reload(batch)
+        assert batch._CONCURRENCY == 3
+    finally:
+        monkeypatch.delenv("PLANT_GENOMICS_MCP_BATCH_CONCURRENCY", raising=False)
+        importlib.reload(batch)
+    assert batch._CONCURRENCY == 8

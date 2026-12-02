@@ -71,6 +71,10 @@
   rows. A `next` off `https://www.ebi.ac.uk/interpro/api/` is now an unreadable
   page (an outage once retried), as AraGWAS and UniProt already do.
 
+- **`PLANT_GENOMICS_MCP_BATCH_CONCURRENCY` below 1 stops the server at
+  startup.** `0` built `Semaphore(0)`, so every batch call waited forever, and
+  a negative value failed only at the first batch call.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a
