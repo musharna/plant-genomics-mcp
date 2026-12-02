@@ -25,7 +25,7 @@ from typing import Any, TypeVar
 
 import httpx
 
-from plant_genomics_mcp import _http, cache, organisms
+from plant_genomics_mcp import _http, cache, organisms, validators
 from plant_genomics_mcp.errors import NotFoundError
 
 BASE_URL = "https://browser.planteome.org/solr"
@@ -168,6 +168,9 @@ async def lookup_locus(
     locus = locus.strip()
     if not locus:
         raise ValueError("locus must be a non-empty identifier")
+    # The ``bioentity_label:<gene>.*`` wildcard is case-sensitive: a lowercase
+    # AGI lost its transcript-labeled annotations (live: 37 vs 31).
+    locus = validators.canonical_locus(locus)
     limit = max(1, min(limit, MAX_LIMIT))
 
     record = organisms.resolve(organism)

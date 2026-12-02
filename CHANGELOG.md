@@ -30,6 +30,11 @@
   to pass the same organism to each, so for a non-Arabidopsis gene those tools
   fell back to their Arabidopsis default.
 
+- **`locus_plant_ontology` upper-cases an AGI, as the other locus tools do.**
+  Planteome's transcript-label match is case-sensitive, so a lowercase AGI
+  answered with fewer annotations and no sign of it (live: `at5g16970` 31,
+  `AT5G16970` 37). The answer now echoes the AGI upper-cased.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a

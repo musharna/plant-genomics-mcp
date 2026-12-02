@@ -193,6 +193,24 @@ async def test_a_tomato_locus_is_asked_without_its_version(httpx_mock: HTTPXMock
 
 
 @pytest.mark.asyncio
+async def test_a_lowercase_agi_is_asked_in_its_canonical_case(httpx_mock: HTTPXMock) -> None:
+    """The ``bioentity_label:<gene>.*`` wildcard is case-sensitive, so a
+    lowercase AGI silently lost the transcript-labeled annotations (live
+    2026-12-02: AT5G16970 37, at5g16970 31). An AGI is upper-cased as every
+    other locus tool does (``validators.canonical_locus``); a mixed-case rice
+    id is a positive control and is sent as given."""
+    httpx_mock.add_response(json=_payload([_doc("PO:0009005", "root")]))
+    httpx_mock.add_response(json=_payload([_doc("PO:0009005", "root")]))
+    async with httpx.AsyncClient() as client:
+        result = await planteome.lookup_locus(client, "at5g16970")
+        await planteome.lookup_locus(client, "Os01g0100100", "rice")
+    first, second = (r.url.params["q"] for r in httpx_mock.get_requests())
+    assert first == '"AT5G16970" OR bioentity_label:AT5G16970.*'
+    assert result["locus"] == "AT5G16970"
+    assert second == '"Os01g0100100" OR bioentity_label:Os01g0100100.*'
+
+
+@pytest.mark.asyncio
 async def test_lookup_locus_malformed_term_id_skipped_in_rollup(httpx_mock: HTTPXMock) -> None:
     """A term_id with no namespace prefix surfaces in annotations[] but is
     omitted from the by_ontology rollup (ontology can't be derived)."""
