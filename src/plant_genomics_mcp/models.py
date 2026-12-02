@@ -575,9 +575,9 @@ class BatchEnvelope(BaseModel):
     All batch tools fan out per-locus calls and produce the same envelope:
     successes land in ``results`` keyed on the input locus; PlantGenomicsError
     failures land in ``errors`` with the ``[ClassName] message`` prefix the
-    single-locus tools already use. ``count`` is the input cardinality
-    (``len(loci)``), not ``len(results) + len(errors)`` — those two add up
-    to ``count`` by construction.
+    single-locus tools already use. ``count`` is the number of distinct loci
+    (the input de-duplicated), which ``len(results) + len(errors)`` equals
+    by construction.
     """
 
     model_config = ConfigDict(extra="forbid")

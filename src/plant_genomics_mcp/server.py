@@ -1,10 +1,9 @@
 """MCP server entry point — exposes plant genomics tools over stdio.
 
-This dispatch ships fifty tools — twenty-nine single-locus, one
-genomic-region query, one variant-consequence (VEP) annotator, one
-gene-set enrichment, one BLAST sequence-similarity search, twelve batch
-variants that fan out per-locus calls in parallel, and five cross-source
-synthesis tools that compose the live backends:
+This dispatch ships fifty-eight tools: forty single-call tools (one locus,
+a genomic region, a variant, a gene set, a sequence, an ID list or a family
+id), thirteen batch variants that fan out per-locus calls in parallel, and
+five cross-source synthesis tools that compose the live backends:
 
   - ``ensembl_plants_lookup_locus``       — Ensembl Plants REST (live)
   - ``get_gene_xrefs``                    — Ensembl Plants xrefs (live)
@@ -59,9 +58,9 @@ synthesis tools that compose the live backends:
   - ``batch_bar_gene_summary``            — gather over bar_gene_summary
   - ``batch_bar_aiv_interactions``        — gather over bar_aiv_interactions
   - ``batch_locus_call``                  — gather over any locus-keyed tool (#131)
-  - ``analyze_locus_synth``               — v0.8 synthesis: Ensembl + Phytozome + UniProt + xrefs in one envelope
+  - ``analyze_locus_synth``               — v0.8 synthesis: Ensembl + UniProt + xrefs + literature + GO in one envelope
   - ``find_homologs_synth``               — v0.8 synthesis: BLAST + per-hit UniProt resolution
-  - ``biological_context_synth``          — v0.8 synthesis: GO + literature + KEGG + STRING + ATTED + consensus_partners
+  - ``biological_context_synth``          — v0.8 synthesis: UniProt + Gramene + KEGG + STRING + ATTED + consensus_partners
   - ``consensus_homologs``                — v0.8 synthesis: cross-source ranking (Gramene + BLAST agreement)
   - ``gene_report``                       — v0.9 synthesis: one-shot Markdown gene dossier (annotation+xrefs+protein+domains+GO+KEGG+STRING+literature)
 
@@ -2107,9 +2106,7 @@ TOOLS: list[types.Tool] = [
                 },
                 "poll_interval": {
                     "type": "number",
-                    "description": (
-                        "Seconds between polls. Clamped up to NCBI's per-RID 60s floor."
-                    ),
+                    "description": "Seconds between polls; at least NCBI's per-RID 60s floor.",
                     "default": blast.DEFAULT_POLL_INTERVAL,
                     "minimum": blast.MIN_POLL_INTERVAL,
                 },
@@ -2488,7 +2485,7 @@ TOOLS: list[types.Tool] = [
         description=(
             "Synthesis: cross-source homology consensus. Resolves UniProt + "
             "FASTA sequence, then runs Gramene homology calls and NCBI BLAST "
-            "in parallel. Dedupes hits by normalized locus token and scores "
+            "in parallel. Dedupes hits by UniProt accession and scores "
             "by n_sources * mean_identity — Gramene contributes identity=1.0, "
             "BLAST contributes pident/100."
         ),

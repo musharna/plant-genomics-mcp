@@ -45,6 +45,13 @@
   selection, because a selection has the same arguments as a whole-suite run,
   and failed it. It now skips a run that deselected tests.
 
+- **Tool, prompt and resource text that contradicted the code is corrected.**
+  `consensus_homologs` dedupes on UniProt accession, not a locus token; the
+  `biological_context` prompt no longer says KEGG and ATTED-II are
+  Arabidopsis-only (each runs for the organisms it covers); the coverage
+  resource no longer points at a `resolve_organism` tool that does not exist;
+  `blast_sequence`'s `poll_interval` is refused below 60 s, not clamped.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a

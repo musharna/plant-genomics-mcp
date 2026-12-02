@@ -1,8 +1,9 @@
 """Synthesis tools — orchestrate backend calls and reconcile cross-source results.
 
-Four MCP tools live here. Three mirror the existing prompt chains
+Five MCP tools live here. Three mirror the existing prompt chains
 (analyze_locus_synth, find_homologs_synth, biological_context_synth);
-one is pure cross-source synthesis (consensus_homologs).
+consensus_homologs is pure cross-source synthesis, and gene_report renders
+a Markdown dossier.
 
 Each tool runs two phases:
 
@@ -527,8 +528,7 @@ async def biological_context_synth(
     Per-backend signatures verified against live source 2026-05-22:
       - gramene.lookup_homologs(client, locus, homology_type="ortholog") — no species/top_n
       - kegg.lookup_pathways(client, locus, organism=...) — v1.1.0 requires organism;
-        Arabidopsis-only (non-ath organisms raise OrganismNotSupported until an
-        Entrez bridge lands)
+        organisms without a ``kegg_org_code`` raise OrganismNotSupported
       - string_db.lookup_partners(client, locus_or_accession, limit=..., organism=...) —
         v1.1.1 drops the pre-resolve-through-UniProt step; pass loci directly
         and let STRING's internal resolver pick the canonical accession (avoids

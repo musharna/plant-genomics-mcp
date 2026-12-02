@@ -18,8 +18,8 @@ Three prompts ship:
   * ``biological_context``  — args: ``locus`` (required), ``organism``
     (opt), ``top_n`` (opt, default 10). Chains homology (Gramene) →
     pathways (KEGG) → interactions (STRING) → coexpression (ATTED-II);
-    KEGG + ATTED steps are skipped automatically for non-Arabidopsis
-    organisms.
+    the KEGG and ATTED steps are each skipped for an organism that backend
+    does not cover.
 
 Why prompts (vs. just describing the chain in a tool docstring):
 prompts/list is the discoverable surface clients use to populate a
@@ -27,8 +27,8 @@ slash-command menu — bundling the chain into a named prompt makes the
 workflow one selection deep instead of forcing the user to remember the
 ordering.
 
-Wiring sits in ``server.py``: ``@server.list_prompts()`` returns
-``PROMPTS``, ``@server.get_prompt()`` dispatches via ``get_prompt``.
+Wiring sits in ``server.py``: ``_list_prompts`` returns
+``PROMPTS``, ``_get_prompt`` dispatches via ``get_prompt``.
 """
 
 from __future__ import annotations
@@ -101,13 +101,11 @@ PROMPTS: list[types.Prompt] = [
         name=BIOLOGICAL_CONTEXT,
         description=(
             "Build a biological-context profile for a plant locus by "
-            "chaining homology (Gramene) → pathways (KEGG, Arabidopsis "
-            "only) → interactions (STRING) → coexpression (ATTED-II, "
-            "Arabidopsis only). Cross-references the result lists to "
-            "surface high-confidence functional partners. For "
-            "non-Arabidopsis organisms, KEGG + ATTED steps are omitted "
-            "automatically because those backends only ship Arabidopsis "
-            "data — the chain still runs Gramene + UniProt + STRING."
+            "chaining homology (Gramene) → pathways (KEGG) → interactions "
+            "(STRING) → coexpression (ATTED-II). Cross-references the result "
+            "lists to surface high-confidence functional partners. The KEGG "
+            "and ATTED-II steps are each left out for an organism that backend "
+            "does not cover; the chain still runs Gramene + UniProt + STRING."
         ),
         arguments=[
             types.PromptArgument(
@@ -122,8 +120,8 @@ PROMPTS: list[types.Prompt] = [
                 description=(
                     f"Plant organism (default {DEFAULT_ORGANISM}). Accepts "
                     "canonical slug, scientific name, common name, or NCBI "
-                    "taxid. For arabidopsis_thaliana the full 5-step chain "
-                    "runs; for other organisms KEGG + ATTED are skipped."
+                    "taxid. KEGG and ATTED-II steps run only for organisms "
+                    "those backends cover."
                 ),
                 required=False,
             ),
