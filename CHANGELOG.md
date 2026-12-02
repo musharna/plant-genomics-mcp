@@ -86,6 +86,13 @@
   (`10.5281/zenodo.21636352`) resolves to the latest release. A test now fails
   if CITATION.cff names any other Zenodo DOI.
 
+- **`consensus_homologs` no longer lists the query as its own homolog.** BLAST
+  runs on the query's own sequence, so SwissProt answered with the query
+  protein at 100% identity, and it was listed as the top single-source hit,
+  taking one of the `top_n` slots. The query's UniProt entry and its isoforms
+  are now left out (**Behavior change**: one fewer row when BLAST finds the
+  query).
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a

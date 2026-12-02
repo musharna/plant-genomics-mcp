@@ -1375,6 +1375,7 @@ async def consensus_homologs(
         blast_payload=_result_dict(blast_row) if blast_row.status == "ok" else None,
         xref_map=xref_map,
         top_n=top_n,
+        query_accession=acc,
     )
 
     return SynthesisEnvelope(
@@ -1397,8 +1398,14 @@ def _consensus_homologs_compose(
     xref_map: dict[str, dict[str, str | None]] | None,
     *,
     top_n: int,
+    query_accession: str | None = None,
 ) -> list[dict]:
     """Dedup Gramene homologs ∩ NCBI BLAST hits on UniProt accession.
+
+    ``query_accession`` is the query's own UniProt entry. BLAST runs on the
+    query's sequence, so SwissProt answers with the query itself (100%
+    identity); that entry, and any of its isoforms, is not a homolog and is
+    left out.
 
     Both sources project into UniProt-accession-space:
       - Gramene: via ``xref_map`` (built by ``gramene.fetch_homolog_enrichment_batch``)
@@ -1419,6 +1426,7 @@ def _consensus_homologs_compose(
     """
     groups: dict[str, dict] = {}
     xref_map = xref_map or {}
+    query = query_accession.split(".", 1)[0] if query_accession else None
 
     if gramene_payload:
         for h in gramene_payload.get("homologs") or []:
@@ -1427,7 +1435,7 @@ def _consensus_homologs_compose(
                 continue
             xref = xref_map.get(raw_locus) or {}
             acc = xref.get("uniprot_acc")
-            if not acc:
+            if not acc or acc == query:
                 continue
             entry = groups.setdefault(
                 acc,
@@ -1453,6 +1461,8 @@ def _consensus_homologs_compose(
             # Strip the ``.N`` version suffix so ``Q5VMS9.1`` (BLAST) and
             # ``Q5VMS9`` (Gramene xref) collapse into the same dedup key.
             acc = raw_acc.split(".", 1)[0]
+            if acc == query:
+                continue
             identity_frac = _parse_blast_identity_pct(h.get("identity"))
             if identity_frac is None:
                 # Drop hits with missing identity — scoring weights
