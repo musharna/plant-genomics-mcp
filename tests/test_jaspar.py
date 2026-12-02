@@ -617,6 +617,42 @@ async def test_live_unknown_base_id_is_not_found_not_outage() -> None:
             await jaspar.lookup_matrix(client, "MA9999")
 
 
+@live_only
+@pytest.mark.asyncio
+async def test_live_search_rows_carry_name_and_base_id() -> None:
+    """``_check_order`` ranks lean search rows by ``name`` and ``base_id``; the
+    unit tests supply those fields themselves, so only a live row can show the
+    list endpoint sends them. If it stopped, the ordering would quietly fall
+    back to JASPAR's order. ERF3's renamed version (MA1005.3, "ERF082") must
+    share its base with the exact-name rows, which is what ranks it early."""
+    async with httpx.AsyncClient() as client:
+        rows = await jaspar._search_candidates(client, "ERF3", 3702)
+    assert rows
+    assert all(isinstance(r.get("name"), str) and isinstance(r.get("base_id"), str) for r in rows)
+    by_id = {r["matrix_id"]: r for r in rows}
+    assert by_id["MA1005.1"]["name"] == "ERF3"
+    assert by_id["MA1005.3"]["name"] != "ERF3"
+    assert by_id["MA1005.3"]["base_id"] == by_id["MA1005.1"]["base_id"]
+    ordered = [r["matrix_id"] for r in jaspar._check_order(rows, ["ERF3"])]
+    assert set(ordered[:3]) == {"MA1005.1", "MA1005.2", "MA1005.3"}
+
+
+@live_only
+@pytest.mark.asyncio
+async def test_live_check_cap_is_reported() -> None:
+    """``CO`` matches over a thousand plant matrices: at most ``MAX_CANDIDATES``
+    are checked and the rest are counted, so ``found=False`` reads as partial.
+    Positive control: ERF3 finds its renamed version with nothing unchecked."""
+    async with httpx.AsyncClient() as client:
+        co = await jaspar.lookup_locus(client, "AT5G15840")
+        erf3 = await jaspar.lookup_locus(client, "AT1G50640")
+    checked = len(co["motifs"]) + len(co["name_only_matches"])
+    assert checked <= jaspar.MAX_CANDIDATES
+    assert co["unchecked_candidates"] > 0
+    assert "MA1005.3" in [m["matrix_id"] for m in erf3["motifs"]]
+    assert erf3["unchecked_candidates"] == 0
+
+
 # ---------- negative caching + version ordering (audit 2026-07-22, M2 / L2) ----------
 
 
