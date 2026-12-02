@@ -217,6 +217,9 @@ cheaper and faster:
 | Median seconds | 11.4 | 21.3 | −9.9 (−19.5 to −5.6) |
 
 Most of the gap is on ortholog questions, where ToolUniverse made 11–14 calls.
+The tool calls include 7 that Claude Code rejected, all in this server's runs
+(5 of 108): 6 tool names without the `mcp__plant-genomics__` prefix and one
+`Bash`. Leaving them out changes no median.
 Controls: oracle 36 of 36 and shifted 0; 0 invalid of 216. The sweep cost
 $27.29. Design, results and the `tu` arm for `run.py` (a patch):
 [`tu_2026-12-02/`](tu_2026-12-02/).
