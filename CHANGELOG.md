@@ -75,6 +75,10 @@
   startup.** `0` built `Semaphore(0)`, so every batch call waited forever, and
   a negative value failed only at the first batch call.
 
+- **A malformed BAR row is an outage, not "no such gene".** `bar_gene_summary`
+  raised `NotFoundError` for a `gene_information` row too short to read, which
+  told a caller the locus does not exist. It is now `UpstreamUnavailableError`.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a
