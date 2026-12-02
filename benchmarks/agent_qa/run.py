@@ -193,7 +193,19 @@ def parse_transcript(stdout: str) -> dict[str, Any]:
         for b in (e.get("message") or {}).get("content") or []
         if isinstance(b, dict)
     ]
-    tools = [b["name"] for b in blocks if b.get("type") == "tool_use"]
+    # A call Claude Code refused before it reached any tool (a name without its
+    # server prefix, a disabled built-in) comes back as a <tool_use_error>. It is
+    # not a tool call: counting it inflated the 2026-12-02 counts (LESSONS.md).
+    refused = {
+        b.get("tool_use_id")
+        for b in blocks
+        if b.get("type") == "tool_result"
+        and b.get("is_error")
+        and "<tool_use_error>" in json.dumps(b.get("content"))
+    }
+    uses = [b for b in blocks if b.get("type") == "tool_use"]
+    tools = [b["name"] for b in uses if b.get("id") not in refused]
+    rejected = [b["name"] for b in uses if b.get("id") in refused]
     # Everything the tools were sent and sent back, for the leak scan.
     tool_io = [
         json.dumps(b.get("input") if b.get("type") == "tool_use" else b.get("content"))
@@ -206,6 +218,7 @@ def parse_transcript(stdout: str) -> dict[str, Any]:
         "mcp_servers": init.get("mcp_servers"),
         "tools_available": len(init.get("tools") or []),
         "tool_calls": tools,
+        "rejected_calls": rejected,
         "cost_usd": result.get("total_cost_usd"),
         "reply": result.get("result") or "",
         "_tool_names": init.get("tools") or [],
