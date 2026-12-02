@@ -1038,6 +1038,86 @@ async def test_consensus_homologs_happy_path(httpx_mock, monkeypatch):
     assert pick["score"] == 1.78
 
 
+@pytest.mark.asyncio
+async def test_consensus_homologs_does_not_list_the_query_as_its_own_homolog(
+    httpx_mock, monkeypatch
+):
+    """BLAST is run with the query's own sequence, so SwissProt answers with the
+    query protein itself at 100% identity. That is not a homolog; it was listed
+    as the top single-source hit. Positive control: the real homolog stays."""
+    httpx_mock.add_response(
+        url=re.compile(r"https://rest\.uniprot\.org/uniprotkb/search.*"),
+        json={
+            "results": [
+                {
+                    "primaryAccession": "Q0WV96",
+                    "uniProtkbId": "Y_ARATH",
+                    "entryType": "UniProtKB reviewed (Swiss-Prot)",
+                    "proteinDescription": {"recommendedName": {"fullName": {"value": "X"}}},
+                    "genes": [{"geneName": {"value": "NAC001"}}],
+                    "organism": {"scientificName": "Arabidopsis thaliana", "taxonId": 3702},
+                    "sequence": {"length": 429},
+                }
+            ]
+        },
+    )
+    httpx_mock.add_response(
+        url="https://rest.uniprot.org/uniprotkb/Q0WV96.fasta",
+        text=">sp|Q0WV96|Y_ARATH\nMEDQVGFGFRPNDEELVGHYLRNK\n",
+    )
+    httpx_mock.add_response(
+        url="https://data.gramene.org/v69/genes?idList=AT1G01010&fl=homology",
+        json=[
+            {
+                "homology": {
+                    "gene_tree": {"id": "EPlGT00190000001", "root_taxon_name": "Liliopsida"},
+                    "homologous_genes": {"ortholog_one2one": ["OS01G0100100"]},
+                }
+            }
+        ],
+    )
+    httpx_mock.add_response(
+        url="https://data.gramene.org/v69/genes?idList=OS01G0100100&fl=_id%2Cxrefs%2Csystem_name&rows=1",
+        json=[
+            {
+                "_id": "OS01G0100100",
+                "system_name": "oryza_sativa",
+                "xrefs": [{"db": "Uniprot/SWISSPROT", "ids": ["Q5VMS9"]}],
+            }
+        ],
+    )
+
+    async def fake_blast(client, sequence, **kw):
+        hit = {"description": "", "bit_score": 400.0, "evalue": 1e-50}
+        return {
+            "rid": "FAKE",
+            "program": "blastp",
+            "database": "swissprot",
+            "status": "READY",
+            "hitCount": 3,
+            "hits": [
+                {**hit, "accession": "sp|Q0WV96.1|Y_ARATH", "identity": "100%"},
+                {**hit, "accession": "sp|Q0WV96-2|Y_ARATH", "identity": "100%"},
+                {**hit, "accession": "sp|Q5VMS9.1|Y_ORYSJ", "identity": "78%"},
+            ],
+            "raw_report_excerpt": "",
+            "raw_report_truncated": False,
+            "elapsed_seconds": 0.0,
+        }
+
+    monkeypatch.setattr("plant_genomics_mcp.synthesis.blast.blast_sequence", fake_blast)
+
+    from plant_genomics_mcp.synthesis import consensus_homologs
+
+    async with httpx.AsyncClient() as client:
+        env = await consensus_homologs(client, "AT1G01010", top_n=10)
+
+    assert env.result is not None
+    accessions = [c["uniprot_accession"] for c in env.result["consensus"]]
+    assert "Q0WV96" not in accessions, accessions
+    assert accessions == ["Q5VMS9"]
+
+
 _PHASE1B_SKIP = "phase-1.b sequence fetch failed; downstream skipped"
 
 

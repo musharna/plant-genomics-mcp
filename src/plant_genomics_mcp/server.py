@@ -2487,7 +2487,8 @@ TOOLS: list[types.Tool] = [
             "FASTA sequence, then runs Gramene homology calls and NCBI BLAST "
             "in parallel. Dedupes hits by UniProt accession and scores "
             "by n_sources * mean_identity — Gramene contributes identity=1.0, "
-            "BLAST contributes pident/100."
+            "BLAST contributes pident/100. The query's own UniProt entry (BLAST's "
+            "self-hit) is not listed."
         ),
         input_schema={
             "type": "object",
