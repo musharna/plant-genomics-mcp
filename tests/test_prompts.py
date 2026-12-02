@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from plant_genomics_mcp import prompts
@@ -250,6 +252,33 @@ async def test_biological_context_gates_kegg_and_atted_on_capability() -> None:
     assert "only ship Arabidopsis data" not in wheat
     for tool in ("gramene_homologs", "resolve_locus_to_uniprot", "string_interactions"):
         assert tool in wheat
+
+
+@pytest.mark.parametrize("prompt", [prompts.ANALYZE_LOCUS, prompts.BIOLOGICAL_CONTEXT])
+@pytest.mark.asyncio
+async def test_every_step_whose_tool_takes_organism_passes_it(prompt: str) -> None:
+    """The tool schema is the oracle: a numbered step that names a tool taking
+    ``organism`` must pass the caller's organism, or the tool falls back to its
+    Arabidopsis default and a rice locus is looked up as Arabidopsis. The GO
+    step of analyze_locus and the ATTED step of biological_context omitted it."""
+    from plant_genomics_mcp import server
+
+    takes_organism = {
+        t.name for t in server.TOOLS if "organism" in (t.input_schema.get("properties") or {})
+    }
+    result = await prompts.get_prompt(prompt, {"locus": "Os01g0100100", "organism": "rice"})
+    text = result.messages[0].content.text
+    steps = [line for line in text.splitlines() if re.match(r"\d+\. `\w+`", line)]
+    checked = []
+    for line in steps:
+        tool = re.match(r"\d+\. `(\w+)`", line).group(1)  # type: ignore[union-attr]
+        if tool in takes_organism:
+            checked.append(tool)
+            assert "organism='oryza_sativa'" in line, line
+        else:
+            assert "organism=" not in line, line  # never pass what a tool cannot take
+    # Positive control: the check ran over real steps, organism-taking ones included.
+    assert len(checked) >= 3, (steps, checked)
 
 
 @pytest.mark.asyncio

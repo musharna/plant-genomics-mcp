@@ -24,6 +24,12 @@
   unusable `product.version` failed every call for the cache lifetime without
   asking PANTHER again. It is checked before the store now.
 
+- **The `analyze_locus` and `biological_context` prompts pass the organism to
+  every tool that takes one.** The GO step of `analyze_locus` and the ATTED-II
+  step of `biological_context` named only the locus, although the prompt says
+  to pass the same organism to each, so for a non-Arabidopsis gene those tools
+  fell back to their Arabidopsis default.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a
