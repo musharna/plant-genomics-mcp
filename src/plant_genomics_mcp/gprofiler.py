@@ -23,7 +23,7 @@ from typing import Any
 import httpx
 
 from plant_genomics_mcp import _http, cache, organisms
-from plant_genomics_mcp.errors import PlantGenomicsError
+from plant_genomics_mcp.errors import PlantGenomicsError, UpstreamUnavailableError
 
 BASE_URL = "https://biit.cs.ut.ee/gprofiler"
 PROFILE_PATH = "/api/gost/profile/"
@@ -178,6 +178,15 @@ async def go_enrichment(
                 f"g:Profiler {PROFILE_PATH} 'result' is not a list: "
                 f"{type(body.get('result')).__name__}"
             )
+        # ``mapped`` is the query minus this list; without it every gene read
+        # as mapped. Every live answer carries it, [] when none failed.
+        meta = body.get("meta")
+        genes_meta = meta.get("genes_metadata") if isinstance(meta, dict) else None
+        if not isinstance(genes_meta, dict) or not isinstance(genes_meta.get("failed"), list):
+            raise UpstreamUnavailableError(
+                f"g:Profiler {PROFILE_PATH} answered without a meta.genes_metadata.failed "
+                "list; which genes it could not map is unknown"
+            )
         _CACHE.set(key, body)
         cached = body
     results = cached["result"]
@@ -185,9 +194,7 @@ async def go_enrichment(
     terms = [_project_term(r) for r in results if isinstance(r, dict)]
     terms.sort(key=lambda t: (t.get("p_value") is None, t.get("p_value", 1.0)))
 
-    genes_meta = (cached.get("meta") or {}).get("genes_metadata") or {}
-    failed = genes_meta.get("failed")
-    unmapped = [str(g) for g in failed] if isinstance(failed, list) else []
+    unmapped = [str(g) for g in cached["meta"]["genes_metadata"]["failed"]]
 
     return {
         "organism": record.canonical,

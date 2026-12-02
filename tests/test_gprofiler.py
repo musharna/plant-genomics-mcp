@@ -15,7 +15,7 @@ import pytest
 from pytest_httpx import HTTPXMock
 
 from plant_genomics_mcp import gprofiler
-from plant_genomics_mcp.errors import PlantGenomicsError
+from plant_genomics_mcp.errors import PlantGenomicsError, UpstreamUnavailableError
 
 LIVE = os.environ.get("PLANT_GENOMICS_MCP_LIVE") == "1"
 live_only = pytest.mark.skipif(not LIVE, reason="set PLANT_GENOMICS_MCP_LIVE=1 to run")
@@ -218,6 +218,34 @@ async def test_go_enrichment_non_dict_payload_raises(httpx_mock: HTTPXMock) -> N
     async with httpx.AsyncClient() as client:
         with pytest.raises(PlantGenomicsError, match="non-dict payload"):
             await gprofiler.go_enrichment(client, ["AT1G01010"])
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"result": []},
+        {"result": [], "meta": {}},
+        {"result": [], "meta": {"genes_metadata": {"failed": "NOTAGENE"}}},
+    ],
+    ids=["no-meta", "no-genes-metadata", "failed-not-a-list"],
+)
+@pytest.mark.asyncio
+async def test_an_answer_that_does_not_say_which_genes_failed_raises(
+    httpx_mock: HTTPXMock, body: dict
+) -> None:
+    """``mapped`` is the query minus ``meta.genes_metadata.failed``; with no such
+    list the old code reported every gene mapped (``unmapped=[]``), the silent
+    shrink the module docstring says this tool fails loud on. Every live answer
+    carries the list, ``[]`` when nothing failed (2026-12-02)."""
+    httpx_mock.add_response(method="POST", url=PROFILE_URL, json=body)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError, match="genes_metadata.failed"):
+            await gprofiler.go_enrichment(client, ["AT1G01010", "NOTAGENE"])
+    # Positive control: the same answer with the list is read.
+    httpx_mock.add_response(method="POST", url=PROFILE_URL, json=_payload([], failed=["NOTAGENE"]))
+    async with httpx.AsyncClient() as client:
+        result = await gprofiler.go_enrichment(client, ["AT1G01010", "NOTAGENE"])
+    assert (result["mapped"], result["unmapped"]) == (1, ["NOTAGENE"])
 
 
 @pytest.mark.asyncio

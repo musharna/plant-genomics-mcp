@@ -35,6 +35,11 @@
   answered with fewer annotations and no sign of it (live: `at5g16970` 31,
   `AT5G16970` 37). The answer now echoes the AGI upper-cased.
 
+- **`go_enrichment` refuses an answer that does not list the genes g:Profiler
+  could not map.** Without `meta.genes_metadata.failed` the tool reported
+  every gene as mapped. Such an answer is now `UpstreamUnavailableError`
+  (every live answer carries the list, empty when no gene failed).
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a
