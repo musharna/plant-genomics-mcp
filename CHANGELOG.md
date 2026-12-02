@@ -65,6 +65,12 @@
   `PLANT_GENOMICS_MCP_MAX_RESPONSE_BYTES`, which are read; CONTRIBUTING.md
   and SECURITY.md carried 11- and 23-backend counts and an old CI matrix.
 
+- **InterPro paging follows only links on InterPro's own API.**
+  `interpro_domains` fetched each page's `next` link as given, so a page naming
+  another host or scheme would have sent the next request there and merged its
+  rows. A `next` off `https://www.ebi.ac.uk/interpro/api/` is now an unreadable
+  page (an outage once retried), as AraGWAS and UniProt already do.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a

@@ -66,8 +66,25 @@ async def _get(client: httpx.AsyncClient, url: str) -> dict[str, Any]:
         max_retries=MAX_RETRIES,
         no_content_ok=True,
         parse=_stamped,
-        shape=_http.expect_page("count", "results"),
+        shape=_page_shape,
     )
+
+
+_PAGE_ROWS = _http.expect_page("count", "results")
+_NEXT_PREFIX = f"{BASE_URL}/interpro/api/"
+
+
+def _page_shape(value: object) -> dict[str, Any]:
+    """A page whose ``next`` link, if any, stays on InterPro's own API.
+
+    ``lookup_by_uniprot`` fetches ``next`` as given, so a link to another host
+    or scheme would send the following request there and merge its rows.
+    """
+    page = _PAGE_ROWS(value)
+    nxt = page.get("next")
+    if nxt is not None and not (isinstance(nxt, str) and nxt.startswith(_NEXT_PREFIX)):
+        raise _http.UnreadableBody(f"next link {str(nxt)[:80]!r} is not on {_NEXT_PREFIX}")
+    return page
 
 
 def _stamped(resp: httpx.Response) -> object:
