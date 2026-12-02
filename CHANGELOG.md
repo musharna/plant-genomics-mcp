@@ -45,6 +45,11 @@
   selection, because a selection has the same arguments as a whole-suite run,
   and failed it. It now skips a run that deselected tests.
 
+- **`gene_tree_members` refuses a `gene_tree_id` with a trailing newline.**
+  The id pattern ended in `$`, which accepts one, so the id reached httpx
+  and failed as a raw `InvalidURL` with no error class. It is now refused
+  before any request, as a malformed id.
+
 - **Tool, prompt and resource text that contradicted the code is corrected.**
   `consensus_homologs` dedupes on UniProt accession, not a locus token; the
   `biological_context` prompt no longer says KEGG and ATTED-II are
