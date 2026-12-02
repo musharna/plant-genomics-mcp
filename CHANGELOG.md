@@ -7,6 +7,12 @@
   with a raw `ValueError` instead of retrying, and a negative value retried at
   once with no wait. Both now wait the normal backoff.
 
+- **A body that fails to decode is an upstream fault, retried and typed.** A
+  response labeled `Content-Encoding: gzip` whose body is not gzip raised a raw
+  `httpx.DecodingError` on the first attempt, outside `PlantGenomicsError`, so
+  a batch call aborted. It is now retried like a dropped connection and, once
+  the retries are spent, raised as `UpstreamUnavailableError`.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a

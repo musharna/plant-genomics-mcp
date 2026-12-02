@@ -316,7 +316,7 @@ async def request_with_retry(
     last_refusal: str | None = None
     last_fault: str | None = None
     last_status: int | None = None
-    last_exc: httpx.TransportError | None = None
+    last_exc: httpx.TransportError | httpx.DecodingError | None = None
     last_html_media: str | None = None
     for attempt in range(max_retries):
         try:
@@ -370,13 +370,16 @@ async def request_with_retry(
                     content=bytes(body),
                     request=streamed.request,
                 )
-        except httpx.TransportError as exc:
+        except (httpx.TransportError, httpx.DecodingError) as exc:
             # Connection-level failures (ConnectTimeout / ConnectError /
             # ReadTimeout / …) are raised before any HTTP status exists, so
             # the status-code branches below never see them. Without this
             # they propagate on the first attempt with zero retries — a
             # single transient blip reaching any backend then hard-fails.
             # Retry them on the same backoff schedule as 429/5xx.
+            # DecodingError (a body that fails its Content-Encoding) is a
+            # sibling of TransportError under RequestError, not a subclass, so
+            # it is named here or it escapes the typed envelope unretried.
             last_exc = exc
             last_status = None
             last_html_media = None
