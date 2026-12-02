@@ -57,6 +57,21 @@ def test_citation_cff_version_matches_pyproject() -> None:
     )
 
 
+def test_citation_names_only_the_concept_doi() -> None:
+    """Zenodo mints a release's own DOI after the GitHub release is published,
+    so a tagged CITATION.cff can never carry its own release DOI: any value
+    written by hand is an older release's (v1.21.0's sat here through v1.32.1).
+    Only the concept DOI, which resolves to the latest release, stays true.
+    Positive control: the concept DOI is the one the README badge cites."""
+    import re
+
+    zenodo = re.compile(r"10\.5281/zenodo\.\d+")
+    readme = set(zenodo.findall((_ROOT / "README.md").read_text()))
+    assert len(readme) == 1, f"README should cite one Zenodo DOI, found {readme}"
+    cff = set(zenodo.findall((_ROOT / "CITATION.cff").read_text()))
+    assert cff == readme, f"CITATION.cff DOIs {sorted(cff)} != concept DOI {sorted(readme)}"
+
+
 def test_server_json_matches_package_identity() -> None:
     sj = json.loads((_ROOT / "server.json").read_text())
     assert sj["name"] == "io.github.musharna/plant-genomics-mcp"

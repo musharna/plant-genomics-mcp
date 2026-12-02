@@ -79,6 +79,13 @@
   raised `NotFoundError` for a `gene_information` row too short to read, which
   told a caller the locus does not exist. It is now `UpstreamUnavailableError`.
 
+- **CITATION.cff names only the concept DOI.** Its "DOI for this specific
+  release" was v1.21.0's record (`10.5281/zenodo.21831506`) through v1.32.1.
+  Zenodo mints a release's DOI after the release is published, so a tagged
+  CITATION.cff cannot carry its own; the concept DOI
+  (`10.5281/zenodo.21636352`) resolves to the latest release. A test now fails
+  if CITATION.cff names any other Zenodo DOI.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a
