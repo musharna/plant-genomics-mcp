@@ -19,6 +19,11 @@
   failed with `RuntimeError: ... bound to a different event loop`. The cap is
   now kept per loop (`_http.UpstreamLimit`), still two searches at a time.
 
+- **`panther_family` no longer caches an answer whose release it cannot
+  read.** The stated release was checked after the answer was stored, so an
+  unusable `product.version` failed every call for the cache lifetime without
+  asking PANTHER again. It is checked before the store now.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a
