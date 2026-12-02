@@ -78,7 +78,10 @@ DEFAULT_MAX_WAIT = 600.0  # 10 minutes — typical BLAST nr search
 # leaves slots for synthesis fanouts (``find_homologs_synth``,
 # ``consensus_homologs``) without exhausting NCBI goodwill.
 MAX_CONCURRENT_BLAST = 2
-_BLAST_SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT_BLAST)
+# Held across the whole search (submit, polls, fetch), not one exchange. An
+# UpstreamLimit, not a module-level asyncio.Semaphore: that binds to the first
+# loop that waits on it and raises RuntimeError on the next one.
+_BLAST_LIMIT = _http.UpstreamLimit(MAX_CONCURRENT_BLAST)
 
 # Reserved-TLD placeholder when the operator hasn't set the email env.
 # ``.invalid`` is RFC 2606 — guaranteed unroutable; the tool name in the
@@ -381,7 +384,7 @@ async def blast_sequence(
             "without a real contact email; set the env var to your "
             "operator address before production use."
         )
-    async with _BLAST_SEMAPHORE:
+    async with _BLAST_LIMIT:
         rid, rtoe = await submit(
             client,
             sequence,

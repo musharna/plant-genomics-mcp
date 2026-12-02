@@ -13,6 +13,12 @@
   a batch call aborted. It is now retried like a dropped connection and, once
   the retries are spent, raised as `UpstreamUnavailableError`.
 
+- **The two-search BLAST cap works on every event loop.** It was a
+  module-level `asyncio.Semaphore`, which binds to the first loop that waits
+  on it, so after a host restarted its loop any BLAST call that had to queue
+  failed with `RuntimeError: ... bound to a different event loop`. The cap is
+  now kept per loop (`_http.UpstreamLimit`), still two searches at a time.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a
