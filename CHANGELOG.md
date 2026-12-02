@@ -40,6 +40,11 @@
   every gene as mapped. Such an answer is now `UpstreamUnavailableError`
   (every live answer carries the list, empty when no gene failed).
 
+- **`pytest -k`, `-m` and `--lf` runs exit 0 when their tests pass.** The
+  suite-wide check that every tool's answers were schema-checked ran on any
+  selection, because a selection has the same arguments as a whole-suite run,
+  and failed it. It now skips a run that deselected tests.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a

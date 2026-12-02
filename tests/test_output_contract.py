@@ -64,6 +64,44 @@ def _renamed(d: dict[str, Any], key: str) -> dict[str, Any]:
     return {(k.upper() if k == key else k): v for k, v in d.items()}
 
 
+def test_the_unseen_tool_gate_skips_a_selection_but_not_the_whole_suite(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """conftest's sessionfinish gate failed a ``-k`` run whose selected tests all
+    passed ("no answer from these tools was checked", exit 1): a selection has
+    the same ``config.args`` as the whole suite. A real ``-k`` run now exits 0,
+    and the gate still fails a whole-suite run that left a tool unchecked."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from tests import conftest
+
+    root = Path(__file__).resolve().parent.parent
+    env = {k: v for k, v in os.environ.items() if not k.startswith("COV_CORE")}
+    run = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "no:cov"]
+        + ["-k", "test_validators and locus"],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert "passed" in run.stdout and "deselected" in run.stdout, run.stdout[-500:]
+    assert run.returncode == 0, run.stdout[-800:]
+
+    # Positive control: the whole suite (no deselection) with an unchecked tool fails.
+    monkeypatch.setattr(oc, "validated_calls", [])
+    session = SimpleNamespace(
+        config=SimpleNamespace(args=[str(root / "tests")], stash={}), exitstatus=0
+    )
+    conftest.pytest_sessionfinish(session, 0)  # type: ignore[arg-type]
+    assert session.exitstatus == pytest.ExitCode.TESTS_FAILED
+
+
 def test_the_dispatch_map_accounts_for_every_tool() -> None:
     targets, other = oc.dispatch_targets()
     # Every published tool is either wrapped or named as not wrappable, so a
