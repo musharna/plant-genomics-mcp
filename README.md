@@ -72,7 +72,10 @@ and 35; 0.65× the time, 1.49× the cost). With Opus 5.5 (the re-run 2026-10-18)
 right; the server was faster at the median (0.77×, 95% CI 0.64 to 0.96) and dearer (1.72×, 1.46 to
 2.24). On a harder task, 25 maize v4 gene IDs to v5 genes and every UniProt accession (10 held-out
 questions, Sonnet 5.5), the server got 10 right and web search 0, declining each (sign test p =
-0.002; [results](benchmarks/agent_qa/field_2026-10-26_confirm/RESULTS.md)).
+0.002; [results](benchmarks/agent_qa/field_2026-10-26_confirm/RESULTS.md)). Against
+[ToolUniverse](https://github.com/mims-harvard/ToolUniverse) on the 36 questions (Opus 5.5,
+2026-12-02) both got all 108 right; the server cost 0.35× at the median and took 0.54× the time
+([results](benchmarks/agent_qa/README.md#against-tooluniverse-2026-12-02)).
 
 <p align="center"><img src="https://raw.githubusercontent.com/musharna/plant-genomics-mcp/main/benchmarks/agent_qa/agent_qa.png" alt="Stacked bar chart of right, wrong and declined answers, 156 per setup. Claude alone: 36 right, 3 wrong, 117 declined. Claude with web search: 151 right, 4 wrong, 1 declined. Claude with plant-genomics-mcp: 156 right. Two no-model baselines: one constant answer per kind of question, 3 of 52 right; chromosome read from the gene ID, 0 of 12 right" width="780"></p>
 

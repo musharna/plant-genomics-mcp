@@ -1,0 +1,57 @@
+--- a/benchmarks/agent_qa/run.py
++++ b/benchmarks/agent_qa/run.py
+@@ -75,7 +75,9 @@
+     "bare": lambda names: not names,
+     "web": lambda names: set(names) == {"WebSearch", "WebFetch"},
+     "mcp": lambda names: bool(names) and all(n.startswith("mcp__plant-genomics__") for n in names),
++    "tu": lambda names: bool(names) and all(n.startswith("mcp__tooluniverse__") for n in names),
+ }
++TU_SERVER = "tooluniverse==1.5.12"
+ # The key, the benchmark's own files and transcript directories, and the
+ # benchmark directory on GitHub. A transcript whose tool inputs or outputs name
+ # any of them could have read the answers, so its row is invalid. Not the
+@@ -178,6 +180,24 @@
+             "--tools", "", "--allowedTools", "mcp__plant-genomics",
+             "--strict-mcp-config", "--mcp-config", str(cfg),
+         ]  # fmt: skip
++    if arm == "tu":
++        # ToolUniverse's README configuration, pinned; a fresh home and result cache per
++        # run so no run reads another's answers (as in data-aggregator-mcp's h2h harness).
++        state = tmp / "tu-state"
++        env = {
++            "PYTHONIOENCODING": "utf-8",
++            "TOOLUNIVERSE_HOME": str(state / "home"),
++            "TOOLUNIVERSE_CACHE_DIR": str(state / "cache"),
++            "TOOLUNIVERSE_CACHE_PATH": str(state / "cache" / "cache.sqlite"),
++            "TOOLUNIVERSE_TMPDIR": str(state / "tmp"),
++        }
++        cfg = tmp / "tu.json"
++        cfg.write_text(json.dumps({"mcpServers": {"tooluniverse": {
++            "command": "uvx", "args": ["--exclude-newer", EXCLUDE_NEWER, TU_SERVER], "env": env}}}))
++        return [
++            "--tools", "", "--allowedTools", "mcp__tooluniverse",
++            "--strict-mcp-config", "--mcp-config", str(cfg),
++        ]  # fmt: skip
+     raise ValueError(arm)
+ 
+ 
+@@ -232,7 +252,7 @@
+         return False, "no result event"
+     if not INTENDED_TOOLS[arm](t["_tool_names"]):
+         return False, "tools not as intended"
+-    if arm == "mcp" and not any(s.get("status") == "connected" for s in t["mcp_servers"] or []):
++    if arm in ("mcp", "tu") and not any(s.get("status") == "connected" for s in t["mcp_servers"] or []):
+         return False, "server not connected"
+     if arm != "bare" and not t["tool_calls"]:
+         return False, "no tool call"
+@@ -461,8 +481,8 @@
+         "rep": rep,
+         "exit": rc,
+         "seconds": seconds,
+-        "server": SERVER if arm == "mcp" else None,
+-        "exclude_newer": EXCLUDE_NEWER if arm == "mcp" else None,
++        "server": SERVER if arm == "mcp" else TU_SERVER if arm == "tu" else None,
++        "exclude_newer": EXCLUDE_NEWER if arm in ("mcp", "tu") else None,
+         "model_requested": MODEL,
+         **_row_fields(arm, rc, t),
+         **score(q, t["reply"]),
