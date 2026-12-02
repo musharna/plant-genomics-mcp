@@ -200,6 +200,30 @@ Claude Code 2.1.310.
 
 Tables: [`tiers_2026-10-20/sonnet/`](tiers_2026-10-20/sonnet/).
 
+## Against ToolUniverse, 2026-12-02
+
+The same 36 kinds of question (key rebuilt by `build_hard.py`, seed 20261018,
+on Ensembl 116 / Ensembl Genomes 63 / UniProt 2026_04), 3 runs each, Opus 5.5.
+One setup had this server (1.32.1) only, the other
+[ToolUniverse](https://github.com/mims-harvard/ToolUniverse) 1.5.12 only, in
+its README configuration with a fresh cache per run. Both got all 108 answers
+right, so they are not separated on accuracy (McNemar p = 1). The server was
+cheaper and faster:
+
+| | this server | ToolUniverse | difference (95% CI) |
+|---|---|---|---|
+| Median cost per answer | $0.036 | $0.103 | −$0.067 (−0.167 to −0.043) |
+| Median tool calls | 2 | 5 | −3 (−4.5 to −1.5) |
+| Median seconds | 11.4 | 21.3 | −9.9 (−19.5 to −5.6) |
+
+Most of the gap is on ortholog questions, where ToolUniverse made 11–14 calls.
+Claude Code refused 7 calls, all in this server's runs (5 of 108): 6 tool
+names without the `mcp__plant-genomics__` prefix and one `Bash`. They are not
+counted as tool calls (`rejected_calls` in the results); no median changes.
+Controls: oracle 36 of 36 and shifted 0; 0 invalid of 216. The sweep cost
+$27.29. Design, results and the `tu` arm for `run.py` (a patch):
+[`tu_2026-12-02/`](tu_2026-12-02/).
+
 ## Controls
 
 - Oracle (positive control). The key's own answers, written as replies, score

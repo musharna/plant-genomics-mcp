@@ -80,7 +80,7 @@ The chart: Opus 5.5 on 52 plant gene-lookup questions, 151 of 156 right with web
 156 of 156 with the server, not separated (McNemar p = 0.125). The key comes from the
 databases the server reads, so this tests the lookups, not whether the databases are right.
 We wrote the questions; an outside re-run is welcome. [Method](benchmarks/agent_qa/README.md);
-[Haiku and Sonnet](benchmarks/agent_qa/README.md#haiku-and-sonnet-re-run-2026-10-20).
+[Haiku and Sonnet](benchmarks/agent_qa/README.md#haiku-and-sonnet-re-run-2026-10-20); [against ToolUniverse](benchmarks/agent_qa/README.md#against-tooluniverse-2026-12-02): both 108 of 108 right, the server at 0.35× the cost.
 
 ## Tools
 
