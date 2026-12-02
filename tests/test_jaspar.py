@@ -50,7 +50,7 @@ def _versions_url(base_id: str) -> str:
 
 
 def _search_url(name: str, tax_id: int = 3702, page_size: int | None = None) -> str:
-    ps = jaspar.MAX_CANDIDATES if page_size is None else page_size
+    ps = jaspar.SEARCH_PAGE_SIZE if page_size is None else page_size
     return (
         f"{jaspar.BASE_URL}{jaspar.API_PREFIX}/matrix/?search={name}&tax_id={tax_id}&page_size={ps}"
     )
@@ -445,6 +445,120 @@ async def test_lookup_locus_truncates(
     assert r["motif_count"] == 2
     assert r["truncated"] is True
     assert len(r["motifs"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_lookup_locus_checks_likely_candidates_first_and_counts_the_rest(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fuzzy name can match more matrices than are identity-checked (live:
+    ``?search=ERF1&tax_id=3702`` has 28, ``CO`` 1,149). Only the first page in
+    JASPAR's order was checked, so the gene's own matrices past it gave
+    ``found=False`` with nothing saying the check was partial. Now every search
+    page is read, exact-name matches and their other versions (a newer version
+    can be renamed) are checked first, and the unchecked rest is counted.
+    Positive control: other-gene matrices that were checked stay name-only."""
+    import re
+
+    monkeypatch.setattr(uniprot, "lookup_locus", _fake_uniprot("Q8LDC8", genes=["ERF1"]))
+    base = re.escape(f"{jaspar.BASE_URL}{jaspar.API_PREFIX}/matrix/?search=ERF1&tax_id=3702")
+    others = [
+        {"matrix_id": f"MA9{i:03d}.1", "name": f"ERF{i:03d}", "base_id": f"MA9{i:03d}"}
+        for i in range(1, 29)
+    ]
+    own = [
+        {"matrix_id": "MA0567.2", "name": "ERF1", "base_id": "MA0567"},
+        {"matrix_id": "MA0567.3", "name": "ERF092", "base_id": "MA0567"},  # renamed version
+    ]
+    rows = others + own  # the gene's own matrices are 29th and 30th
+    next_url = f"{jaspar.BASE_URL}{jaspar.API_PREFIX}/matrix/?page=2&search=ERF1"
+    httpx_mock.add_response(
+        url=re.compile(base + r"&page_size=\d+$"),
+        json={"count": 30, "next": next_url, "results": rows[:25]},
+    )
+    httpx_mock.add_response(
+        url=re.compile(base + r"&page_size=\d+&page=2$"),
+        json={"count": 30, "next": None, "results": rows[25:]},
+        is_optional=True,
+    )
+    for row in others:
+        httpx_mock.add_response(
+            url=_detail_url(row["matrix_id"]),
+            json={**_DETAIL, **row, "uniprot_ids": ["P00001"]},
+            is_optional=True,
+        )
+    for row in own:
+        httpx_mock.add_response(
+            url=_detail_url(row["matrix_id"]),
+            json={**_DETAIL, **row, "uniprot_ids": ["Q8LDC8"]},
+            is_optional=True,
+        )
+    async with httpx.AsyncClient() as client:
+        r = await jaspar.lookup_locus(client, "AT3G23240")
+    assert r["found"] is True, r["motifs"]
+    assert [m["matrix_id"] for m in r["motifs"]] == ["MA0567.2", "MA0567.3"]
+    assert r["unchecked_candidates"] == 30 - jaspar.MAX_CANDIDATES
+    assert len(r["name_only_matches"]) == jaspar.MAX_CANDIDATES - 2
+    assert all(n["uniprot_ids"] == ["P00001"] for n in r["name_only_matches"])
+
+
+@pytest.mark.asyncio
+async def test_lookup_locus_says_when_found_false_is_partial(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With more candidates than are checked and none confirmed, ``found=False``
+    carries the unchecked count; a complete check reports 0 (positive control)."""
+    import re
+
+    search = re.compile(
+        re.escape(f"{jaspar.BASE_URL}{jaspar.API_PREFIX}/matrix/?search=ABF1&tax_id=3702")
+        + r"&page_size=\d+$"
+    )
+    monkeypatch.setattr(jaspar, "MAX_CANDIDATES", 1)
+    monkeypatch.setattr(uniprot, "lookup_locus", _fake_uniprot("Q9M7Q5"))
+    httpx_mock.add_response(
+        url=search,
+        json={"results": [{"matrix_id": "MA9001.1"}, {"matrix_id": "MA9002.1"}]},
+    )
+    httpx_mock.add_response(
+        url=_detail_url("MA9001.1"), json={**_DETAIL, "matrix_id": "MA9001.1", "uniprot_ids": []}
+    )
+    async with httpx.AsyncClient() as client:
+        r = await jaspar.lookup_locus(client, "AT1G49720")
+    assert r["found"] is False
+    assert r["unchecked_candidates"] == 1
+    monkeypatch.setattr(jaspar, "MAX_CANDIDATES", 2)
+    jaspar._CACHE.clear()
+    httpx_mock.add_response(
+        url=search,
+        json={"results": [{"matrix_id": "MA9001.1"}, {"matrix_id": "MA9002.1"}]},
+    )
+    httpx_mock.add_response(
+        url=_detail_url("MA9001.1"), json={**_DETAIL, "matrix_id": "MA9001.1", "uniprot_ids": []}
+    )
+    httpx_mock.add_response(
+        url=_detail_url("MA9002.1"), json={**_DETAIL, "matrix_id": "MA9002.1", "uniprot_ids": []}
+    )
+    async with httpx.AsyncClient() as client:
+        r = await jaspar.lookup_locus(client, "AT1G49720")
+    assert r["found"] is False
+    assert r["unchecked_candidates"] == 0
+
+
+@pytest.mark.asyncio
+async def test_search_page_naming_a_next_page_with_no_rows_raises(httpx_mock: HTTPXMock) -> None:
+    """Paging stops on a missing ``next``; a page that names one but holds no
+    rows would loop on nothing, so it is an upstream fault. Positive control: a
+    last page without ``next`` returns the rows read so far."""
+    httpx_mock.add_response(url=_search_url("ERF1"), json={"count": 5, "next": "x", "results": []})
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(PlantGenomicsError, match="named a next page but held no rows"):
+            await jaspar._search_candidates(client, "ERF1", 3702)
+    httpx_mock.add_response(
+        url=_search_url("ERF2"), json={"count": 1, "next": None, "results": [{"matrix_id": "M"}]}
+    )
+    async with httpx.AsyncClient() as client:
+        assert await jaspar._search_candidates(client, "ERF2", 3702) == [{"matrix_id": "M"}]
 
 
 @pytest.mark.asyncio

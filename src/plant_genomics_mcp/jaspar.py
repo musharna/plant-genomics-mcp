@@ -65,10 +65,20 @@ MAX_RETRIES = 3
 # total when it bites.
 MAX_MOTIFS = 25
 
-# Candidate matrices whose detail we fetch to run the identity check. Bounds the
-# per-call HTTP fan-out — an unusually generic gene name could otherwise match
-# dozens of profiles.
+# Rows per name-search page. Every page of the lean search rows is read (cheap:
+# CO matches 1,149 plant matrices in 3 pages, live 2026-12-02), so the number of
+# candidates is exact even when not all of them are checked.
+SEARCH_PAGE_SIZE = 500
+
+# Candidates whose detail record is fetched for the identity check. Bounds the
+# per-call fan-out to a public academic endpoint (CO would otherwise fetch
+# 1,149). The most likely candidates go first (see ``_check_order``); the rest
+# are counted in ``unchecked_candidates`` so ``found=False`` is never read as
+# complete when it is not.
 MAX_CANDIDATES = 25
+# Pages read before the search is refused as runaway (3 cover every plant
+# collection today); reaching it is an upstream fault, not a quiet stop.
+MAX_SEARCH_PAGES = 10
 
 # Concurrent detail fetches. Small enough to stay polite to a public academic
 # endpoint, large enough that the common 1-7 candidate case is ~one round-trip.
@@ -288,22 +298,57 @@ async def lookup_matrix(client: httpx.AsyncClient, matrix_id: str) -> dict[str, 
 async def _search_candidates(
     client: httpx.AsyncClient, name: str, tax_id: int
 ) -> list[dict[str, Any]]:
-    """Return the lean matrix rows JASPAR's fuzzy name search yields for ``name``.
+    """Return every lean matrix row JASPAR's fuzzy name search yields for ``name``.
 
     Scoped by ``tax_id`` so a plant query can't collect same-named vertebrate
     profiles. The rows carry no ``uniprot_ids`` — identity is settled by the
-    per-candidate detail fetch in :func:`lookup_locus`.
+    per-candidate detail fetch in :func:`lookup_locus`. All pages are read;
+    ``next`` is used only as a "more pages" flag, and each page is requested
+    on this module's own base URL, never at the link JASPAR names.
     """
-    data = await _get_json(
-        client,
-        f"{API_PREFIX}/matrix/",
-        {"search": name, "tax_id": str(tax_id), "page_size": str(MAX_CANDIDATES)},
-        shape=_RESULTS,
+    rows: list[dict[str, Any]] = []
+    for page in range(1, MAX_SEARCH_PAGES + 1):
+        params = {"search": name, "tax_id": str(tax_id), "page_size": str(SEARCH_PAGE_SIZE)}
+        if page > 1:
+            params["page"] = str(page)
+        data = await _get_json(client, f"{API_PREFIX}/matrix/", params, shape=_RESULTS)
+        if data is None:
+            return rows
+        results = data.get("results")
+        page_rows = [r for r in results if isinstance(r, dict)] if isinstance(results, list) else []
+        rows.extend(page_rows)
+        if not data.get("next"):
+            return rows
+        if not page_rows:
+            raise PlantGenomicsError(
+                f"JASPAR search {name!r} page {page} named a next page but held no rows"
+            )
+    raise PlantGenomicsError(
+        f"JASPAR search {name!r} still had a next page after {MAX_SEARCH_PAGES} pages"
     )
-    if data is None:
-        return []
-    results = data.get("results")
-    return [r for r in results if isinstance(r, dict)] if isinstance(results, list) else []
+
+
+def _check_order(rows: list[dict[str, Any]], names: list[str]) -> list[dict[str, Any]]:
+    """Candidates in the order their identity is checked, most likely first.
+
+    A matrix named exactly as a searched symbol comes first, then the other
+    versions of its base matrix (a newer version can be renamed: ERF3's
+    MA1005.3 is "ERF082", live 2026-12-02), then the rest in JASPAR's order.
+    """
+    wanted = {n.casefold() for n in names}
+
+    def exact(row: dict[str, Any]) -> bool:
+        name = row.get("name")
+        return isinstance(name, str) and name.casefold() in wanted
+
+    bases = {row.get("base_id") for row in rows if exact(row)} - {None}
+
+    def rank(row: dict[str, Any]) -> int:
+        if exact(row):
+            return 0
+        return 1 if row.get("base_id") in bases else 2
+
+    return sorted(rows, key=rank)
 
 
 def _empty(locus: str, accession: str, tax_id: int, names: list[str]) -> dict[str, Any]:
@@ -318,6 +363,7 @@ def _empty(locus: str, accession: str, tax_id: int, names: list[str]) -> dict[st
         **_http.counted(0, []),
         "motifs": [],
         "name_only_matches": [],
+        "unchecked_candidates": 0,
         "upstream_version": None,
     }
 
@@ -333,9 +379,11 @@ async def lookup_locus(
     reported as ``motifs``. Fuzzy name hits belonging to a different gene are
     returned separately as ``name_only_matches`` — never mixed in.
 
-    ``found=False`` means the gene has no curated profile: either it isn't a
-    transcription factor, or its TF family is unprofiled for this species. That
-    is a normal outcome, not an error. A locus with no UniProt entry propagates
+    ``found=False`` with ``unchecked_candidates == 0`` means the gene has no
+    curated profile: either it isn't a transcription factor, or its TF family is
+    unprofiled for this species. That is a normal outcome, not an error. With
+    ``unchecked_candidates > 0`` it means none was confirmed among the
+    ``MAX_CANDIDATES`` checked. A locus with no UniProt entry propagates
     ``NotFoundError``.
     """
     locus = validators.assert_valid_locus(locus, backend="JASPAR")
@@ -367,7 +415,8 @@ async def lookup_locus(
         async with sem:
             return await fetch_matrix(client, mid)
 
-    ids = list(candidates)[:MAX_CANDIDATES]
+    ordered = _check_order(list(candidates.values()), names)
+    ids = [row["matrix_id"] for row in ordered[:MAX_CANDIDATES]]
     details = await asyncio.gather(*(_detail(mid) for mid in ids))
 
     confirmed: list[dict[str, Any]] = []
@@ -397,6 +446,7 @@ async def lookup_locus(
         **_http.counted(total, confirmed[:MAX_MOTIFS]),
         "motifs": confirmed[:MAX_MOTIFS],
         "name_only_matches": name_only,
+        "unchecked_candidates": len(candidates) - len(ids),
         # Issue #121: uniform key; null because this backend states no release on
         # the answering response (headers probed live 2026-09-22).
         "upstream_version": None,

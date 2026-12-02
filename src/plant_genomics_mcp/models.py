@@ -836,7 +836,12 @@ class TfBindingMotifs(BaseModel):
     gene_names_searched: list[str] = Field(
         default_factory=list, description="Gene symbols used as JASPAR search keys"
     )
-    found: bool = Field(description="True if any profile was UniProt-confirmed for this locus")
+    found: bool = Field(
+        description=(
+            "True if any profile was UniProt-confirmed for this locus. False with "
+            "unchecked_candidates > 0 means none was confirmed among those checked"
+        )
+    )
     motif_count: int = Field(description="Total confirmed profiles (pre-cap)")
     truncated: bool = Field(description="True if the motif list was capped")
     motifs: list[TfBindingMotif] = Field(
@@ -848,6 +853,13 @@ class TfBindingMotifs(BaseModel):
             "Name-similarity hits belonging to a DIFFERENT gene "
             "[{matrix_id, name, uniprot_ids}] — not this locus's motifs"
         ),
+    )
+    unchecked_candidates: int = Field(
+        description=(
+            "Name-search matches whose record was not fetched for the UniProt identity "
+            "check (at most 25 are checked, exact-name matches and their other versions "
+            "first)"
+        )
     )
     upstream_version: str | None = upstream_version_field("JASPAR", None, current_release="jaspar")
 

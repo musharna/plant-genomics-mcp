@@ -93,6 +93,15 @@
   are now left out (**Behavior change**: one fewer row when BLAST finds the
   query).
 
+- **`tf_binding_motifs` says when `found=false` is partial.** The name search
+  read only its first page of 25, and only 25 candidates were identity-checked,
+  in JASPAR's order, with nothing in the answer saying so. Every search page is
+  now read, exact-name matches and the other versions of their base matrix (a
+  newer version can be renamed: ERF3's MA1005.3 is "ERF082") are checked first,
+  and the new `unchecked_candidates` field counts the candidates that were not
+  checked (live: `CO` matches 1,149 plant matrices; 25 are checked, 1,124
+  counted). The cap stays at 25 to bound the load on JASPAR.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a
