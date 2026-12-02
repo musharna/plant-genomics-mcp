@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A `Retry-After` of `nan` or a negative number takes the backoff.**
+  `float()` parses both, so `nan` reached `asyncio.sleep` and failed the call
+  with a raw `ValueError` instead of retrying, and a negative value retried at
+  once with no wait. Both now wait the normal backoff.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a

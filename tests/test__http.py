@@ -750,6 +750,29 @@ async def test_unparseable_retry_after_falls_back_to_the_backoff(
     assert sleeps == [1.0], sleeps
 
 
+@pytest.mark.parametrize(
+    ("header", "expected"),
+    [("nan", 1.0), ("-100", 1.0), ("NaN", 1.0), ("2", 2.0)],
+    ids=["nan", "negative", "nan-mixed-case", "valid-control"],
+)
+@pytest.mark.asyncio
+async def test_retry_after_that_is_not_a_wait_falls_back_to_the_backoff(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch, header: str, expected: float
+) -> None:
+    """``float()`` parses "nan" and "-100", but neither is a wait: NaN reached
+    ``asyncio.sleep`` (ValueError: Invalid delay, a raw error past the typed
+    envelope) and a negative one retried at once. Both take the backoff; a
+    real header ("2") is still honoured exactly."""
+    sleeps = _record_sleeps(monkeypatch)
+    url = "https://example.test/retry-after-nan"
+    httpx_mock.add_response(url=url, status_code=503, headers={"Retry-After": header})
+    httpx_mock.add_response(url=url, json={"ok": True})
+    async with httpx.AsyncClient() as client:
+        resp = await _http.request_with_retry(client, "GET", url, service="example")
+    assert resp.json() == {"ok": True}
+    assert sleeps == [expected], sleeps
+
+
 @pytest.mark.asyncio
 async def test_size_cap_is_inclusive_at_the_boundary(
     httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch

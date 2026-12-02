@@ -446,6 +446,11 @@ async def request_with_retry(
                     retry_after = float(retry_after_hdr) if retry_after_hdr else delay
                 except ValueError:
                     retry_after = delay
+                # float() also parses "nan" and "-100": NaN raised ValueError
+                # from asyncio.sleep, past the typed envelope, and a negative
+                # wait retried at once. Neither is a wait the upstream asked for.
+                if not retry_after >= 0:
+                    retry_after = delay
                 retry_after = min(retry_after, _RETRY_AFTER_CAP)
                 await progress.notify(
                     f"{service}: HTTP {resp.status_code}, retrying in "
