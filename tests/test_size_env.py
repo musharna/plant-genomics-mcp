@@ -50,3 +50,22 @@ def test_http_max_body_below_one_refuses_to_start(monkeypatch) -> None:
         server_http.build_app()
     monkeypatch.setenv("PLANT_GENOMICS_MCP_HTTP_MAX_BODY", "1")
     assert server_http.build_app() is not None
+
+
+def test_http_integer_settings_that_do_not_parse_name_the_variable(monkeypatch) -> None:
+    """A bare int() crash says "invalid literal" without naming the setting."""
+    monkeypatch.setenv("PLANT_GENOMICS_MCP_HTTP_TOKEN", "x" * 32)
+    monkeypatch.setenv("PLANT_GENOMICS_MCP_HTTP_MAX_BODY", "2MiB")
+    with pytest.raises(SystemExit, match="HTTP_MAX_BODY must be an integer, got '2MiB'"):
+        server_http.build_app()
+    monkeypatch.delenv("PLANT_GENOMICS_MCP_HTTP_MAX_BODY")
+
+    served: list[int] = []
+    monkeypatch.setattr(server_http.uvicorn, "run", lambda app, host, port: served.append(port))
+    monkeypatch.setenv("PLANT_GENOMICS_MCP_HTTP_PORT", "http")
+    with pytest.raises(SystemExit, match="HTTP_PORT must be an integer, got 'http'"):
+        server_http.main()
+    assert served == []
+    monkeypatch.setenv("PLANT_GENOMICS_MCP_HTTP_PORT", "9000")
+    server_http.main()
+    assert served == [9000]

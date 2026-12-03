@@ -129,7 +129,9 @@
   store, `PLANT_GENOMICS_MCP_MAX_RESPONSE_BYTES` below 1 refused every
   upstream body, and `PLANT_GENOMICS_MCP_HTTP_MAX_BODY` below 1 answered 413 to
   every request; each now refuses to start, as `BATCH_CONCURRENCY` below 1
-  already did. `CACHE_SIZE=0` stays valid and caches nothing.
+  already did. `CACHE_SIZE=0` stays valid and caches nothing. A non-integer `HTTP_MAX_BODY` or
+  `HTTP_PORT` now stops the HTTP server with the variable named, not a bare
+  `ValueError`.
 
 ## v1.32.1 — 2026-11-21
 

@@ -65,6 +65,17 @@ from plant_genomics_mcp.server import check_startup_env, server
 _MIN_TOKEN_LEN = 32
 
 
+def _int_setting(name: str, default: int) -> int:
+    """An integer env setting; one that does not parse stops the server, named."""
+    raw = os.environ.get(name, "")
+    if raw == "":
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        raise SystemExit(f"{name} must be an integer, got {raw!r}") from None
+
+
 def _env_flag(name: str, default: bool) -> bool:
     """Parse a boolean env var; missing / empty → default."""
     raw = os.environ.get(name)
@@ -140,7 +151,7 @@ def build_app() -> Starlette:
             "container env_file or docker compose `environment:` block."
         )
     expected_bytes = expected_token.encode("utf-8")
-    max_body = int(os.environ.get("PLANT_GENOMICS_MCP_HTTP_MAX_BODY", "2097152"))
+    max_body = _int_setting("PLANT_GENOMICS_MCP_HTTP_MAX_BODY", 2_097_152)
     if max_body < 1:
         # A cap below 1 answered 413 to every request, so refuse to start.
         raise SystemExit(f"PLANT_GENOMICS_MCP_HTTP_MAX_BODY must be >= 1, got {max_body}")
@@ -246,7 +257,7 @@ def main() -> None:
     """Run the HTTP transport via uvicorn — installed as
     ``plant-genomics-mcp-http``."""
     host = os.environ.get("PLANT_GENOMICS_MCP_HTTP_HOST", "127.0.0.1")
-    port = int(os.environ.get("PLANT_GENOMICS_MCP_HTTP_PORT", "8765"))
+    port = _int_setting("PLANT_GENOMICS_MCP_HTTP_PORT", 8765)
     uvicorn.run(build_app(), host=host, port=port)
 
 
