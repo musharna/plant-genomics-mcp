@@ -102,6 +102,13 @@
   checked (live: `CO` matches 1,149 plant matrices; 25 are checked, 1,124
   counted). The cap stays at 25 to bound the load on JASPAR.
 
+- **Every tool that submits a BLAST job is marked non-idempotent.**
+  `find_homologs_synth` and `consensus_homologs` each run a BLAST step, and
+  `batch_locus_call` can run `consensus_homologs` for up to 50 loci, but all
+  three advertised `idempotentHint: true`, inviting hosts to retry them freely.
+  Each retry put a new job in NCBI's rate-limited queue. They now carry the
+  same `idempotentHint: false` as `blast_sequence`.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a

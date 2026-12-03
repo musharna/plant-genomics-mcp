@@ -83,7 +83,7 @@ def _is_rejection(exc: BaseException) -> bool:
 
 
 #: Never swept in bulk: each call enqueues a real job in NCBI's rate-limited
-#: queue. This is why blast_sequence is the server's only non-idempotent tool.
+#: queue. This is why these tools are marked non-idempotent.
 BLAST_BACKED = {"blast_sequence", "find_homologs_synth", "consensus_homologs"}
 
 #: organism is a free-text search term here, not a constraint, so a populated
