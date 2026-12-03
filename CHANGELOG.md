@@ -212,6 +212,7 @@
   still-waiting error and `blast_sequence` description told clients to
   re-poll an RID no tool accepts; they now say to retry with a larger
   `max_wait`, and give the RID's NCBI page.
+
 - **The HTTP server accepts the `Bearer` scheme in any case.** The scheme name
   is case-insensitive (RFC 9110 §11.1), so `bearer <token>` was a valid
   credential refused with 401. The token still has to match exactly.
