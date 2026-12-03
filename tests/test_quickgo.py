@@ -326,7 +326,9 @@ async def test_a_failed_taxon_name_search_is_answered_without_the_name_and_says_
     16-20 s and the same search without it in under a second (2026-11-19), so
     `locus_go_annotations` failed for every caller over one optional label.
     Positive control, same test: an accession whose search with the name
-    works is answered with it, in one request."""
+    works is answered with it, in one request (asked first: after a failure
+    the search with the name is skipped for a while, which the test below
+    covers)."""
     from plant_genomics_mcp.models import LocusGoAnnotations
 
     base = "https://www.ebi.ac.uk/QuickGO/services/annotation/search"
@@ -341,8 +343,8 @@ async def test_a_failed_taxon_name_search_is_answered_without_the_name_and_says_
         json={"numberOfHits": 1, "results": [_ann("GO:0003700", "molecular_function")]},
     )
     async with httpx.AsyncClient() as client:
-        degraded = await quickgo.lookup_by_uniprot(client, "Q0WV96")
         full = await quickgo.lookup_by_uniprot(client, "P93024")
+        degraded = await quickgo.lookup_by_uniprot(client, "Q0WV96")
 
     assert degraded["taxon_name_included"] is False
     assert "taxonName" in degraded["taxon_name_missing_because"]
@@ -358,13 +360,67 @@ async def test_a_failed_taxon_name_search_is_answered_without_the_name_and_says_
     assert [a["taxonName"] for a in full["annotations"]] == ["Arabidopsis thaliana"]
     LocusGoAnnotations.model_validate({"locus": "AT1G19850", **full})
 
-    # One try with the name, one without, one for the healthy accession: the
+    # One for the healthy accession, one try with the name, one without: the
     # failing search is not retried, which is what kept the answer under a minute.
+    assert [str(r.url) for r in httpx_mock.get_requests()] == [
+        healthy,
+        _SEARCH_URL,
+        _SEARCH_URL_NO_TAXON_NAME,
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_taxon_name_search_is_skipped_for_ten_minutes_then_tried_again(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """While QuickGO failed every search that asked for taxonName, each
+    uncached call still sent that search first and waited 16-20 s for its 500.
+    After one such failure the search without the name is sent directly until
+    ``TAXON_NAME_FAILURE_TTL_S`` (10 min) has passed. Positive control, same
+    test: once it has, the search with the name is tried again and its answer
+    carries the name."""
+    clock, ttl = [1000.0], 600.0
+    monkeypatch.setattr(quickgo, "_clock", lambda: clock[0], raising=False)
+
+    base = "https://www.ebi.ac.uk/QuickGO/services/annotation/search"
+    nameless = _ann("GO:0006355", "biological_process", taxonName=None)
+    httpx_mock.add_response(url=_SEARCH_URL, status_code=500)
+    httpx_mock.add_response(
+        url=_SEARCH_URL_NO_TAXON_NAME, json={"numberOfHits": 1, "results": [nameless]}
+    )
+    second = f"{base}?geneProductId=P93024&limit=50"
+    # What QuickGO would answer if the second call asked with the name again.
+    httpx_mock.add_response(
+        url=f"{second}&includeFields=goName%2CtaxonName", status_code=500, is_optional=True
+    )
+    httpx_mock.add_response(
+        url=f"{second}&includeFields=goName", json={"numberOfHits": 1, "results": [nameless]}
+    )
+    third = f"{base}?geneProductId=Q9C5W9&limit=50&includeFields=goName%2CtaxonName"
+    httpx_mock.add_response(
+        url=third, json={"numberOfHits": 1, "results": [_ann("GO:0003700", "molecular_function")]}
+    )
+
+    async with httpx.AsyncClient() as client:
+        first_out = await quickgo.lookup_by_uniprot(client, "Q0WV96")
+        clock[0] += ttl - 1
+        skipped = await quickgo.lookup_by_uniprot(client, "P93024")
+        clock[0] += 1
+        retried = await quickgo.lookup_by_uniprot(client, "Q9C5W9")
+
     assert [str(r.url) for r in httpx_mock.get_requests()] == [
         _SEARCH_URL,
         _SEARCH_URL_NO_TAXON_NAME,
-        healthy,
+        f"{second}&includeFields=goName",  # no search with the name first
+        third,
     ]
+    assert first_out["taxon_name_included"] is False
+    assert skipped["taxon_name_included"] is False
+    because = skipped["taxon_name_missing_because"]
+    assert "taxonName" in because and "HTTP 500" in because and "599 s ago" in because
+    assert retried["taxon_name_included"] is True
+    assert [a["taxonName"] for a in retried["annotations"]] == ["Arabidopsis thaliana"]
+    assert quickgo.TAXON_NAME_FAILURE_TTL_S == ttl
 
 
 @pytest.mark.asyncio
