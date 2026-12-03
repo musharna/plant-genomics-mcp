@@ -141,6 +141,9 @@ def build_app() -> Starlette:
         )
     expected_bytes = expected_token.encode("utf-8")
     max_body = int(os.environ.get("PLANT_GENOMICS_MCP_HTTP_MAX_BODY", "2097152"))
+    if max_body < 1:
+        # A cap below 1 answered 413 to every request, so refuse to start.
+        raise SystemExit(f"PLANT_GENOMICS_MCP_HTTP_MAX_BODY must be >= 1, got {max_body}")
 
     session_manager = StreamableHTTPSessionManager(
         app=server,
