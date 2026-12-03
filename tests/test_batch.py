@@ -51,7 +51,9 @@ async def test_gather_bounds_concurrency(monkeypatch: pytest.MonkeyPatch) -> Non
     results, errors = await batch._gather([f"L{i}" for i in range(6)], fn)
     assert len(results) == 6
     assert not errors
-    assert max_seen <= 2  # never more than _CONCURRENCY concurrent
+    # Exactly the cap: never more, and not fewer (a gather that ran one at a
+    # time would pass `<= 2` while losing the overlap the cap exists to allow).
+    assert max_seen == 2
 
 
 # ---------- bounds ----------

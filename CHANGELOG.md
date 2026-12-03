@@ -124,6 +124,70 @@
   Each retry put a new job in NCBI's rate-limited queue. They now carry the
   same `idempotentHint: false` as `blast_sequence`.
 
+- **A malformed upstream body is an upstream error, not "not found" and not a
+  raw Python error.** JASPAR `versions/`, ATTED-II, QuickGO, Planteome and
+  g:Profiler rows that were not objects were dropped, so the answer was "not
+  found" or short of its stated count; a ThaleMine row narrower than its view
+  read as a gene with no data. PANTHER, OrthoDB, AraGWAS, STRING, BAR eFP,
+  InterPro, UniProt and the JASPAR release lookup leaked `AttributeError`,
+  `TypeError` or `ValueError` on a nested field of the wrong type, and Europe
+  PMC, UniProt and the Ensembl paralogue and gene-tree readers did so after
+  the body was cached, so the failure repeated for the cache lifetime. Each is
+  now `UpstreamUnavailableError` naming the service, raised before anything
+  is cached. A malformed `/gaia` part still only empties `gene_summary`'s
+  aliases. A forged paging cursor (`offset: "x"`) is `InvalidArguments` in
+  every paged tool.
+
+- **A UniProt locus lookup answers with that locus's entry.** The shared-symbol
+  check passes once the query appears in any hit, but the first hit was
+  returned, which could belong to another locus that matched the search. The
+  answer is now the first hit whose loci include the query.
+
+- **Identifier checks take ASCII digits only and JASPAR ids any case.** `\d`
+  accepted Arabic-Indic and other Unicode digits in AGIs and JASPAR matrix ids.
+  `jaspar_motif` upper-cases the matrix id, so `ma0570.1` no longer comes back
+  "no such matrix".
+
+- **Bounds the tools advertise are enforced where they were missing.**
+  `go_enrichment`'s `loci` takes 1 to 10,000 items and `background` up to
+  10,000 (the g:Profiler cap the backend already applied); the
+  `biological_context` prompt refuses a `top_n` outside 1-300, the range both
+  tools it names accept; `gprofiler.go_enrichment` refuses a non-string gene
+  (Python callers; `None` was sent as the gene "None").
+
+- **`gene_report` says what its GO and KEGG sections leave out.** The GO
+  section reads "From the first N of M QuickGO annotations" when QuickGO states
+  more than the one page fetched, and the KEGG section names the pathways whose
+  name fetch failed instead of printing bare ids.
+
+- **`blast_sequence`'s `max_wait` counts the time polls take.** The elapsed
+  time added up only the sleeps, so slow polls overran the budget and
+  `elapsed_seconds` read low. The `max_wait` description now states NCBI's
+  10 s minimum before the first poll.
+
+- **`batch_locus_call` runs every locus on one HTTP client** instead of one per
+  locus, and the response cache keys a parameter by the value httpx sends:
+  `True` and `"True"` (sent as `true` and `True`) no longer share an entry.
+
+- **Tests that could not fail now can.** Every fake BLAST answer in
+  `test_synthesis.py` is validated against `BlastResult` when used: the fakes
+  lacked `returned`, and the shape test validated a hand-made copy instead.
+  The self-hit test now requires BLAST to have run. The perf ratchet fails on
+  a baseline workload that no longer exists instead of printing it. The
+  ThaleMine 400 test rejects a `NotFoundError` masquerade, and the batch
+  concurrency test requires exactly the cap. Two retry tests no longer wait
+  out a real 1 s backoff (`_http._FIRST_BACKOFF`).
+
+- **A release tag must name pyproject's version.** `citation.yml` cited a
+  "tag matches pyproject version" release gate that did not exist; a
+  mislabeled tag would have published. `release.yml` now runs
+  `scripts/check_release_tag.py` before building.
+- CI no longer runs a third, unpinned ruff in `test.yml`: lint and format are
+  checked once, in `guardrails.yml`, with the locked and pinned versions.
+- `scripts/full_surface_sweep.py` reads `input_schema` (mcp 2.x); it raised
+  `AttributeError` on every tool. Dead `docs/superpowers/` pointers removed;
+  REGISTRIES.md describes the automated publishing instead of v1.0.4.
+
 - **Size settings that break every call stop the server at startup.**
   `PLANT_GENOMICS_MCP_CACHE_SIZE` below 0 raised `KeyError` on every cache
   store, `PLANT_GENOMICS_MCP_MAX_RESPONSE_BYTES` below 1 refused every

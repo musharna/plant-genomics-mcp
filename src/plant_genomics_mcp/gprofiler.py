@@ -73,7 +73,12 @@ def _clean_loci(loci: Sequence[str], *, field: str = "loci") -> list[str]:
     """Strip/validate a gene list: non-empty, all strings, <= MAX_QUERY."""
     if not isinstance(loci, (list, tuple)):
         raise ValueError(f"{field} must be a list of gene identifiers")
-    cleaned = [str(x).strip() for x in loci if str(x).strip()]
+    # str(x) turned None into the gene "None" and 42 into "42", sent to
+    # g:Profiler as identifiers (Python callers; the MCP schema types items).
+    bad = [x for x in loci if not isinstance(x, str)]
+    if bad:
+        raise ValueError(f"{field} must hold only strings; got {bad[:5]!r}")
+    cleaned = [x.strip() for x in loci if x.strip()]
     if not cleaned:
         raise ValueError(f"{field} must contain at least one non-empty identifier")
     if len(cleaned) > MAX_QUERY:
@@ -108,6 +113,18 @@ def _project_term(row: dict[str, Any]) -> dict[str, Any]:
     term = {k: row.get(k) for k in _TERM_FIELDS}
     term["term_id"] = term.pop("native")
     return term
+
+
+def _terms(results: list[Any]) -> list[dict[str, Any]]:
+    """Every result row projected and sorted by p-value.
+
+    Run before the store too: a row that was not an object was dropped, so
+    ``total_terms`` counted fewer terms than g:Profiler found, and a p_value of
+    another type leaked a raw ``TypeError`` from the sort (#96).
+    """
+    terms = [_project_term(r) for r in _http.object_rows(results)]
+    terms.sort(key=lambda t: (t.get("p_value") is None, t.get("p_value", 1.0)))
+    return terms
 
 
 async def go_enrichment(
@@ -187,14 +204,13 @@ async def go_enrichment(
                 f"g:Profiler {PROFILE_PATH} answered without a meta.genes_metadata.failed "
                 "list; which genes it could not map is unknown"
             )
-        _CACHE.set(key, body)
-        cached = body
-    results = cached["result"]
+        # What is stored is this reading, so each row is projected once per fetch.
+        with _http.reading("g:Profiler g:GOSt"):
+            cached = {"terms": _terms(body["result"]), "failed": genes_meta["failed"]}
+        _CACHE.set(key, cached)
+    terms = cached["terms"]
 
-    terms = [_project_term(r) for r in results if isinstance(r, dict)]
-    terms.sort(key=lambda t: (t.get("p_value") is None, t.get("p_value", 1.0)))
-
-    unmapped = [str(g) for g in cached["meta"]["genes_metadata"]["failed"]]
+    unmapped = [str(g) for g in cached["failed"]]
 
     return {
         "organism": record.canonical,

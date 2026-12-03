@@ -182,11 +182,14 @@ async def test_europe_pmc_resumes_at_its_own_cursor_mark(monkeypatch: pytest.Mon
         sent.append(dict(params))
         start = {"*": 0, "M2": 2, "M4": 4}[params.get("cursorMark", "*")]
         n = min(2, 5 - start)
-        return {
-            "hitCount": 5,
-            "nextCursorMark": f"M{start + 2}",
-            "resultList": {"result": [{"id": str(start + i)} for i in range(n)]},
-        }
+        # _get returns the page as its shape reads it, which is what is stored.
+        return europe_pmc._search_shape(
+            {
+                "hitCount": 5,
+                "nextCursorMark": f"M{start + 2}",
+                "resultList": {"result": [{"id": str(start + i)} for i in range(n)]},
+            }
+        )
 
     monkeypatch.setattr(europe_pmc, "_get", fake)
     async with httpx.AsyncClient() as c:

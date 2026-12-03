@@ -152,6 +152,13 @@ async def _search(
     # sibling entry could expire independently and mismatch its payload.
     if results:
         results[0]["_upstream_version"] = _http.upstream_version(resp)
+    # Each row read before the store: a nested field of the wrong type
+    # (proteinDescription a list, entryType null) leaked a raw AttributeError
+    # from _normalize, after the store, for the whole TTL (#96). The reading
+    # is stored on the row, so lookup_locus does not read it again.
+    with _http.reading("UniProt search"):
+        for row in results:
+            row["_normalized"] = _normalize(row, "")
     _CACHE.set(key, results)
     return results
 
@@ -266,6 +273,9 @@ async def _entry_record(
             f"UniProt accession fetch returned unexpected payload: {e.args[0]}"
         ) from None
     data["_upstream_version"] = _http.upstream_version(resp)
+    # Nested fields read before the store (#96), and the reading stored with it.
+    with _http.reading("UniProt accession fetch"):
+        data["_normalized"] = _normalize(data, bare)
     # An inactive record is stored too: it is UniProt's own lasting answer,
     # so a repeat is not asked again. (A 404 above is raised, not stored.)
     _CACHE.set(key, data)
@@ -406,7 +416,8 @@ async def lookup_locus(
     locus = validators.assert_valid_locus(locus, backend="UniProt")
     if _looks_like_uniprot_accession(locus):
         record = await _fetch_by_accession(client, locus)
-        return _normalize(record, locus_query=locus)
+        # Read by _normalize before the store and stored with the record.
+        return {**record["_normalized"], "locus_query": locus}
     taxid = organisms.ncbi_taxid_for(organism)
     # Issue #138: UniProt carries wheat IWGSC ids (TraesCS3A02G159200) only as
     # EnsemblPlants cross-references, never as gene names, so `gene:` alone
@@ -420,8 +431,8 @@ async def lookup_locus(
         results = await _search(client, base, size=SYMBOL_PROBE_SIZE)
     if not results:
         raise NotFoundError(f"UniProt has no entry for gene={locus} organism_id={taxid}")
-    _refuse_shared_symbol(locus, taxid, results)
-    return _normalize(results[0], locus_query=locus)
+    hit = _refuse_shared_symbol(locus, taxid, results)
+    return {**hit["_normalized"], "locus_query": locus}  # read in _search
 
 
 # Issue #128: `size=1` returned UniProt's first hit for a symbol and hid the
@@ -430,19 +441,23 @@ async def lookup_locus(
 SYMBOL_PROBE_SIZE = 25
 
 
-def _refuse_shared_symbol(query: str, taxid: int, hits: list[dict[str, Any]]) -> None:
-    """Raise when ``hits`` span several loci and ``query`` is none of them.
+def _refuse_shared_symbol(query: str, taxid: int, hits: list[dict[str, Any]]) -> dict[str, Any]:
+    """The hit that answers ``query``; raise when ``hits`` span several loci and
+    ``query`` is none of them.
 
     A locus query is recognised by appearing among its hits' loci, so an
     entry that lists the queried locus beside another (a tandem duplicate)
-    still answers. A symbol whose hits are all one locus (ARF5: two entries,
-    both AT1G19850) is unambiguous and answers too.
+    still answers, and the answer is the first hit that lists it: UniProt's
+    first hit can belong to another locus that merely matched the search
+    (``hits[0]`` was returned for any hit naming the query). A symbol whose
+    hits are all one locus (ARF5: two entries, both AT1G19850) is unambiguous
+    and answers with the first.
     """
     loci: list[str] = []
     for hit in hits:
         for value in _member_loci(hit)[0]:
             if value.upper() == query.upper():
-                return
+                return hit
             if value not in loci:
                 loci.append(value)
     if len(loci) > 1:
@@ -451,6 +466,7 @@ def _refuse_shared_symbol(query: str, taxid: int, hits: list[dict[str, Any]]) ->
             f"{query!r} is not a locus id and UniProt matches it to {len(loci)} loci in "
             f"organism_id={taxid}{more}: {', '.join(loci)}. Pass one of them as `locus`."
         )
+    return hits[0]
 
 
 # ---- issue #124: entry -> member loci ---------------------------------------
@@ -636,7 +652,9 @@ async def entry_members(
         "reviewed_only": reviewed_only,
         "page_size": page_size,
     }
-    upstream_cursor = _http.decode_cursor("entry_members", bound, cursor).get("cursor")
+    upstream_cursor = _http.decode_cursor(
+        "entry_members", bound, cursor, fields={"cursor": str}
+    ).get("cursor")
     if upstream_cursor is not None:
         params["cursor"] = upstream_cursor
     key = cache.make_key("GET", BASE_URL, "/uniprotkb/search#members", params)
@@ -675,17 +693,22 @@ async def entry_members(
             raise PlantGenomicsError(
                 f"UniProt search (entry members) returned unexpected payload: {e.args[0]}"
             ) from None
+        # Projected before the store: a member whose genes, description or
+        # xref properties were the wrong type leaked a raw AttributeError or
+        # IndexError from _member, after the store, for the whole TTL (#96).
+        with _http.reading("UniProt search (entry members)"):
+            members = [_member(hit) for hit in results]
         page = {
             "total": total,
-            "results": results,
+            "members": members,
             "next_cursor": _next_cursor(resp.headers.get("link")),
             "upstream_version": _http.upstream_version(resp),
         }
         _CACHE.set(key, page)
     if page["total"] == 0:
         await _assert_entry_exists(client, db, entry)
-    # Every row is an object: checked before the store.
-    members = [_member(hit) for hit in page["results"]]
+    # Copies: the caller's answer must not be the stored page.
+    members = [{**m, "loci": list(m["loci"])} for m in page["members"]]
     next_cursor = (
         _http.encode_cursor("entry_members", bound, {"cursor": page["next_cursor"]})
         if page["next_cursor"] is not None

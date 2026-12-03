@@ -6,8 +6,6 @@ and a rice PPI lane. Global Core Biodata Resource (2023); NSERC + Genome
 Canada (OGI-162) funded. Keyless — no auth, no API key, no rate-limit
 headers observed in probing.
 
-Probe writeup: ``docs/superpowers/audits/2026-05-23-bar-api-probe.md``.
-
 Endpoints this module wraps:
 
   GET /thalemine/gene_information/{locus} → positional JSON array:
@@ -153,6 +151,49 @@ def _envelope(payload: str, kind: type) -> Callable[[object], dict[str, Any]]:
     return shape
 
 
+def _aliases(entries: list[Any], locus: str) -> tuple[Any, list[Any]]:
+    """The NCBI gene id and aliases a /gaia ``data`` list gives for ``locus``.
+
+    /gaia/aliases/ can return multiple entries per locus (case-variant rows,
+    e.g. At1g01010 + AT1G01010 — only the uppercase one carries the geneid).
+    Prefer the exact-uppercase match, then any entry with a non-null geneid,
+    then the first entry.
+    """
+    _http.object_rows(entries)
+    chosen = next(
+        (e for e in entries if e.get("geneid") and (e.get("locus") or "").upper() == locus.upper()),
+        None,
+    )
+    if chosen is None:
+        chosen = next((e for e in entries if e.get("geneid")), None)
+    if chosen is None and entries:
+        chosen = entries[0]
+    if chosen is None:
+        return None, []
+    aliases = chosen.get("aliases") or []
+    if not isinstance(aliases, list):
+        raise _http.UnreadableBody(f"aliases is {type(aliases).__name__}, not a list")
+    return chosen.get("geneid"), list(aliases)
+
+
+def _gaia_shape(locus: str) -> Callable[[object], dict[str, Any]]:
+    """A /gaia envelope read to its aliases before the store. An entry that was
+    not an object leaked a raw ``AttributeError`` and failed gene_summary, which
+    promises a /gaia failure does not; refused here, it is that failure (#96).
+    The reading is stored as ``ncbi_gene_id`` / ``aliases`` beside the envelope,
+    so the entries are read once per fetch."""
+    envelope = _envelope("data", list)
+
+    def shape(value: object) -> dict[str, Any]:
+        env = envelope(value)
+        if env.get("wasSuccessful"):
+            ncbi_gene_id, aliases = _aliases(env["data"], locus)
+            return {**env, "ncbi_gene_id": ncbi_gene_id, "aliases": aliases}
+        return env
+
+    return shape
+
+
 async def _gather_envelopes(
     client: httpx.AsyncClient,
     locus: str,
@@ -165,7 +206,7 @@ async def _gather_envelopes(
     """
     return await asyncio.gather(
         _get(client, f"/thalemine/gene_information/{locus}", shape=_envelope("results", list)),
-        _get(client, f"/gaia/aliases/{locus}", shape=_envelope("data", list)),
+        _get(client, f"/gaia/aliases/{locus}", shape=_gaia_shape(locus)),
         return_exceptions=True,
     )
 
@@ -214,26 +255,9 @@ async def gene_summary(
     ncbi_gene_id: str | None = None
     aliases_list: list[str] = []
     if not isinstance(aliases_env, BaseException) and aliases_env.get("wasSuccessful"):
-        entries = aliases_env.get("data") or []
-        # /gaia/aliases/ can return multiple entries per locus (case-variant
-        # rows, e.g. At1g01010 + AT1G01010 — only the uppercase one carries
-        # the geneid). Prefer the exact-uppercase match, then any entry with
-        # a non-null geneid, then the first entry.
-        chosen = next(
-            (
-                e
-                for e in entries
-                if e.get("geneid") and (e.get("locus") or "").upper() == locus.upper()
-            ),
-            None,
-        )
-        if chosen is None:
-            chosen = next((e for e in entries if e.get("geneid")), None)
-        if chosen is None and entries:
-            chosen = entries[0]
-        if chosen is not None:
-            ncbi_gene_id = chosen.get("geneid")
-            aliases_list = list(chosen.get("aliases") or [])
+        # _gaia_shape read these before the store.
+        ncbi_gene_id = aliases_env["ncbi_gene_id"]
+        aliases_list = aliases_env["aliases"]
 
     return {
         "locus": locus,
@@ -263,6 +287,39 @@ def _strip_html_break(text: str) -> str:
     return text.split("<br>", 1)[0].strip() if "<br>" in text else text.strip()
 
 
+def _ecotype(code: str, entry: object) -> dict[str, Any]:
+    """One world-eFP ecotype, with the mean of its replicate ``values``."""
+    if not isinstance(entry, dict):
+        raise _http.UnreadableBody(f"ecotype {code!r} is {type(entry).__name__}, not an object")
+    values = entry.get("values") or {}
+    mean = sum(values.values()) / len(values) if values else None
+    return {
+        "code": entry.get("code", code),
+        "name": _strip_html_break(entry.get("id") or ""),
+        "samples": list(entry.get("samples") or []),
+        "ctrl_samples": list(entry.get("ctrlSamples") or []),
+        "values": dict(values),
+        "mean": mean,
+        "position": entry.get("position"),
+        "source": entry.get("source"),
+    }
+
+
+_EFP_ENVELOPE = _envelope("data", dict)
+
+
+def _efp_shape(value: object) -> dict[str, Any]:
+    """A world-eFP envelope read to its ecotypes before the store: ``values``
+    that were not an object of numbers leaked a raw ``AttributeError`` or
+    ``TypeError`` after it, and an ecotype that was not an object was skipped
+    from ``ecotype_count`` (#96)."""
+    env = _EFP_ENVELOPE(value)
+    if env.get("wasSuccessful"):
+        for code, entry in env["data"].items():
+            _ecotype(code, entry)
+    return env
+
+
 async def efp_expression(
     client: httpx.AsyncClient,
     locus: str,
@@ -285,7 +342,7 @@ async def efp_expression(
     """
     locus = validators.assert_valid_locus(locus, backend="BAR")
     path = f"/microarray_gene_expression/world_efp/arabidopsis/{locus}"
-    env = await _get(client, path, shape=_envelope("data", dict))
+    env = await _get(client, path, shape=_efp_shape)
     if not env.get("wasSuccessful"):
         err = env.get("error")
         # Map upstream "There are no data found..." through to NotFoundError so
@@ -295,27 +352,11 @@ async def efp_expression(
     if not isinstance(data, dict) or not data:
         raise NotFoundError(f"BAR {path}: wasSuccessful but empty data")
 
-    ecotypes: list[dict[str, Any]] = []
-    probeset: str | None = None
-    for code, entry in data.items():
-        if not isinstance(entry, dict):
-            continue
-        values = entry.get("values") or {}
-        mean = sum(values.values()) / len(values) if values else None
-        if probeset is None:
-            probeset = entry.get("probeset")
-        ecotypes.append(
-            {
-                "code": entry.get("code", code),
-                "name": _strip_html_break(entry.get("id") or ""),
-                "samples": list(entry.get("samples") or []),
-                "ctrl_samples": list(entry.get("ctrlSamples") or []),
-                "values": dict(values),
-                "mean": mean,
-                "position": entry.get("position"),
-                "source": entry.get("source"),
-            }
-        )
+    # Every entry an object, every ecotype readable: _efp_shape, before the store.
+    ecotypes = [_ecotype(code, entry) for code, entry in data.items()]
+    probeset = next(
+        (e.get("probeset") for e in data.values() if e.get("probeset") is not None), None
+    )
 
     return {
         "locus": locus,

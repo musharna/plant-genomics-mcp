@@ -70,6 +70,14 @@ def _select_shape(raw: object) -> dict[str, Any]:
         raise _http.UnreadableBody(
             f"response.docs is not a list: {type(response.get('docs')).__name__}"
         )
+    # A doc that was not an object was dropped while numFound still counted it
+    # (#96). The docs are read as the caller reads them, rollup included, so a
+    # field of the wrong type fails here, before the store.
+    try:
+        docs = _http.object_rows(response["docs"])
+    except _http.UnreadableBody as e:
+        raise _http.UnreadableBody(f"response.docs: {e.args[0]}") from None
+    _rollup_by_ontology([_normalize(d) for d in docs])
     # The count too, before the store: read afterwards, a body without one
     # was stored first and failed the call for the whole TTL. Every live
     # answer states it, zero included (2026-09-28).
@@ -193,7 +201,7 @@ async def lookup_locus(
     response = await _get(client, SELECT_PATH, params("annotation", limit), shape=_select_shape)
     docs = response["docs"]
 
-    annotations = [_normalize(d) for d in docs if isinstance(d, dict)]
+    annotations = [_normalize(d) for d in docs]  # all objects: _select_shape
     total = _http.stated_count(response, "numFound", service=service)
     if total == 0:
         # No annotation: a gene Planteome holds without one, or none at all

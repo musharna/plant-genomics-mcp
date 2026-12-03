@@ -382,3 +382,42 @@ def test_render_gene_report_md_title_names_both_sources_when_they_differ():
         uniprot_names=["NAC001"],
     )
     assert md2.startswith("# NAC001 — `AT1G01010`\n")
+
+
+def test_render_gene_report_md_says_when_go_rows_are_one_page_of_more():
+    """gene_report fetches one QuickGO page (50 rows) and the dossier listed its
+    GO terms with nothing saying QuickGO stated more, so 50 of 120 read as all."""
+    rows = _full_rows()
+    rows["go_annotations"].result["numberOfHits"] = 120
+    md = _render_gene_report_md("AT1G01010", "Arabidopsis thaliana", "NAC001", rows, top_n=2)
+    assert (
+        "## GO annotations\n"
+        "_From the first 6 of 120 QuickGO annotations; `locus_go_annotations` pages the rest._\n"
+        "**Molecular Function**\n"
+    ) in md
+    # Positive control: a page that is the whole set renders as before.
+    rows["go_annotations"].result["numberOfHits"] = 6
+    md = _render_gene_report_md("AT1G01010", "Arabidopsis thaliana", "NAC001", rows, top_n=2)
+    assert md == FULL_EXPECTED
+
+
+def test_render_gene_report_md_names_kegg_pathways_whose_name_fetch_failed():
+    """kegg.lookup_pathways keeps a pathway whose /get/path failed as
+    ``{id, name: ""}`` plus an errors[] entry; the dossier printed the bare id
+    and never the error, so it read as a pathway with no name."""
+    rows = _full_rows()
+    rows["pathways"].result["pathways"][1]["name"] = ""
+    rows["pathways"].result["errors"] = ["ath00020: [UpstreamUnavailableError] KEGG 503"]
+    md = _render_gene_report_md("AT1G01010", "Arabidopsis thaliana", "NAC001", rows, top_n=2)
+    assert (
+        "- `ath00020` \n_1 pathway name unavailable (KEGG fetch failed): ath00020_\n\n"
+        "## Interaction partners"
+    ) in md
+    rows["pathways"].result["errors"] += ["ath00030: [NotFoundError] empty record from /get/path"]
+    md = _render_gene_report_md("AT1G01010", "Arabidopsis thaliana", "NAC001", rows, top_n=2)
+    assert "_2 pathway names unavailable (KEGG fetch failed): ath00020, ath00030_" in md
+    # Positive control: an empty errors[] adds nothing.
+    rows = _full_rows()
+    rows["pathways"].result["errors"] = []
+    md = _render_gene_report_md("AT1G01010", "Arabidopsis thaliana", "NAC001", rows, top_n=2)
+    assert md == FULL_EXPECTED

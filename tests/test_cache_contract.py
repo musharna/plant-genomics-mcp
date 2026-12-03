@@ -175,7 +175,8 @@ async def test_a_body_that_is_not_json_is_a_typed_error_and_not_cached(
         # Positive control: the next answer is JSON, fetched fresh, and served.
         answer = await _get(mod, c, *base)
         answer.pop("_upstream_version", None)  # InterPro stamps its release
-        assert answer == good
+        # Europe PMC's _get stores and returns the page as its shape reads it.
+        assert answer == (mod._search_shape(good) if name == "europe_pmc" else good)
     assert bodies == []
     mod._CACHE.clear()
 

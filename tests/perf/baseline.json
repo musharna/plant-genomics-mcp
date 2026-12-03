@@ -3,7 +3,7 @@
   "analyze_locus_synth": {
    "tool": "analyze_locus_synth",
    "output_sha256": "c1bcb8bd8a1ab071b84cf664ea9e59187ede7be8262254d4df825a41b11f2b75",
-   "calls_total": 265,
+   "calls_total": 262,
    "http": {
     "rest.ensembl.org": 2,
     "rest.uniprot.org": 1,
@@ -19,7 +19,8 @@
     "src/plant_genomics_mcp/_http.py:expect_count.<locals>.shape": 1,
     "src/plant_genomics_mcp/_http.py:expect_object": 3,
     "src/plant_genomics_mcp/_http.py:json_body": 5,
-    "src/plant_genomics_mcp/_http.py:object_rows": 3,
+    "src/plant_genomics_mcp/_http.py:object_rows": 4,
+    "src/plant_genomics_mcp/_http.py:reading": 1,
     "src/plant_genomics_mcp/_http.py:request_with_retry": 5,
     "src/plant_genomics_mcp/_http.py:stated_count": 1,
     "src/plant_genomics_mcp/_http.py:upstream_version": 1,
@@ -27,7 +28,6 @@
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 5,
     "src/plant_genomics_mcp/cache.py:_disabled": 10,
     "src/plant_genomics_mcp/cache.py:make_key": 5,
-    "src/plant_genomics_mcp/cache.py:make_key.<locals>.<genexpr>": 5,
     "src/plant_genomics_mcp/ensembl_plants.py:_get": 2,
     "src/plant_genomics_mcp/ensembl_plants.py:_lookup_shape": 2,
     "src/plant_genomics_mcp/ensembl_plants.py:lookup_locus": 1,
@@ -118,7 +118,7 @@
   "bar_gene_summary": {
    "tool": "bar_gene_summary",
    "output_sha256": "cc0cafbf0b2372cf66b37f26e11d48879bbcd2b28ac6a823cf641aed35d07ead",
-   "calls_total": 39,
+   "calls_total": 43,
    "http": {
     "bar.utoronto.ca": 2
    },
@@ -127,14 +127,18 @@
     "src/plant_genomics_mcp/_http.py:cached_get": 2,
     "src/plant_genomics_mcp/_http.py:expect_object": 2,
     "src/plant_genomics_mcp/_http.py:json_body": 2,
+    "src/plant_genomics_mcp/_http.py:object_rows": 1,
     "src/plant_genomics_mcp/_http.py:request_with_retry": 2,
+    "src/plant_genomics_mcp/bar.py:_aliases": 1,
+    "src/plant_genomics_mcp/bar.py:_aliases.<locals>.<genexpr>": 1,
     "src/plant_genomics_mcp/bar.py:_envelope": 2,
     "src/plant_genomics_mcp/bar.py:_envelope.<locals>.shape": 2,
+    "src/plant_genomics_mcp/bar.py:_gaia_shape": 1,
+    "src/plant_genomics_mcp/bar.py:_gaia_shape.<locals>.shape": 1,
     "src/plant_genomics_mcp/bar.py:_gather_envelopes": 1,
     "src/plant_genomics_mcp/bar.py:_get": 2,
     "src/plant_genomics_mcp/bar.py:_user_agent": 2,
     "src/plant_genomics_mcp/bar.py:gene_summary": 1,
-    "src/plant_genomics_mcp/bar.py:gene_summary.<locals>.<genexpr>": 1,
     "src/plant_genomics_mcp/cache.py:TTLCache.get": 2,
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 2,
     "src/plant_genomics_mcp/cache.py:_disabled": 4,
@@ -196,6 +200,7 @@
     "src/plant_genomics_mcp/_http.py:encode_cursor": 1,
     "src/plant_genomics_mcp/_http.py:json_body": 1,
     "src/plant_genomics_mcp/_http.py:object_rows": 1,
+    "src/plant_genomics_mcp/_http.py:reading": 1,
     "src/plant_genomics_mcp/_http.py:request_with_retry": 1,
     "src/plant_genomics_mcp/_http.py:stated_count": 1,
     "src/plant_genomics_mcp/_http.py:upstream_version": 1,
@@ -203,7 +208,6 @@
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 1,
     "src/plant_genomics_mcp/cache.py:_disabled": 2,
     "src/plant_genomics_mcp/cache.py:make_key": 1,
-    "src/plant_genomics_mcp/cache.py:make_key.<locals>.<genexpr>": 1,
     "src/plant_genomics_mcp/organisms.py:_normalize": 2,
     "src/plant_genomics_mcp/organisms.py:ncbi_taxid_for": 1,
     "src/plant_genomics_mcp/organisms.py:resolve": 2,
@@ -223,7 +227,7 @@
   "gene_tree_members": {
    "tool": "gene_tree_members",
    "output_sha256": "f32d5352ec7881748b872ac46c0b3f89d1ba3885edbf449fbf7696d74dc25490",
-   "calls_total": 602,
+   "calls_total": 601,
    "http": {
     "rest.ensembl.org": 1
    },
@@ -237,7 +241,6 @@
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 1,
     "src/plant_genomics_mcp/cache.py:_disabled": 2,
     "src/plant_genomics_mcp/cache.py:make_key": 1,
-    "src/plant_genomics_mcp/cache.py:make_key.<locals>.<genexpr>": 1,
     "src/plant_genomics_mcp/ensembl_plants.py:_gene_tree_leaves": 1,
     "src/plant_genomics_mcp/ensembl_plants.py:_gene_tree_member": 187,
     "src/plant_genomics_mcp/ensembl_plants.py:_gene_tree_shape": 1,
@@ -265,7 +268,7 @@
   "gene_xrefs": {
    "tool": "get_gene_xrefs",
    "output_sha256": "f59af408b7c38b8bdb420267232552a17a6884ec39e9e47ab38145eef8838a2c",
-   "calls_total": 34,
+   "calls_total": 33,
    "http": {
     "rest.ensembl.org": 1
    },
@@ -279,7 +282,6 @@
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 1,
     "src/plant_genomics_mcp/cache.py:_disabled": 2,
     "src/plant_genomics_mcp/cache.py:make_key": 1,
-    "src/plant_genomics_mcp/cache.py:make_key.<locals>.<genexpr>": 1,
     "src/plant_genomics_mcp/ensembl_plants.py:_get": 1,
     "src/plant_genomics_mcp/ensembl_plants.py:lookup_xrefs": 1,
     "src/plant_genomics_mcp/ensembl_plants.py:wire_id": 1,
@@ -301,7 +303,7 @@
   "get_sequence": {
    "tool": "get_sequence",
    "output_sha256": "3b01fd6f2ec1914d76151c3f26f07bc7e1342dd34a328610d3c3b6b7b21dbbcc",
-   "calls_total": 75,
+   "calls_total": 73,
    "http": {
     "rest.ensembl.org": 2
    },
@@ -315,7 +317,6 @@
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 2,
     "src/plant_genomics_mcp/cache.py:_disabled": 4,
     "src/plant_genomics_mcp/cache.py:make_key": 2,
-    "src/plant_genomics_mcp/cache.py:make_key.<locals>.<genexpr>": 2,
     "src/plant_genomics_mcp/ensembl_plants.py:_get": 2,
     "src/plant_genomics_mcp/ensembl_plants.py:_lookup_shape": 2,
     "src/plant_genomics_mcp/ensembl_plants.py:_product_id": 1,
@@ -343,13 +344,15 @@
   "go_enrichment": {
    "tool": "go_enrichment",
    "output_sha256": "d193d023e1fc8de0528daf59fde328d0e162fbec972748c7ae944439f669287f",
-   "calls_total": 170,
+   "calls_total": 173,
    "http": {
     "biit.cs.ut.ee": 1
    },
    "calls": {
     "src/plant_genomics_mcp/_http.py:_is_interposed_html": 1,
     "src/plant_genomics_mcp/_http.py:json_body": 1,
+    "src/plant_genomics_mcp/_http.py:object_rows": 1,
+    "src/plant_genomics_mcp/_http.py:reading": 1,
     "src/plant_genomics_mcp/_http.py:request_with_retry": 1,
     "src/plant_genomics_mcp/cache.py:TTLCache.get": 1,
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 1,
@@ -357,9 +360,10 @@
     "src/plant_genomics_mcp/cache.py:make_key": 1,
     "src/plant_genomics_mcp/gprofiler.py:_clean_loci": 1,
     "src/plant_genomics_mcp/gprofiler.py:_project_term": 73,
+    "src/plant_genomics_mcp/gprofiler.py:_terms": 1,
+    "src/plant_genomics_mcp/gprofiler.py:_terms.<locals>.<lambda>": 73,
     "src/plant_genomics_mcp/gprofiler.py:_validate_sources": 1,
     "src/plant_genomics_mcp/gprofiler.py:go_enrichment": 1,
-    "src/plant_genomics_mcp/gprofiler.py:go_enrichment.<locals>.<lambda>": 73,
     "src/plant_genomics_mcp/organisms.py:_normalize": 2,
     "src/plant_genomics_mcp/organisms.py:gprofiler_id_for": 1,
     "src/plant_genomics_mcp/organisms.py:resolve": 2,
@@ -374,7 +378,7 @@
   "gramene_homologs": {
    "tool": "gramene_homologs",
    "output_sha256": "69f458cc93c7c2513a95a833960b19e2c7377f31c0734593413a241e4c6db407",
-   "calls_total": 410,
+   "calls_total": 407,
    "http": {
     "data.gramene.org": 3
    },
@@ -390,7 +394,6 @@
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 3,
     "src/plant_genomics_mcp/cache.py:_disabled": 6,
     "src/plant_genomics_mcp/cache.py:make_key": 3,
-    "src/plant_genomics_mcp/cache.py:make_key.<locals>.<genexpr>": 3,
     "src/plant_genomics_mcp/gramene.py:_get": 3,
     "src/plant_genomics_mcp/gramene.py:_in_filter": 2,
     "src/plant_genomics_mcp/gramene.py:_next": 1,
@@ -429,7 +432,8 @@
     "src/plant_genomics_mcp/_http.py:expect_count.<locals>.shape": 1,
     "src/plant_genomics_mcp/_http.py:expect_object": 1,
     "src/plant_genomics_mcp/_http.py:json_body": 2,
-    "src/plant_genomics_mcp/_http.py:object_rows": 1,
+    "src/plant_genomics_mcp/_http.py:object_rows": 2,
+    "src/plant_genomics_mcp/_http.py:reading": 1,
     "src/plant_genomics_mcp/_http.py:request_with_retry": 2,
     "src/plant_genomics_mcp/_http.py:stated_count": 1,
     "src/plant_genomics_mcp/_http.py:upstream_version": 1,
@@ -437,7 +441,6 @@
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 2,
     "src/plant_genomics_mcp/cache.py:_disabled": 4,
     "src/plant_genomics_mcp/cache.py:make_key": 2,
-    "src/plant_genomics_mcp/cache.py:make_key.<locals>.<genexpr>": 2,
     "src/plant_genomics_mcp/organisms.py:_normalize": 1,
     "src/plant_genomics_mcp/organisms.py:ncbi_taxid_for": 1,
     "src/plant_genomics_mcp/organisms.py:resolve": 1,
@@ -467,7 +470,7 @@
   "locus_literature": {
    "tool": "locus_literature",
    "output_sha256": "4d2f0db6537248aae7b672563be0aed513d64519f0c23e6fb9a8551d4ec21836",
-   "calls_total": 53,
+   "calls_total": 52,
    "http": {
     "www.ebi.ac.uk": 1
    },
@@ -484,7 +487,6 @@
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 1,
     "src/plant_genomics_mcp/cache.py:_disabled": 2,
     "src/plant_genomics_mcp/cache.py:make_key": 1,
-    "src/plant_genomics_mcp/cache.py:make_key.<locals>.<genexpr>": 1,
     "src/plant_genomics_mcp/europe_pmc.py:_flag": 10,
     "src/plant_genomics_mcp/europe_pmc.py:_get": 1,
     "src/plant_genomics_mcp/europe_pmc.py:_next_cursor": 1,
@@ -508,7 +510,7 @@
   "lookup_locus": {
    "tool": "ensembl_plants_lookup_locus",
    "output_sha256": "31715372b2becf32185836f2832f365d0b9b518490db40e8c8302f330da612c6",
-   "calls_total": 38,
+   "calls_total": 37,
    "http": {
     "rest.ensembl.org": 1
    },
@@ -522,7 +524,6 @@
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 1,
     "src/plant_genomics_mcp/cache.py:_disabled": 2,
     "src/plant_genomics_mcp/cache.py:make_key": 1,
-    "src/plant_genomics_mcp/cache.py:make_key.<locals>.<genexpr>": 1,
     "src/plant_genomics_mcp/ensembl_plants.py:_get": 1,
     "src/plant_genomics_mcp/ensembl_plants.py:_lookup_shape": 2,
     "src/plant_genomics_mcp/ensembl_plants.py:lookup_locus": 1,
@@ -554,13 +555,13 @@
     "src/plant_genomics_mcp/_http.py:_is_interposed_html": 1,
     "src/plant_genomics_mcp/_http.py:json_body": 1,
     "src/plant_genomics_mcp/_http.py:object_rows": 1,
+    "src/plant_genomics_mcp/_http.py:reading": 1,
     "src/plant_genomics_mcp/_http.py:request_with_retry": 1,
     "src/plant_genomics_mcp/_http.py:upstream_version": 1,
     "src/plant_genomics_mcp/cache.py:TTLCache.get": 1,
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 1,
     "src/plant_genomics_mcp/cache.py:_disabled": 2,
     "src/plant_genomics_mcp/cache.py:make_key": 1,
-    "src/plant_genomics_mcp/cache.py:make_key.<locals>.<genexpr>": 1,
     "src/plant_genomics_mcp/organisms.py:_normalize": 1,
     "src/plant_genomics_mcp/organisms.py:ncbi_taxid_for": 1,
     "src/plant_genomics_mcp/organisms.py:resolve": 1,
@@ -599,7 +600,6 @@
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 1,
     "src/plant_genomics_mcp/cache.py:_disabled": 2,
     "src/plant_genomics_mcp/cache.py:make_key": 1,
-    "src/plant_genomics_mcp/cache.py:make_key.<locals>.<genexpr>": 1,
     "src/plant_genomics_mcp/organisms.py:_normalize": 2,
     "src/plant_genomics_mcp/organisms.py:resolve": 2,
     "src/plant_genomics_mcp/organisms.py:string_taxid_for": 1,
@@ -610,6 +610,7 @@
     "src/plant_genomics_mcp/server.py:_validate_arguments": 1,
     "src/plant_genomics_mcp/string_db.py:_get": 1,
     "src/plant_genomics_mcp/string_db.py:_normalize": 10,
+    "src/plant_genomics_mcp/string_db.py:_partners_shape": 1,
     "src/plant_genomics_mcp/string_db.py:lookup_partners": 1,
     "src/plant_genomics_mcp/string_db.py:string_query_id": 1,
     "src/plant_genomics_mcp/uniprot.py:_looks_like_uniprot_accession": 1,

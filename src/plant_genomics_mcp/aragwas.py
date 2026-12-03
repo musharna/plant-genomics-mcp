@@ -59,6 +59,24 @@ def _resolve_limit(limit: int | None) -> int:
     return max(1, min(int(limit), MAX_LIMIT))
 
 
+_PAGE = _http.expect_page("count", "results")
+
+
+def _page_shape(value: object) -> dict[str, Any]:
+    """A page read the way :func:`lookup_locus` reads it, before the store.
+
+    A row whose ``snp``, ``study`` or ``phenotype``, or a page whose ``links``,
+    was not an object leaked a raw ``AttributeError`` from the projection,
+    after the page was stored (#96). The locus only picks an annotation, so
+    any locus reads the row.
+    """
+    page = _PAGE(value)
+    for assoc in page["results"]:
+        _project(assoc, "")
+    (page.get("links") or {}).get("next")
+    return page
+
+
 async def _get(client: httpx.AsyncClient, url: str) -> dict[str, Any]:
     """GET one AraGWAS page (cached by full URL), returning the parsed dict."""
     return await _http.cached_get(
@@ -71,7 +89,7 @@ async def _get(client: httpx.AsyncClient, url: str) -> dict[str, Any]:
         max_retries=MAX_RETRIES,
         # Checked before the store: read afterwards, a page without its count
         # was stored first and failed the call for the whole TTL.
-        shape=_http.expect_page("count", "results"),
+        shape=_page_shape,
     )
 
 
@@ -200,7 +218,8 @@ async def lookup_locus(
         )
     locus = validators.assert_valid_agi(locus, backend="AraGWAS")
     query = {"locus": locus}
-    offset = int(_http.decode_cursor("aragwas_associations", query, cursor).get("offset", 0))
+    position = _http.decode_cursor("aragwas_associations", query, cursor, fields={"offset": int})
+    offset: int = position.get("offset", 0)
     cap = _resolve_limit(limit)
     first = f"{BASE_URL}/api/genes/{locus}/associations/?limit={cap}"
     url: str | None = f"{first}&offset={offset}" if offset else first
@@ -238,8 +257,10 @@ async def lookup_locus(
         "found": True,
         "association_count": total,
         **_http.counted(total, associations, offset=offset),
-        # total>offset+returned covers the count-known case; a still-set next
-        # link covers a null/absent upstream count where more pages remain (audit L3).
+        # total>offset+returned is the usual signal (the count is always stated:
+        # stated_count raises on a null or absent one). A still-set next link
+        # covers a count lower than the pages behind it, so more rows are never
+        # reported as none (audit L3).
         "truncated": total > offset + len(associations) or url is not None,
         "next_cursor": _http.encode_cursor(
             "aragwas_associations", query, {"offset": offset + len(associations)}

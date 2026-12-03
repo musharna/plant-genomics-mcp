@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+from typing import Any
 
 import httpx
 import pytest
@@ -192,6 +193,18 @@ async def test_go_enrichment_rejects_non_list_loci() -> None:
     async with httpx.AsyncClient() as client:
         with pytest.raises(ValueError, match="must be a list"):
             await gprofiler.go_enrichment(client, "AT1G01010")
+
+
+@pytest.mark.parametrize("item", [None, 42, b"AT1G01060"])
+def test_clean_loci_refuses_a_non_string_identifier(item: object) -> None:
+    """``str(x)`` kept ``None`` as the gene ``"None"`` (and 42 as ``"42"``), so a
+    Python caller's hole in a list went to g:Profiler as an identifier."""
+    # Positive control: strings are stripped and blanks dropped.
+    assert gprofiler._clean_loci([" AT1G01010 ", "", "AT1G01060"]) == ["AT1G01010", "AT1G01060"]
+    # Typed Any on purpose: the point is a value the signature does not allow.
+    mixed: list[Any] = ["AT1G01010", item]
+    with pytest.raises(ValueError, match="must hold only strings"):
+        gprofiler._clean_loci(mixed)
 
 
 @pytest.mark.asyncio

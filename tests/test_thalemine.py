@@ -265,11 +265,23 @@ async def test_interactions_skips_rows_with_non_string_partner(
     assert out["partners"][0]["partner_locus"] == "AT2G32950"
 
 
-async def test_interactions_drop_short_rows(
+async def test_interactions_refuse_a_row_narrower_than_the_view(
     client: httpx.AsyncClient, httpx_mock: HTTPXMock
 ) -> None:
-    """A row missing trailing columns can't be indexed safely — skip it."""
+    """A row missing trailing columns is not this query's answer (#96).
+
+    It used to be skipped as no data, so a page of them read as a gene with no
+    interactions; now the body is an upstream fault and is never stored. The
+    same call with view-wide rows (positive control) answers, asked again.
+    """
     httpx_mock.add_response(json=_payload([[LOCUS, "HY5", "AT2G32950"], *INT_ROWS]))
+    with pytest.raises(UpstreamUnavailableError) as err:
+        await thalemine.lookup_interactions(client, LOCUS)
+    assert str(err.value) == (
+        "[UpstreamUnavailableError] ThaleMine query returned unexpected payload: "
+        "row 0 has 3 columns, not the view's 9"
+    )
+    httpx_mock.add_response(json=_payload(INT_ROWS))
     out = await thalemine.lookup_interactions(client, LOCUS)
     assert out["partner_count"] == 2
     assert out["evidence_count"] == 4
@@ -387,7 +399,9 @@ async def test_interactions_and_rifs_do_not_share_a_cache_entry(
     client: httpx.AsyncClient, httpx_mock: HTTPXMock
 ) -> None:
     """Different query XML must key differently or one would serve the other."""
-    httpx_mock.add_response(json=_payload(RIF_ROWS), is_reusable=True)
+    # One body per query, each as wide as its own view (a narrower row is refused).
+    httpx_mock.add_response(json=_payload(RIF_ROWS))
+    httpx_mock.add_response(json=_payload(INT_ROWS))
     await thalemine.lookup_gene_rifs(client, LOCUS)
     await thalemine.lookup_interactions(client, LOCUS)
     assert len(httpx_mock.get_requests()) == 2
@@ -459,8 +473,11 @@ async def test_upstream_400_surfaces_with_its_message(
 ) -> None:
     """A bad view path is a coding bug — it must not masquerade as 'no data'."""
     httpx_mock.add_response(status_code=400, text="[ERROR] 400 Path not in the model")
-    with pytest.raises(PlantGenomicsError):
+    with pytest.raises(PlantGenomicsError, match="HTTP 400: .*Path not in the model") as err:
         await thalemine.lookup_gene_rifs(client, LOCUS)
+    # NotFoundError subclasses PlantGenomicsError, so raises() alone would pass on
+    # exactly the masquerade this test exists to catch.
+    assert not isinstance(err.value, NotFoundError), type(err.value)
 
 
 # --------------------------------------------------------------------------

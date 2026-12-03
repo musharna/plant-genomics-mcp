@@ -463,3 +463,23 @@ def test_a_non_finite_number_is_refused_at_the_boundary(field: str, value: float
         server._validate_arguments("blast_sequence", {"sequence": "MKV", field: value})
     finite = {"poll_interval": 60.0, "max_wait": 300.0, "expect": 1e-3}[field]
     server._validate_arguments("blast_sequence", {"sequence": "MKV", field: finite})
+
+
+@pytest.mark.parametrize("field", ["loci", "background"])
+def test_go_enrichment_gene_lists_are_bounded_by_the_backend_cap(field: str) -> None:
+    """The gene lists had no ``maxItems``, so a list past g:Profiler's
+    ``MAX_QUERY`` cap passed the advertised schema and was refused only inside
+    the backend; an empty ``loci`` passed it too. Positive control, same test:
+    a list at the cap is accepted."""
+    from plant_genomics_mcp import gprofiler
+
+    at_cap = [f"AT1G{i:05d}" for i in range(gprofiler.MAX_QUERY)]
+    base = {"loci": ["AT1G01010"]}
+    server._validate_arguments("go_enrichment", {**base, field: at_cap})
+    with pytest.raises(server.InvalidArguments, match=f"go_enrichment: {field}: .* too long"):
+        server._validate_arguments("go_enrichment", {**base, field: [*at_cap, "AT1G99999"]})
+    if field == "loci":
+        with pytest.raises(
+            server.InvalidArguments, match="go_enrichment: loci: .* should be non-empty"
+        ):
+            server._validate_arguments("go_enrichment", {"loci": []})

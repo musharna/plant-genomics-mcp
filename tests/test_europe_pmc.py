@@ -256,6 +256,30 @@ async def test_response_says_which_mode_produced_it(httpx_mock: HTTPXMock) -> No
     assert full["hits"][0]["abstractText"] == "long text"
 
 
+@pytest.mark.asyncio
+async def test_leaving_the_abstract_out_does_not_strip_it_from_the_stored_page(
+    httpx_mock: HTTPXMock,
+) -> None:
+    """The stored page is the normalized hits (#96: projected once per fetch);
+    nulling abstractText for one answer must not null it for the next."""
+    europe_pmc._CACHE.clear()
+    body = {
+        "hitCount": 1,
+        "resultList": {"result": [{"id": "1", "pmid": "9", "abstractText": "long text"}]},
+    }
+    httpx_mock.add_response(json=body)
+    async with httpx.AsyncClient() as client:
+        first = await europe_pmc.lookup_locus(client, "AT3G51240")
+        # Both from the stored page: the trimmed answer is nulled on what the
+        # cache handed out, and the answer after it still has the abstract.
+        trimmed = await europe_pmc.lookup_locus(client, "AT3G51240", include_abstract=False)
+        full = await europe_pmc.lookup_locus(client, "AT3G51240")
+    assert len(httpx_mock.get_requests()) == 1
+    assert trimmed["hits"][0]["abstractText"] is None
+    assert first["hits"][0]["abstractText"] == full["hits"][0]["abstractText"] == "long text"
+    europe_pmc._CACHE.clear()
+
+
 # ---------- issue #134: the journal the description promises ----------
 
 _AT1G01010_URL = (

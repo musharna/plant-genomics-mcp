@@ -118,8 +118,39 @@ def _answer_shape(value: object) -> dict[str, Any]:
     neither, and was read as "not in the release".
     """
     body = _http.expect_object(value)
-    if not isinstance(body.get("result_set"), list) and not isinstance(body.get("error"), str):
+    result_set = body.get("result_set")
+    if not isinstance(result_set, list) and not isinstance(body.get("error"), str):
         raise _http.UnreadableBody(f"neither a result_set nor an error in {str(body)[:120]}")
+    # A result_set or results of another type read as "not in the release",
+    # and a row that was not an object was dropped from the ranking (#96).
+    if result_set is not None and not isinstance(result_set, list):
+        raise _http.UnreadableBody(f"result_set is {type(result_set).__name__}, not a list")
+    if not result_set:
+        return body
+    first = result_set[0]
+    if not isinstance(first, dict):
+        raise _http.UnreadableBody(f"result_set[0] is {type(first).__name__}, not an object")
+    results = first.get("results")
+    if results is None:
+        return body
+    try:
+        rows = _http.object_rows(results)
+    except _http.UnreadableBody as e:
+        raise _http.UnreadableBody(f"result_set[0].results: {e.args[0]}") from None
+    if not rows:
+        return body
+    # Everything lookup_coexpression reads is checked here, before the store
+    # (#297 review): a missing score key used to fail after caching, as the
+    # base error, for the whole TTL.
+    score_type = first.get("type")
+    if not isinstance(score_type, str) or not score_type:
+        raise _http.UnreadableBody(f"result_set[0] declares no score type (type={score_type!r})")
+    for i, row in enumerate(rows):
+        if score_type not in row:
+            raise _http.UnreadableBody(
+                f"result_set[0].results: row {i} has no {score_type!r} score "
+                f"(row keys: {sorted(row)})"
+            )
     return body
 
 
@@ -174,7 +205,7 @@ async def lookup_coexpression(
             f"ATTED-II {API_PATH}: result_set[0] declares no score type "
             f"(type={score_type!r}) for {locus} in {release}"
         )
-    neighbors = [_normalize(r, score_type) for r in rows if isinstance(r, dict)]
+    neighbors = [_normalize(r, score_type) for r in rows]  # all objects: _answer_shape
     return {
         "locus": locus,
         "atted_release": release,

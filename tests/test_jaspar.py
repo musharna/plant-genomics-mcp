@@ -171,6 +171,28 @@ async def test_lookup_matrix_versioned(httpx_mock: HTTPXMock) -> None:
 
 
 @pytest.mark.asyncio
+async def test_lookup_matrix_upper_cases_the_id(httpx_mock: HTTPXMock) -> None:
+    """``ma0570.1`` passed the shape check, reached JASPAR's case-sensitive
+    path as typed and was answered 404, reported as "no such matrix"."""
+
+    def _jaspar(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/matrix/MA0570.1/"):
+            return httpx.Response(200, json=_DETAIL)
+        return httpx.Response(404, json={"detail": "Not found."})
+
+    httpx_mock.add_callback(_jaspar, is_reusable=True)
+    async with httpx.AsyncClient() as client:
+        r = await jaspar.lookup_matrix(client, "ma0570.1")
+        assert r["matrix_id"] == "MA0570.1"
+        assert r["consensus"] == "ACG"
+        # Positive control: the id as JASPAR spells it answers the same record.
+        assert (await jaspar.lookup_matrix(client, "MA0570.1")) == r
+    assert [req.url.path for req in httpx_mock.get_requests()] == [
+        f"{jaspar.API_PREFIX}/matrix/MA0570.1/"
+    ]
+
+
+@pytest.mark.asyncio
 async def test_lookup_matrix_is_cached(httpx_mock: HTTPXMock) -> None:
     """A repeat fetch is served from the module cache, not a second HTTP call."""
     httpx_mock.add_response(url=_detail_url("MA0570.1"), json=_DETAIL)

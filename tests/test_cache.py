@@ -135,6 +135,27 @@ def test_make_key_keys_on_every_param_name_and_body_value() -> None:
     assert key("GET", "https://x", "/p") == "GET|https://x|/p"
 
 
+def test_make_key_shares_an_entry_only_between_requests_httpx_sends_alike() -> None:
+    """``str(v)`` keyed ``True`` and ``"True"`` alike, but httpx sends ``true``
+    for one and ``True`` for the other, so one call could be answered from the
+    other's entry. Two param values share a key exactly when httpx puts the
+    same query string on the wire."""
+    values: list[Any] = [True, "True", "true", False, "False", None, "", "None", 5, "5", 1.5]
+    for a in values:
+        for b in values:
+            wire_a = httpx.Request("GET", "https://x/p", params={"q": a}).url
+            wire_b = httpx.Request("GET", "https://x/p", params={"q": b}).url
+            key_a = cache.make_key("GET", "https://x", "/p", {"q": a})
+            key_b = cache.make_key("GET", "https://x", "/p", {"q": b})
+            assert (key_a == key_b) == (wire_a == wire_b), (a, b)
+    # Positive control: the str and int params every caller passes keep the
+    # keys they had, so no entry's spelling changed.
+    assert (
+        cache.make_key("GET", "https://x", "/p", {"b": "x", "a": 1})
+        == 'GET|https://x|/p|[["a", "1"], ["b", "x"]]'
+    )
+
+
 @pytest.mark.parametrize(
     ("raw", "expected"), [(None, 7), ("", 7), ("42", 42), ("-3", -3), ("ten", 7)]
 )

@@ -98,10 +98,13 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"unknown workloads {unknown}; known: {list(WORKLOADS)}")
     baseline: dict[str, Any] = json.loads(BASELINE.read_text()) if BASELINE.exists() else {}
     rows: dict[str, Any] = baseline.get("workloads", {})
+    failed = rose_any = output_changed = False
     if not a.only:
+        # A row with no workload left is coverage lost; the check fails until
+        # --update drops it, so the loss lands as a reviewed baseline diff.
         for stale in sorted(set(rows) - set(WORKLOADS)):
             print(f"{stale}: in the baseline but no longer a workload")
-    failed = rose_any = output_changed = False
+            failed = True
     measured: dict[str, Any] = {}
     for name in names:
         got = measure(name, record=a.record)

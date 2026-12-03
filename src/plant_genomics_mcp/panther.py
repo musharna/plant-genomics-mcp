@@ -132,6 +132,26 @@ def _project(locus: str, gene: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def _read(locus: str, search: dict[str, Any]) -> dict[str, Any]:
+    """The answer one ``search`` block gives for ``locus``.
+
+    Run before the store too: an ``annotation_type_list``, ``annotation_list``
+    or ``mapped_genes`` that was not an object leaked a raw ``AttributeError``
+    after the store, and a ``gene`` that was not an object read as unmapped,
+    ``found: false`` (#96).
+    """
+    release = _release(search)
+    mapped = search.get("mapped_genes") or {}
+    gene = mapped.get("gene")
+    if isinstance(gene, list):
+        gene = gene[0] if gene else None
+    if gene is not None and not isinstance(gene, dict):
+        raise _http.UnreadableBody(f"mapped_genes.gene is {type(gene).__name__}, not an object")
+    result = _project(locus, gene) if gene is not None else _empty(locus)
+    result["upstream_version"] = release
+    return result
+
+
 async def lookup_locus(
     client: httpx.AsyncClient,
     locus: str,
@@ -179,15 +199,8 @@ async def lookup_locus(
                 f"PANTHER geneinfo answered without mapped_genes or unmapped_list "
                 f"({str(body)[:120]}); this is not an unmapped gene"
             )
-        _release(search)  # the stated release too: read after the store, it was not
+        with _http.reading("PANTHER geneinfo"):
+            _read(locus, search)  # read as below, before the store
         _CACHE.set(key, body)
         cached = body
-    search = cached.get("search") or {}
-    release = _release(search)
-    mapped = search.get("mapped_genes") or {}
-    gene = mapped.get("gene")
-    if isinstance(gene, list):
-        gene = gene[0] if gene else None
-    result = _project(locus, gene) if isinstance(gene, dict) else _empty(locus)
-    result["upstream_version"] = release
-    return result
+    return _read(locus, cached["search"])

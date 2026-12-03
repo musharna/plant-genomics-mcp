@@ -22,7 +22,7 @@ from typing import Any, TypeVar
 import httpx
 
 from plant_genomics_mcp import _http, cache
-from plant_genomics_mcp.errors import RateLimitError, UpstreamUnavailableError
+from plant_genomics_mcp.errors import InvalidArguments, RateLimitError, UpstreamUnavailableError
 
 BASE_URL = "https://www.ebi.ac.uk/QuickGO/services"
 DEFAULT_TIMEOUT = 30.0
@@ -75,7 +75,20 @@ def _search_shape(raw: object) -> dict[str, Any]:
     results = body.get("results")
     if not isinstance(results, list):
         raise _http.UnreadableBody(f"results is not a list: {type(results).__name__}")
-    return body
+    # A row that is not an object was skipped while numberOfHits and the
+    # cursor still counted it (#96). The rows are read here, rollup included,
+    # so a field of the wrong type fails before the store; what is stored is
+    # this reading, so each row is projected once per fetch.
+    try:
+        rows = _http.object_rows(results)
+    except _http.UnreadableBody as e:
+        raise _http.UnreadableBody(f"results: {e.args[0]}") from None
+    annotations = [_normalize(r) for r in rows]
+    return {
+        "numberOfHits": body["numberOfHits"],
+        "annotations": annotations,
+        "by_aspect": _rollup_by_aspect(annotations),
+    }
 
 
 async def _get(
@@ -156,7 +169,10 @@ async def lookup_by_uniprot(
     """
     limit = max(1, min(limit, MAX_LIMIT))
     query = {"accession": accession, "limit": limit}
-    page = int(_http.decode_cursor("locus_go_annotations", query, cursor).get("page", 1))
+    position = _http.decode_cursor("locus_go_annotations", query, cursor, fields={"page": int})
+    page: int = position.get("page", 1)
+    if page < 1:  # QuickGO counts pages from 1; this server never issues 0
+        raise InvalidArguments("locus_go_annotations: cursor is not one this server issued")
 
     params: dict[str, Any] = {
         "geneProductId": accession,
@@ -190,10 +206,10 @@ async def lookup_by_uniprot(
             f"QuickGO failed the search that asks for taxonName ({with_name}) "
             "and answered the same search without it"
         )
-    results = raw["results"]
-    annotations = [_normalize(r) for r in results if isinstance(r, dict)]
+    # The cache hands out a copy (cache.TTLCache.get), so nulling withFrom
+    # below leaves the stored page as read.
+    annotations = raw["annotations"]
     if not include_with_from:
-        # _normalize built new dicts: the cached upstream rows keep theirs.
         for ann in annotations:
             ann["withFrom"] = None
     total = _http.stated_count(raw, "numberOfHits", service="QuickGO /annotation/search")
@@ -206,7 +222,7 @@ async def lookup_by_uniprot(
         if total > (page - 1) * limit + len(annotations)
         else None,
         "annotations": annotations,
-        "by_aspect": _rollup_by_aspect(annotations),
+        "by_aspect": raw["by_aspect"],
         # Issue #132: the rollup is a dedup of annotations[], not a cut of it;
         # say so in the payload, not only in the tool description.
         "by_aspect_deduped_on": "goId",

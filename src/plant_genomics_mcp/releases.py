@@ -153,7 +153,11 @@ async def _jaspar(client: httpx.AsyncClient) -> _Found:
     active = [r for r in rows if isinstance(r, dict) and r.get("active") == "Yes"]
     if not active:
         raise PlantGenomicsError("JASPAR /releases lists no active release")
-    newest = max(active, key=lambda r: int(_text(r.get("release_number"), "JASPAR release_number")))
+    # A release_number that is not an integer ("2024b") leaked a raw ValueError (#96).
+    with _http.reading("JASPAR /releases"):
+        newest = max(
+            active, key=lambda r: int(_text(r.get("release_number"), "JASPAR release_number"))
+        )
     number = _text(newest.get("release_number"), "JASPAR release_number")
     return (
         number,
