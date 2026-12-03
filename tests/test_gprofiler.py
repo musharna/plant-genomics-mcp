@@ -200,8 +200,10 @@ def test_clean_loci_refuses_a_non_string_identifier(item: object) -> None:
     Python caller's hole in a list went to g:Profiler as an identifier."""
     # Positive control: strings are stripped and blanks dropped.
     assert gprofiler._clean_loci([" AT1G01010 ", "", "AT1G01060"]) == ["AT1G01010", "AT1G01060"]
+    # Typed Any on purpose: the point is a value the signature does not allow.
+    mixed: list[Any] = ["AT1G01010", item]
     with pytest.raises(ValueError, match="must hold only strings"):
-        gprofiler._clean_loci(["AT1G01010", item])
+        gprofiler._clean_loci(mixed)
 
 
 @pytest.mark.asyncio
