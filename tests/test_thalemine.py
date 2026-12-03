@@ -473,8 +473,11 @@ async def test_upstream_400_surfaces_with_its_message(
 ) -> None:
     """A bad view path is a coding bug — it must not masquerade as 'no data'."""
     httpx_mock.add_response(status_code=400, text="[ERROR] 400 Path not in the model")
-    with pytest.raises(PlantGenomicsError):
+    with pytest.raises(PlantGenomicsError, match="HTTP 400: .*Path not in the model") as err:
         await thalemine.lookup_gene_rifs(client, LOCUS)
+    # NotFoundError subclasses PlantGenomicsError, so raises() alone would pass on
+    # exactly the masquerade this test exists to catch.
+    assert not isinstance(err.value, NotFoundError), type(err.value)
 
 
 # --------------------------------------------------------------------------

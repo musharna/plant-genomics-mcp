@@ -147,14 +147,20 @@ def _no_sleep(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -
     Bypassed for live tests (``test_live_*``) which hit real NCBI and must
     honor the per-RID 60s poll floor — without this gate the autouse mock
     collapses the live polling loop and raises NotFoundError in seconds.
+
+    The poll loop's clock (``blast._clock``) advances by each skipped sleep, so
+    the budget still runs out: on the real clock a skipped sleep takes no time
+    and a search WAITING forever would poll forever.
     """
     if request.node.name.startswith("test_live_"):
         return
+    clock = [0.0]
 
-    async def _instant(_: float) -> None:
-        return None
+    async def _instant(seconds: float) -> None:
+        clock[0] += seconds
 
     monkeypatch.setattr(asyncio, "sleep", _instant)
+    monkeypatch.setattr(blast, "_clock", lambda: clock[0], raising=False)
 
 
 @pytest.mark.asyncio
@@ -275,13 +281,17 @@ async def test_a_search_still_waiting_at_max_wait_is_an_outage_naming_its_rid(
 
 
 def _poll_clock(
-    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch, rtoe: int, statuses: list[str]
+    httpx_mock: HTTPXMock,
+    monkeypatch: pytest.MonkeyPatch,
+    rtoe: int,
+    statuses: list[str],
+    poll_seconds: float = 0.0,
 ) -> tuple[list[float], list[float]]:
     """Mock one search whose polls answer ``statuses`` in turn, on a fake clock.
 
     ``asyncio.sleep`` advances the clock instead of waiting; each poll records
-    the clock it arrived at. Returns (clock, poll times); clock[0] is the
-    total slept.
+    the clock it arrived at, then takes ``poll_seconds`` of it. Returns
+    (clock, poll times); clock[0] is the total time spent.
     """
     clock = [0.0]
     polls: list[float] = []
@@ -293,9 +303,11 @@ def _poll_clock(
         if request.url.params.get("FORMAT_TYPE") == "Text":
             return httpx.Response(200, text=RESULT_REPORT)
         polls.append(clock[0])
+        clock[0] += poll_seconds
         return httpx.Response(200, text=_searchinfo_response(statuses[len(polls) - 1]))
 
     monkeypatch.setattr(asyncio, "sleep", _advance)
+    monkeypatch.setattr(blast, "_clock", lambda: clock[0], raising=False)
     httpx_mock.add_response(method="POST", url=blast.BASE_URL, text=_put_response("RIDQ", rtoe))
     httpx_mock.add_callback(_poll, method="GET", is_reusable=True)
     return clock, polls
@@ -330,6 +342,32 @@ async def test_an_estimate_longer_than_max_wait_polls_through_the_budget(
     assert result["status"] == "READY"
     assert result["hitCount"] == 3
     assert result["elapsed_seconds"] == 120.0
+
+
+@pytest.mark.asyncio
+async def test_the_budget_counts_the_time_each_poll_takes(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``elapsed`` added up the sleeps only, so a poll that took 25 s went
+    uncounted: with max_wait=180 a third poll went out at 230 s, and
+    ``elapsed_seconds`` reported 120 for a search READY 170 s in."""
+    clock, polls = _poll_clock(httpx_mock, monkeypatch, 27439, ["WAITING"] * 3, poll_seconds=25.0)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(blast.UpstreamUnavailableError, match="last poll at 170s"):
+            await blast.blast_sequence(client, "MNSAKQ", poll_interval=60.0, max_wait=180.0)
+    # Poll 2 is answered at 170 s; a third, at 230 s, would overrun the budget.
+    assert polls == [60.0, 145.0]
+
+    # Positive control: READY at the second poll answers, timed on the clock.
+    httpx_mock.reset()
+    clock, polls = _poll_clock(
+        httpx_mock, monkeypatch, 27439, ["WAITING", "READY"], poll_seconds=25.0
+    )
+    async with httpx.AsyncClient() as client:
+        result = await blast.blast_sequence(client, "MNSAKQ", poll_interval=60.0, max_wait=180.0)
+    assert polls == [60.0, 145.0]
+    assert result["status"] == "READY"
+    assert result["elapsed_seconds"] == 170.0
 
 
 @pytest.mark.asyncio

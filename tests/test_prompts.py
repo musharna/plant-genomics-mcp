@@ -184,6 +184,31 @@ async def test_biological_context_bad_top_n_raises_typed():
         await prompts.get_prompt(prompts.BIOLOGICAL_CONTEXT, {"locus": "AT1G01010", "top_n": "abc"})
 
 
+@pytest.mark.parametrize("top_n", ["0", "-5", "301", "100000"])
+@pytest.mark.asyncio
+async def test_biological_context_top_n_outside_the_tools_range_is_refused(top_n: str) -> None:
+    """``top_n`` was parsed but never bounded, so the prompt rendered calls
+    (``limit=100000``, ``top_n=0``) that the tools it names refuse."""
+    # Positive control: the range's own edges render.
+    for edge in (1, 300):
+        result = await prompts.get_prompt(
+            prompts.BIOLOGICAL_CONTEXT, {"locus": "AT1G01010", "top_n": str(edge)}
+        )
+        assert f"top_n={edge}" in result.messages[0].content.text
+    with pytest.raises(NotFoundError, match=f"top_n {int(top_n)} must be between 1 and 300"):
+        await prompts.get_prompt(prompts.BIOLOGICAL_CONTEXT, {"locus": "AT1G01010", "top_n": top_n})
+
+
+def test_biological_context_top_n_range_is_what_both_tools_take() -> None:
+    """The bound is the intersection of the two schemas it feeds, read live."""
+    from plant_genomics_mcp import server
+
+    props = {t.name: t.input_schema["properties"] for t in server.TOOLS}
+    fed = [props["string_interactions"]["limit"], props["atted_coexpression"]["top_n"]]
+    assert max(p["minimum"] for p in fed) == prompts.TOP_N_MIN
+    assert min(p["maximum"] for p in fed) == prompts.TOP_N_MAX
+
+
 @pytest.mark.asyncio
 async def test_biological_context_marks_locus_required_and_organism_optional() -> None:
     p = next(p for p in prompts.PROMPTS if p.name == prompts.BIOLOGICAL_CONTEXT)

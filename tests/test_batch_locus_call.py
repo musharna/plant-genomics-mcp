@@ -118,3 +118,39 @@ async def test_live_batch_matches_single_calls_on_a_tool_with_no_batch_form() ->
         single = await _call("panther_family", {"locus": locus})
         assert not single.is_error, _text(single)
         assert env["results"][locus] == single.structured_content, locus
+
+
+@pytest.mark.asyncio
+async def test_a_batch_runs_every_locus_on_one_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``_dispatch`` opened an ``httpx.AsyncClient`` per call, so a batch of N
+    loci opened N+1 clients (one for the batch, one per locus), each with its
+    own connection pool. The per-locus calls now share the batch's client."""
+    import httpx
+
+    opened: list[httpx.AsyncClient] = []
+
+    class _Counted(httpx.AsyncClient):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+            opened.append(self)
+
+    seen: list[Any] = []
+
+    async def lookup(client: Any, locus: str, **kwargs: Any) -> dict[str, Any]:
+        seen.append(client)
+        return {"locus": locus}
+
+    monkeypatch.setattr(httpx, "AsyncClient", _Counted)
+    monkeypatch.setattr(ensembl_plants, "lookup_locus", lookup)
+    loci = ["AT1G01010", "AT1G01020", "AT1G01030"]
+    res = await _call("batch_locus_call", {"tool": "ensembl_plants_lookup_locus", "loci": loci})
+    # Positive control: every locus answered through the real dispatch.
+    assert not res.is_error, _text(res)
+    assert res.structured_content is not None
+    assert sorted(res.structured_content["results"]) == loci
+    assert len(opened) == 1
+    assert len(seen) == 3 and all(c is opened[0] for c in seen)
+    # A single call still opens (and closes) a client of its own.
+    single = await _call("ensembl_plants_lookup_locus", {"locus": "AT1G01010"})
+    assert not single.is_error, _text(single)
+    assert len(opened) == 2 and seen[-1] is opened[1] and opened[1].is_closed

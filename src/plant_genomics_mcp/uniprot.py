@@ -431,8 +431,8 @@ async def lookup_locus(
         results = await _search(client, base, size=SYMBOL_PROBE_SIZE)
     if not results:
         raise NotFoundError(f"UniProt has no entry for gene={locus} organism_id={taxid}")
-    _refuse_shared_symbol(locus, taxid, results)
-    return {**results[0]["_normalized"], "locus_query": locus}  # read in _search
+    hit = _refuse_shared_symbol(locus, taxid, results)
+    return {**hit["_normalized"], "locus_query": locus}  # read in _search
 
 
 # Issue #128: `size=1` returned UniProt's first hit for a symbol and hid the
@@ -441,19 +441,23 @@ async def lookup_locus(
 SYMBOL_PROBE_SIZE = 25
 
 
-def _refuse_shared_symbol(query: str, taxid: int, hits: list[dict[str, Any]]) -> None:
-    """Raise when ``hits`` span several loci and ``query`` is none of them.
+def _refuse_shared_symbol(query: str, taxid: int, hits: list[dict[str, Any]]) -> dict[str, Any]:
+    """The hit that answers ``query``; raise when ``hits`` span several loci and
+    ``query`` is none of them.
 
     A locus query is recognised by appearing among its hits' loci, so an
     entry that lists the queried locus beside another (a tandem duplicate)
-    still answers. A symbol whose hits are all one locus (ARF5: two entries,
-    both AT1G19850) is unambiguous and answers too.
+    still answers, and the answer is the first hit that lists it: UniProt's
+    first hit can belong to another locus that merely matched the search
+    (``hits[0]`` was returned for any hit naming the query). A symbol whose
+    hits are all one locus (ARF5: two entries, both AT1G19850) is unambiguous
+    and answers with the first.
     """
     loci: list[str] = []
     for hit in hits:
         for value in _member_loci(hit)[0]:
             if value.upper() == query.upper():
-                return
+                return hit
             if value not in loci:
                 loci.append(value)
     if len(loci) > 1:
@@ -462,6 +466,7 @@ def _refuse_shared_symbol(query: str, taxid: int, hits: list[dict[str, Any]]) ->
             f"{query!r} is not a locus id and UniProt matches it to {len(loci)} loci in "
             f"organism_id={taxid}{more}: {', '.join(loci)}. Pass one of them as `locus`."
         )
+    return hits[0]
 
 
 # ---- issue #124: entry -> member loci ---------------------------------------

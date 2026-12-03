@@ -42,6 +42,12 @@ ANALYZE_LOCUS = "analyze_locus"
 FIND_HOMOLOGS = "find_homologs"
 BIOLOGICAL_CONTEXT = "biological_context"
 DEFAULT_TOP_N = 10
+# biological_context's top_n is passed on as string_interactions ``limit``
+# (schema 1-500) and atted_coexpression ``top_n`` (1-300); the prompt accepts
+# what both tools accept, so the steps it renders are calls the server takes.
+# tests/test_prompts.py pins these to the two schemas in server.py.
+TOP_N_MIN = 1
+TOP_N_MAX = 300
 
 DEFAULT_ORGANISM = organisms.DEFAULT_ORGANISM
 DEFAULT_BLAST_PROGRAM = "blastp"
@@ -321,6 +327,11 @@ async def get_prompt(name: str, arguments: dict[str, str] | None) -> types.GetPr
                 raise NotFoundError(
                     f"prompt {name!r}: top_n {top_n_raw!r} must be parseable as int"
                 ) from None
+        if not TOP_N_MIN <= top_n <= TOP_N_MAX:
+            raise NotFoundError(
+                f"prompt {name!r}: top_n {top_n} must be between {TOP_N_MIN} and "
+                f"{TOP_N_MAX}, the range string_interactions and atted_coexpression both take"
+            )
         text = _render_biological_context(locus, organism, top_n)
         description = f"Biological-context profile for {locus} ({record.canonical}, top_n={top_n})"
     else:

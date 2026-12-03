@@ -73,7 +73,12 @@ def _clean_loci(loci: Sequence[str], *, field: str = "loci") -> list[str]:
     """Strip/validate a gene list: non-empty, all strings, <= MAX_QUERY."""
     if not isinstance(loci, (list, tuple)):
         raise ValueError(f"{field} must be a list of gene identifiers")
-    cleaned = [str(x).strip() for x in loci if str(x).strip()]
+    # str(x) turned None into the gene "None" and 42 into "42", sent to
+    # g:Profiler as identifiers (Python callers; the MCP schema types items).
+    bad = [x for x in loci if not isinstance(x, str)]
+    if bad:
+        raise ValueError(f"{field} must hold only strings; got {bad[:5]!r}")
+    cleaned = [x.strip() for x in loci if x.strip()]
     if not cleaned:
         raise ValueError(f"{field} must contain at least one non-empty identifier")
     if len(cleaned) > MAX_QUERY:

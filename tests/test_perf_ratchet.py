@@ -104,3 +104,19 @@ def test_update_refuses_a_changed_answer_unless_allowed(
     assert json.loads(baseline.read_text())["workloads"]["lookup_locus"] == BASE
     assert ratchet.main(["--only", "lookup_locus", "--update", "--allow-output-change"]) == 0
     assert json.loads(baseline.read_text())["workloads"]["lookup_locus"] == other
+
+
+def test_a_workload_dropped_from_the_code_fails_the_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A baseline row with no workload left is coverage silently lost."""
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(json.dumps({"workloads": {"lookup_locus": BASE, "gone": BASE}}))
+    monkeypatch.setattr(ratchet, "BASELINE", baseline)
+    monkeypatch.setattr(ratchet, "REPO", tmp_path)
+    monkeypatch.setattr(ratchet, "WORKLOADS", {"lookup_locus": None})
+    monkeypatch.setattr(ratchet, "measure", lambda name, record=False: BASE)
+    assert ratchet.main([]) == 1
+    assert ratchet.main(["--update"]) == 0  # --update drops the stale row
+    assert set(json.loads(baseline.read_text())["workloads"]) == {"lookup_locus"}
+    assert ratchet.main([]) == 0  # positive control: baseline matches the code again

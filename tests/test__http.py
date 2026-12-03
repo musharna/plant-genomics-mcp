@@ -90,7 +90,10 @@ async def test_retries_on_429_then_succeeds(httpx_mock: HTTPXMock) -> None:
 
 
 @pytest.mark.asyncio
-async def test_retries_on_503_then_succeeds(httpx_mock: HTTPXMock) -> None:
+async def test_retries_on_503_then_succeeds(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(_http, "_FIRST_BACKOFF", 0.0)  # the retry, not the wait
     httpx_mock.add_response(url="https://example.test/u", status_code=503)
     httpx_mock.add_response(url="https://example.test/u", json={"ok": True})
     async with httpx.AsyncClient() as client:
@@ -507,7 +510,9 @@ async def test_non_html_200s_are_untouched(httpx_mock: HTTPXMock) -> None:
 
 
 @pytest.mark.asyncio
-async def test_interposed_html_rejected_against_a_real_server() -> None:
+async def test_interposed_html_rejected_against_a_real_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Real uvicorn, real socket — the boundary check the fixtures can't make.
 
     The v1.19.1 gzip regression shipped green because pytest_httpx could not
@@ -522,6 +527,7 @@ async def test_interposed_html_rejected_against_a_real_server() -> None:
     from starlette.responses import Response
     from starlette.routing import Route
 
+    monkeypatch.setattr(_http, "_FIRST_BACKOFF", 0.0)  # the retry, not the wait
     hits = {"n": 0}
 
     async def flaky(_request: object) -> Response:

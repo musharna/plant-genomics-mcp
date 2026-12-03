@@ -40,7 +40,10 @@ import os
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
+from operator import itemgetter
 from typing import Any
+
+import httpx
 
 
 def _env_int(name: str, default: int) -> int:
@@ -55,6 +58,10 @@ def _env_int(name: str, default: int) -> int:
 
 DEFAULT_TTL_SECONDS: float = float(_env_int("PLANT_GENOMICS_MCP_CACHE_TTL", 600))
 DEFAULT_MAX_ENTRIES: int = _env_int("PLANT_GENOMICS_MCP_CACHE_SIZE", 256)
+# 0 is valid and caches nothing. A negative size made every store evict from an
+# empty cache (KeyError on every call), so it stops the server at import.
+if DEFAULT_MAX_ENTRIES < 0:
+    raise ValueError(f"PLANT_GENOMICS_MCP_CACHE_SIZE must be >= 0, got {DEFAULT_MAX_ENTRIES}")
 
 
 def _disabled() -> bool:
@@ -179,7 +186,13 @@ def make_key(
         # unvalidated STRING identifier) would otherwise be able to collide with
         # a different param set (audit P6). json.dumps quotes/escapes each token,
         # so the encoding is unambiguous. Stays order-invariant via the sort.
-        items = sorted((str(k), str(v)) for k, v in params.items())
+        # Each value is spelled the way httpx sends it: str(v) keyed True and
+        # "True" alike though httpx sends "true" for one and "True" for the
+        # other, so a call could be answered from another call's entry. Two
+        # values httpx sends identically (5 and "5") still share an entry, and
+        # str and int values keep the keys they had. A list value is one item
+        # per element, in order, as httpx repeats the parameter.
+        items = sorted(httpx.QueryParams(params).multi_items(), key=itemgetter(0))
         parts.append(json.dumps(items))
     if body is not None:
         parts.append(json.dumps(body, sort_keys=True))
