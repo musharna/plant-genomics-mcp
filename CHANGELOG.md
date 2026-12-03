@@ -154,6 +154,7 @@
 - **`batch_locus_call` runs every locus on one HTTP client** instead of one per
   locus, and the response cache keys a parameter by the value httpx sends:
   `True` and `"True"` (sent as `true` and `True`) no longer share an entry.
+
 - **Tests that could not fail now can.** Every fake BLAST answer in
   `test_synthesis.py` is validated against `BlastResult` when used: the fakes
   lacked `returned`, and the shape test validated a hand-made copy instead.
