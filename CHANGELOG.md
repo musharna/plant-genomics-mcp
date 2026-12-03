@@ -212,6 +212,17 @@
   still-waiting error and `blast_sequence` description told clients to
   re-poll an RID no tool accepts; they now say to retry with a larger
   `max_wait`, and give the RID's NCBI page.
+- **The HTTP server accepts the `Bearer` scheme in any case.** The scheme name
+  is case-insensitive (RFC 9110 §11.1), so `bearer <token>` was a valid
+  credential refused with 401. The token still has to match exactly.
+
+- **One set of release steps.** `docker.yml` described `gh release create` as
+  the release method while `release.yml` pushes a tag; both now say to push
+  the tag on its own, which is how v1.30.0 to v1.32.1 were built.
+  CONTRIBUTING documents `scripts/check_denylist.py` as an opt-in pre-push
+  hook. The unused stdio demo recording (`examples/_demo_stdio.py`,
+  `examples/assets/demo.svg`) is removed, and the mutation run no longer skips
+  the BLAST concurrency test, whose event-loop reason no longer applies.
 
 ## v1.32.1 — 2026-11-21
 
