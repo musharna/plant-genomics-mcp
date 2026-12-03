@@ -17,9 +17,9 @@ Operational rules, deliberately conservative because this hammers 23 public
 scientific APIs that cost other people money to run:
 
 * ``--delay`` seconds between EVERY call (default 3.0).
-* ``blast_sequence`` is excluded outright — each call enqueues a real job in
-  NCBI's rate-limited queue, which is why it is the server's only
-  ``idempotentHint=False`` tool. It is not sweepable and does not belong here.
+* BLAST-backed tools are excluded outright — each call enqueues a real job in
+  NCBI's rate-limited queue, which is why they are marked
+  ``idempotentHint=False``. They are not sweepable and do not belong here.
 * Tools that documentedly ignore ``organism`` are declared in
   ``ORGANISM_IGNORING`` and skipped in the negative-control sweep. Flagging them
   would manufacture false findings — the failure mode this audit exists to
@@ -69,8 +69,8 @@ SEARCH_SEMANTICS: dict[str, str] = {
 }
 
 # BLAST-backed tools are never swept. Each invocation enqueues a real job in
-# NCBI's rate-limited queue — the reason blast_sequence is the server's only
-# ``idempotentHint=False`` tool. Sweeping them would abuse a free public
+# NCBI's rate-limited queue — the reason they are marked
+# ``idempotentHint=False``. Sweeping them would abuse a free public
 # service rather than test anything.
 BLAST_BACKED: dict[str, str] = {
     "blast.blast_sequence": "submits an NCBI BLAST job per call",
