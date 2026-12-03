@@ -143,6 +143,31 @@ def test_assert_no_path_metachars_rejects_metachars(bad: str) -> None:
         validators.assert_no_path_metachars(bad, field="region", backend="VEP")
 
 
+@pytest.mark.parametrize(
+    ("bad", "reason"),
+    [
+        (".", r"'\.' or '\.\.' path segment"),
+        ("..", r"'\.' or '\.\.' path segment"),
+        ("\x00", "control character"),  # NUL
+        ("1:5-5:1\x00", "control character"),
+        ("A\x1b", "control character"),  # ESC: C0 but not \s
+        ("A\x7f", "control character"),  # DEL
+        ("A\x80", "control character"),  # C1
+        ("A\x9f", "control character"),  # last C1
+    ],
+)
+def test_assert_no_path_metachars_rejects_dot_segments_and_controls(bad: str, reason: str) -> None:
+    """``.``/``..`` collapse under URL normalisation, so a VEP segment of
+    ``..`` reached a different Ensembl endpoint; NUL, ESC, DEL and C1 are not
+    ``\\s`` and passed into the path. Positive control, same test: values that
+    only contain dots, and the characters either side of the control ranges,
+    still pass."""
+    for good in ("1:10000-10000:1", "...", "A.B", "A~", "A\xa1"):
+        assert validators.assert_no_path_metachars(good, field="region", backend="VEP") is None
+    with pytest.raises(NotFoundError, match=f"VEP: invalid region .*{reason}"):
+        validators.assert_no_path_metachars(bad, field="region", backend="VEP")
+
+
 # ---- ASCII digits only (``\d`` is every Unicode decimal digit on a str pattern) ----
 
 _ARABIC_INDIC = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")

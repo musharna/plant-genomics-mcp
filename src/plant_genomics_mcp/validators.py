@@ -47,6 +47,12 @@ JASPAR_MATRIX_RE: re.Pattern[str] = re.compile(r"^[A-Za-z]{2,4}[0-9]{3,7}(\.[0-9
 # those aren't loci, so they don't fit ``LOCUS_RE``, but they must still be
 # metachar-free (audit L2).
 _PATH_METACHARS = re.compile(r"[/\s?#&%]")
+# C0 controls, DEL and C1 controls. ``\s`` covers only some of them, so NUL,
+# ESC and most of C1 passed and reached the wire inside the path.
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+# A whole segment of ``.`` or ``..`` is collapsed by URL normalisation, so a
+# VEP ``region`` or ``allele`` of ``..`` reached a different Ensembl endpoint.
+_DOT_SEGMENTS = frozenset({".", ".."})
 
 
 def canonical_locus(locus: str) -> str:
@@ -117,9 +123,14 @@ def assert_no_path_metachars(value: str, *, field: str, backend: str) -> None:
 
     For non-locus caller inputs (e.g. VEP ``region``/``allele``) that are
     templated into a URL path segment and so must not smuggle a ``/``, space,
-    ``?``, ``#``, ``&`` or ``%``.
+    ``?``, ``#``, ``&`` or ``%``, a control character (NUL, DEL, C1), or a
+    ``.``/``..`` segment that URL normalisation would collapse.
     """
     if not value or _PATH_METACHARS.search(value):
         raise NotFoundError(
             f"{backend}: invalid {field} {value!r} (contains a path/query metacharacter)"
         )
+    if _CONTROL_CHARS.search(value):
+        raise NotFoundError(f"{backend}: invalid {field} {value!r} (contains a control character)")
+    if any(segment in _DOT_SEGMENTS for segment in value.split("/")):
+        raise NotFoundError(f"{backend}: invalid {field} {value!r} (is a '.' or '..' path segment)")
