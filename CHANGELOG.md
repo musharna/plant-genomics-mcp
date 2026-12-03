@@ -197,6 +197,18 @@
   `HTTP_PORT` now stops the HTTP server with the variable named, not a bare
   `ValueError`.
 
+- **Answers say when they were cut or ambiguous.** `orthodb_orthologs` asked
+  OrthoDB for one group and answered with it, so a shared symbol (ARF1: 14
+  groups, auxin response factor and ADP-ribosylation factor) chose one
+  silently; it now refuses with the candidate groups named. The ThaleMine
+  tools read at most 1,000 rows and returned a capped answer as whole; it now
+  has `truncated: true` and `total: null` (schema: `total` may be null).
+  `alphafold_structure` answers the entry for the accession asked, not the
+  first listed. After QuickGO fails the search with `taxonName`,
+  `locus_go_annotations` skips it for 10 minutes instead of waiting 16-20 s
+  on every call. VEP and region paths refuse `.`, `..` and control
+  characters. Two unused UniProt constants are gone.
+
 - **The HTTP server accepts the `Bearer` scheme in any case.** The scheme name
   is case-insensitive (RFC 9110 §11.1), so `bearer <token>` was a valid
   credential refused with 401. The token still has to match exactly.

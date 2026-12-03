@@ -87,6 +87,23 @@ def unstated_total_field(counts: str) -> Any:
 
 
 RETURNED_DESCRIPTION = "Rows in this payload (#123)"
+ROW_CAPPED_TRUNCATED_DESCRIPTION = (
+    "True when more exist upstream than came back: the list was capped, or "
+    "ThaleMine held more rows than the 1,000 read (then total is null)"
+)
+
+
+def row_capped_total_field(counts: str) -> Any:
+    """``total`` for ThaleMine, which reads at most 1,000 rows and states no total."""
+    return Field(
+        description=(
+            f"How many {counts} exist upstream for this query, all pages (pre-cap) "
+            "(#123); null when ThaleMine held more than the 1,000 rows read, so the "
+            "count is unknown (truncated is then true)"
+        )
+    )
+
+
 NEXT_CURSOR_DESCRIPTION = (
     "Pass back as cursor= to get the rows after this page; null on the last page. "
     "Opaque, and bound to this tool and query (#123)"
@@ -923,21 +940,24 @@ class ExperimentalInteractions(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    total: int = total_field("interaction partners")
+    total: int | None = row_capped_total_field("interaction partners")
     returned: int = Field(description=RETURNED_DESCRIPTION)
 
     locus: str
     gene_symbol: str | None = Field(default=None, description="Gene symbol from ThaleMine")
     organism: str = Field(description="Canonical organism slug (Arabidopsis only)")
     found: bool = Field(description="True if any curated interaction exists for this locus")
-    partner_count: int = Field(description="Total distinct partners (pre-cap)")
+    partner_count: int = Field(
+        description="Total distinct partners (pre-cap); a lower bound when total is null"
+    )
     evidence_count: int = Field(
         description=(
             "Total evidence records across all partners (pre-cap) — counted "
-            "over every partner upstream, not only the partners listed here"
+            "over every partner upstream, not only the partners listed here; "
+            "a lower bound when total is null"
         )
     )
-    truncated: bool = Field(description="True if the partner list was capped")
+    truncated: bool = Field(description=ROW_CAPPED_TRUNCATED_DESCRIPTION)
     partners: list[InteractionPartner] = Field(
         default_factory=list, description="Partners ordered by evidence count, descending"
     )
@@ -965,15 +985,15 @@ class GeneRifs(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    total: int = total_field("GeneRIFs")
+    total: int | None = row_capped_total_field("GeneRIFs")
     returned: int = Field(description=RETURNED_DESCRIPTION)
 
     locus: str
     gene_symbol: str | None = Field(default=None, description="Gene symbol from ThaleMine")
     organism: str = Field(description="Canonical organism slug (Arabidopsis only)")
     found: bool = Field(description="True if the gene has at least one GeneRIF")
-    rif_count: int = Field(description="Total GeneRIFs (pre-cap)")
-    truncated: bool = Field(description="True if the GeneRIF list was capped")
+    rif_count: int = Field(description="Total GeneRIFs (pre-cap); a lower bound when total is null")
+    truncated: bool = Field(description=ROW_CAPPED_TRUNCATED_DESCRIPTION)
     gene_rifs: list[GeneRif] = Field(
         default_factory=list, description="Curated statements in upstream order"
     )

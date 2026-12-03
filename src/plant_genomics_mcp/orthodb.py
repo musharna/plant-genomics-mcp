@@ -23,6 +23,7 @@ from typing import Any
 import httpx
 
 from plant_genomics_mcp import _http, cache, organisms, validators
+from plant_genomics_mcp.errors import InvalidArguments
 
 BASE_URL = "https://data.orthodb.org"
 # Every request names the release it asks for, so the release that answered is
@@ -48,6 +49,13 @@ LEVEL = "33090"
 # Cap member genes returned; a Viridiplantae group can span hundreds of species.
 # ``organism_count`` reports the true cluster total even when members are capped.
 MAX_MEMBERS = 100
+
+# Groups the search is asked for. ``limit: 1`` took the first group for a
+# symbol several genes share: ARF1 at 33090 is 14 groups, auxin response
+# factor first and ADP-ribosylation factor second, while a locus id
+# (AT1G59750, Os01g0100100) is one (live, 2026-12-03). Two would show the
+# ambiguity; ten lets the refusal name the candidates.
+SEARCH_PROBE_SIZE = 10
 
 _CACHE = cache.TTLCache()
 
@@ -184,6 +192,31 @@ def _members(clusters: list[Any], cap: int, offset: int = 0) -> tuple[list[dict[
     return out, total
 
 
+def _refuse_shared_match(locus: str, search: dict[str, Any], ids: list[Any]) -> None:
+    """Raise when the search for ``locus`` matched more than one ortholog group.
+
+    ``count`` is the search's total (a string on the wire, "14"); ``bigdata``
+    carries each listed group's name. The first group answered for a symbol
+    several genes share, so a caller asking for ARF1 got whichever ranked first.
+    """
+    raw = search.get("count")
+    stated = int(raw) if isinstance(raw, int | str) and str(raw).isdigit() else 0
+    count = max(stated, len(ids))
+    if count <= 1:
+        return
+    names = {
+        b.get("id"): b.get("name")
+        for b in search.get("bigdata") or []
+        if isinstance(b, dict) and isinstance(b.get("name"), str)
+    }
+    listed = ", ".join(f"{i} ({names[i]})" if i in names else str(i) for i in ids)
+    more = f" (first {len(ids)} listed)" if count > len(ids) else ""
+    raise InvalidArguments(
+        f"{locus!r} matches {count} OrthoDB ortholog groups at level {LEVEL} "
+        f"(Viridiplantae){more}: {listed}. Pass the locus id of the gene you mean as `locus`."
+    )
+
+
 def _empty(locus: str, organism: str) -> dict[str, Any]:
     return {
         "locus": locus,
@@ -214,7 +247,8 @@ async def lookup_locus(
 
     ``organism`` is validated/echoed (the OrthoDB search keys on the gene id at
     the Viridiplantae level, not a species id). Returns ``found=False`` when the
-    locus maps to no ortholog group.
+    locus maps to no ortholog group, and raises ``InvalidArguments`` naming the
+    candidate groups when it maps to several (a shared symbol such as ARF1).
 
     ``limit`` caps the returned members (default ``MAX_MEMBERS``);
     ``member_count`` reports the TRUE pre-cap total and ``truncated`` says
@@ -240,11 +274,15 @@ async def lookup_locus(
     position = _http.decode_cursor("orthodb_orthologs", query, cursor, fields={"offset": int})
     offset: int = position.get("offset", 0)
     search = await _get(
-        client, f"/{ORTHODB_RELEASE}/search", {"query": locus, "level": LEVEL, "limit": 1}, _ok()
+        client,
+        f"/{ORTHODB_RELEASE}/search",
+        {"query": locus, "level": LEVEL, "limit": SEARCH_PROBE_SIZE},
+        _ok(),
     )
     ids = search.get("data")
     if not isinstance(ids, list) or not ids:
         return _empty(locus, canonical)
+    _refuse_shared_match(locus, search, ids)
     gid = ids[0]
 
     group = await _get(client, f"/{ORTHODB_RELEASE}/group", {"id": gid}, _ok(dict))

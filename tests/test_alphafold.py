@@ -154,6 +154,42 @@ async def test_a_row_that_is_not_an_object_is_refused_and_not_stored(
 
 
 @pytest.mark.asyncio
+async def test_the_entry_for_the_asked_accession_is_answered_not_the_first(
+    httpx_mock: HTTPXMock,
+) -> None:
+    """``entries[0]`` was answered. It was the canonical model in every live
+    answer probed, but the API does not document the order, so an entry for
+    another accession listed first (an isoform here) was answered as this
+    one's model. A list with no entry for the accession is unreadable: raised
+    and not stored. Positive control, same test: the matching entry is
+    answered wherever it sits, and a readable answer is then served."""
+    isoform = {
+        **_PREDICTION[0],
+        "uniprotAccession": "Q9SZ92-2",
+        "modelEntityId": "AF-Q9SZ92-2-F1",
+        "globalMetricValue": 41.0,
+    }
+    httpx_mock.add_response(url=_PRED_URL, json=[isoform, _PREDICTION[0]])
+    async with httpx.AsyncClient() as client:
+        r = await alphafold.lookup_by_uniprot(client, "Q9SZ92")
+    assert (r["model_entity_id"], r["mean_plddt"]) == ("AF-Q9SZ92-F1", 90.25)
+
+    alphafold._CACHE.clear()
+    httpx_mock.add_response(url=_PRED_URL, json=[isoform])
+    httpx_mock.add_response(url=_PRED_URL, json=_PREDICTION)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(PlantGenomicsError) as err:
+            await alphafold.lookup_by_uniprot(client, "Q9SZ92")
+        assert str(err.value) == (
+            "AlphaFold /api/prediction/Q9SZ92 returned unexpected payload: "
+            "no entry for 'Q9SZ92' among uniprotAccession ['Q9SZ92-2']"
+        )
+        again = await alphafold.lookup_by_uniprot(client, "Q9SZ92")
+    assert (again["found"], again["model_entity_id"]) == (True, "AF-Q9SZ92-F1")
+    assert len(httpx_mock.get_requests()) == 3
+
+
+@pytest.mark.asyncio
 async def test_lookup_by_uniprot_no_residue_range(httpx_mock: HTTPXMock) -> None:
     """An entry without sequenceStart yields residue_range=None (L11)."""
     entry = {k: v for k, v in _PREDICTION[0].items() if k != "sequenceStart"}

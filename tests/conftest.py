@@ -81,6 +81,9 @@ def _clear_module_caches() -> None:
         uniprot_idmapping,
     ):
         mod._CACHE.clear()
+    # Module state beside the cache: a failed taxonName search skips the next
+    # ones for 10 minutes, so one test's failure would reshape the next's requests.
+    quickgo._TAXON_NAME_FAILURE.clear()
 
 
 @pytest.fixture(autouse=True)
