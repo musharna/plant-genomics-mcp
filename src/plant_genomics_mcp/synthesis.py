@@ -602,6 +602,7 @@ async def biological_context_synth(
                 _skipped(3, "kegg_pathways", "phase 1 failed; kegg_pathways skipped"),
                 _skipped(4, "string_interactions", "phase 1 failed; string_interactions skipped"),
                 _skipped(5, "atted_coexpression", "phase 1 failed; atted_coexpression skipped"),
+                _skipped(6, _MAP_STEP, f"phase 1 failed; {_MAP_STEP} skipped"),
             ],
             result=None,
         )
@@ -625,6 +626,7 @@ async def biological_context_synth(
                 _skipped(3, "kegg_pathways", skip_reason),
                 _skipped(4, "string_interactions", skip_reason),
                 _skipped(5, "atted_coexpression", skip_reason),
+                _skipped(6, _MAP_STEP, skip_reason),
             ],
             result=None,
         )
@@ -652,23 +654,48 @@ async def biological_context_synth(
     def _ok(row: StepRow) -> Any:
         return row.result if row.status == "ok" else None
 
-    consensus_note = _consensus_partners_note(_ok(string_row))
-    consensus = (
-        None
-        if consensus_note
-        else _consensus_partners(
-            string_payload=_ok(string_row),
+    # Phase 3: STRING 12.5 names partners by UniProt accession, ATTED-II by
+    # locus, so the accessions are mapped to loci before the two can merge.
+    string_payload = _ok(string_row)
+    needs_map = _consensus_partners_note(string_payload) == CONSENSUS_IDS_DIFFER
+    if needs_map:
+        accessions = [_string_partner_locus(p["string_id"]) for p in string_payload["partners"]]
+        map_row = await _timed_step(
+            6, _MAP_STEP, uniprot.accession_loci(client, [a for a in accessions if a])
+        )
+    else:
+        map_row = _skipped(
+            6,
+            _MAP_STEP,
+            "string_interactions has no partners named by UniProt accession; nothing to map",
+        )
+    consensus: list[dict] | None
+    unmapped: list[str] = []
+    if needs_map and map_row.status != "ok":
+        # The partners cannot be put in ATTED-II's terms: no list, a reason.
+        consensus, consensus_note = None, CONSENSUS_IDS_DIFFER
+    else:
+        string_loci = _result_dict(map_row) if needs_map else None
+        consensus = _consensus_partners(
+            string_payload=string_payload,
             atted_payload=_ok(atted_row),
             top_n=top_n,
+            string_loci=string_loci,
         )
-    )
+        consensus_note = None
+        if string_loci is not None:
+            unmapped = [
+                acc
+                for p in string_payload["partners"]
+                if (acc := _string_partner_locus(p["string_id"])) and acc not in string_loci
+            ]
 
     return SynthesisEnvelope(
         tool="biological_context_synth",
         input=input_args,
         started_at=started_at,
         elapsed_s=time.perf_counter() - t0,
-        steps=[root, *p2],
+        steps=[root, *p2, map_row],
         result={
             "uniprot_accession": uniprot_acc,
             "homologs": _ok(gramene_row),
@@ -677,6 +704,8 @@ async def biological_context_synth(
             "atted_coexpression": _ok(atted_row),
             "consensus_partners": consensus,
             "consensus_partners_note": consensus_note,
+            # STRING partners UniProt gave no locus for; left out of the merge.
+            "consensus_unmapped_string_partners": unmapped,
         },
     )
 
@@ -704,6 +733,8 @@ def _string_partner_locus(string_id: str | None) -> str | None:
 
 # consensus_partners_note when STRING and ATTED-II cannot name a common partner.
 CONSENSUS_IDS_DIFFER = "identifier_spaces_differ"
+# The step that maps STRING's UniProt-keyed partners to loci for the merge.
+_MAP_STEP = "map_string_partners_to_loci"
 
 
 def _consensus_partners_note(string_payload: dict | None) -> str | None:
@@ -727,6 +758,7 @@ def _consensus_partners(
     string_payload: dict | None,
     atted_payload: dict | None,
     top_n: int,
+    string_loci: dict[str, list[str]] | None = None,
 ) -> list[dict]:
     """Rank-merge STRING partners + ATTED coexpression neighbors.
 
@@ -747,12 +779,23 @@ def _consensus_partners(
       sort by (n_sources desc, combined_score desc, target_locus asc), top-N.
     """
     scores: dict[str, dict[str, Any]] = {}
+    atted_loci = {
+        n.get("locus") for n in (atted_payload or {}).get("neighbors") or [] if n.get("locus")
+    }
 
     if string_payload:
         for p in string_payload.get("partners") or []:
             locus = _string_partner_locus(p.get("string_id"))
             if not locus:
                 continue
+            if string_loci is not None:
+                # A UniProt-keyed partner merges under its gene locus: the one
+                # ATTED-II also names if any (a protein can list two loci),
+                # else the first. One UniProt gave no locus for is left out.
+                loci = string_loci.get(locus)
+                if not loci:
+                    continue
+                locus = next((x for x in loci if x in atted_loci), loci[0])
             score = float(p.get("score") or 0.0)  # combined_score, already 0-1
             entry = scores.setdefault(
                 locus, {"target_locus": locus, "sources": [], "normalized": []}

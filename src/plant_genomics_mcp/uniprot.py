@@ -708,3 +708,59 @@ async def entry_members(
         "members": members,
         "upstream_version": page["upstream_version"],
     }
+
+
+# Accessions per query: 100 OR-ed terms keep the URL near 2 KB.
+ACCESSION_LOCI_BATCH = 100
+
+
+async def accession_loci(client: httpx.AsyncClient, accessions: list[str]) -> dict[str, list[str]]:
+    """Each UniProt accession's gene loci, by the preference ``entry_members`` uses.
+
+    STRING 12.5 names partners by UniProt accession while ATTED-II names loci
+    (live 2026-12-03), so ``biological_context_synth`` maps one onto the other
+    here: one OR-ed search per ``ACCESSION_LOCI_BATCH`` accessions. An accession
+    UniProt does not return, or returns with no locus, is absent from the map.
+    A string that is not an accession is refused, never sent.
+    """
+    wanted: list[str] = []
+    for acc in accessions:
+        if not isinstance(acc, str) or not _looks_like_uniprot_accession(acc):
+            raise InvalidArguments(f"accession_loci: {acc!r} is not a UniProt accession")
+        if acc not in wanted:
+            wanted.append(acc)
+    out: dict[str, list[str]] = {}
+    for start in range(0, len(wanted), ACCESSION_LOCI_BATCH):
+        batch = wanted[start : start + ACCESSION_LOCI_BATCH]
+        params = {
+            "query": " OR ".join(f"accession:{a}" for a in batch),
+            "format": "json",
+            "fields": _MEMBER_FIELDS,
+            "size": str(len(batch)),
+        }
+        key = cache.make_key("GET", BASE_URL, "/uniprotkb/search#loci", params)
+        found = _CACHE.get(key)
+        if found is None:
+            resp = await _http.request_with_retry(
+                client,
+                "GET",
+                f"{BASE_URL}/uniprotkb/search",
+                service="UniProt search (accession loci)",
+                params=params,
+                headers={"Accept": "application/json"},
+                timeout=DEFAULT_TIMEOUT,
+                max_retries=MAX_RETRIES,
+            )
+            body = _http.json_body(resp, "UniProt search (accession loci)")
+            # Read before the store, as every UniProt answer is (#96).
+            with _http.reading("UniProt search (accession loci)"):
+                rows = _http.object_rows(_http.expect_object(body).get("results"))
+                found = {}
+                for hit in rows:
+                    hit_acc = hit.get("primaryAccession")
+                    loci = _member_loci(hit)[0]
+                    if isinstance(hit_acc, str) and hit_acc in batch and loci:
+                        found[hit_acc] = loci
+            _CACHE.set(key, found)
+        out.update({acc: list(loci) for acc, loci in found.items()})
+    return out
