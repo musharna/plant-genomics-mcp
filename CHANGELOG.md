@@ -133,6 +133,18 @@
   `HTTP_PORT` now stops the HTTP server with the variable named, not a bare
   `ValueError`.
 
+- **The HTTP server accepts the `Bearer` scheme in any case.** The scheme name
+  is case-insensitive (RFC 9110 §11.1), so `bearer <token>` was a valid
+  credential refused with 401. The token still has to match exactly.
+
+- **One set of release steps.** `docker.yml` described `gh release create` as
+  the release method while `release.yml` pushes a tag; both now say to push
+  the tag on its own, which is how v1.30.0 to v1.32.1 were built.
+  CONTRIBUTING documents `scripts/check_denylist.py` as an opt-in pre-push
+  hook. The unused stdio demo recording (`examples/_demo_stdio.py`,
+  `examples/assets/demo.svg`) is removed, and the mutation run no longer skips
+  the BLAST concurrency test, whose event-loop reason no longer applies.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a
