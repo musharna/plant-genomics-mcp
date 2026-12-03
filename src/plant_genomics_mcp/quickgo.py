@@ -16,6 +16,7 @@ Endpoint docs: https://www.ebi.ac.uk/QuickGO/api/index.html.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from typing import Any, TypeVar
 
@@ -36,6 +37,46 @@ MAX_LIMIT = 100  # QuickGO documents a 100/page upper bound on /search
 # with the name gets one try before the search without it is sent; three
 # tries would spend most of a minute first, longer than a caller waits.
 _WITH_TAXON_NAME_TRIES = 1
+# Even one try cost 16-20 s on every uncached call while QuickGO was failing
+# them all. So once the search without the name answers after the search with
+# it failed, the search with it is skipped for this long, module-wide; then it
+# is tried again. A 429 does not count: it says nothing about the name.
+TAXON_NAME_FAILURE_TTL_S = 600.0
+# The skip window's clock; tests swap in a fake.
+_clock = time.monotonic
+
+
+class _FailureMemo:
+    """The last failure of the search with taxonName, until it expires."""
+
+    def __init__(self) -> None:
+        self._failed_at: float | None = None
+        self._reason = ""
+
+    def record(self, reason: str) -> None:
+        self._failed_at = _clock()
+        self._reason = reason
+
+    def active(self) -> str | None:
+        """Why the search with the name is being skipped, or None to try it."""
+        if self._failed_at is None:
+            return None
+        age = _clock() - self._failed_at
+        if age >= TAXON_NAME_FAILURE_TTL_S:
+            self._failed_at = None
+            return None
+        return (
+            f"QuickGO failed the search that asks for taxonName {age:.0f} s ago "
+            f"({self._reason}), so the search without it was sent instead; the "
+            f"search with it is tried again {TAXON_NAME_FAILURE_TTL_S - age:.0f} s from now"
+        )
+
+    def clear(self) -> None:
+        self._failed_at = None
+        self._reason = ""
+
+
+_TAXON_NAME_FAILURE = _FailureMemo()
 
 # Per-module response cache. See plant_genomics_mcp.cache for env knobs.
 _CACHE = cache.TTLCache()
@@ -161,7 +202,9 @@ async def lookup_by_uniprot(
     asks for ``taxonName`` and answered the one without it: every
     ``taxonName`` is then null because it could not be had, ``taxonId`` is
     still there, and ``taxon_name_missing_because`` quotes the failure. If
-    the search without it fails too, that failure is raised.
+    the search without it fails too, that failure is raised. For
+    ``TAXON_NAME_FAILURE_TTL_S`` after such a failure (not a 429) every call
+    sends only the search without the name, and says so the same way.
 
     ``limit`` is clamped to [1, MAX_LIMIT]. Returns a dict with raw
     ``annotations[]`` plus a ``by_aspect`` rollup keyed on GO aspect
@@ -181,31 +224,34 @@ async def lookup_by_uniprot(
     }
     if page > 1:
         params["page"] = page
-    taxon_name_missing_because: str | None = None
-    try:
-        raw = await _get(
-            client,
-            "/annotation/search",
-            params=params,
-            shape=_search_shape,
-            tries=_WITH_TAXON_NAME_TRIES,
-        )
-    except (UpstreamUnavailableError, RateLimitError) as with_name:
-        # Only an answer to the search without the name shows the name was
-        # the part that failed; if this fails too, QuickGO is down and its
-        # error is the one raised. A 429 is caught as well: one try means it
-        # was not retried above, and this search keeps its retries and waits
-        # as QuickGO asks.
-        raw = await _get(
-            client,
-            "/annotation/search",
-            params={**params, "includeFields": "goName"},
-            shape=_search_shape,
-        )
-        taxon_name_missing_because = (
-            f"QuickGO failed the search that asks for taxonName ({with_name}) "
-            "and answered the same search without it"
-        )
+    without_name = {**params, "includeFields": "goName"}
+    taxon_name_missing_because = _TAXON_NAME_FAILURE.active()
+    if taxon_name_missing_because is not None:
+        # The search with the name failed within TAXON_NAME_FAILURE_TTL_S:
+        # skip its 16-20 s; a failure here is QuickGO down, and is raised.
+        raw = await _get(client, "/annotation/search", params=without_name, shape=_search_shape)
+    else:
+        try:
+            raw = await _get(
+                client,
+                "/annotation/search",
+                params=params,
+                shape=_search_shape,
+                tries=_WITH_TAXON_NAME_TRIES,
+            )
+        except (UpstreamUnavailableError, RateLimitError) as with_name:
+            # Only an answer to the search without the name shows the name was
+            # the part that failed; if this fails too, QuickGO is down and its
+            # error is the one raised. A 429 is caught as well: one try means it
+            # was not retried above, and this search keeps its retries and waits
+            # as QuickGO asks.
+            raw = await _get(client, "/annotation/search", params=without_name, shape=_search_shape)
+            taxon_name_missing_because = (
+                f"QuickGO failed the search that asks for taxonName ({with_name}) "
+                "and answered the same search without it"
+            )
+            if not isinstance(with_name, RateLimitError):
+                _TAXON_NAME_FAILURE.record(str(with_name))
     # The cache hands out a copy (cache.TTLCache.get), so nulling withFrom
     # below leaves the stored page as read.
     annotations = raw["annotations"]

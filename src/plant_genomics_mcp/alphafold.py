@@ -119,6 +119,7 @@ async def lookup_by_uniprot(client: httpx.AsyncClient, accession: str) -> dict[s
     path = f"/api/prediction/{accession}"
     key = cache.make_key("GET", BASE_URL, path, None)
     cached = _CACHE.get(key)
+    entry: dict[str, Any] | None = None  # picked once on a fresh fetch, reused
     if cached is cache.NEGATIVE:  # cached 404 — checked before the miss test
         return _empty(accession)
     if cached is None:
@@ -152,11 +153,32 @@ async def lookup_by_uniprot(client: httpx.AsyncClient, accession: str) -> dict[s
             raise PlantGenomicsError(
                 f"AlphaFold {path} returned unexpected payload: {e.args[0]}"
             ) from None
+        # Picked before the store, so a body without the asked entry is refused
+        # as the other unreadable answers are; the pick is reused below.
+        entry = _entry_for(accession, body, path) if body else None
         _CACHE.set(key, body)
         cached = body
     if not cached:
         return _empty(accession)
-    return _project(accession, cached[0])
+    return _project(accession, entry or _entry_for(accession, cached, path))
+
+
+def _entry_for(accession: str, entries: list[Any], path: str) -> dict[str, Any]:
+    """The entry whose ``uniprotAccession`` is the one asked for.
+
+    ``entries[0]`` was taken. It was the canonical model in every live answer
+    probed, but the API does not document the order, so the answer is chosen
+    by accession; a non-empty list with no entry for it is unreadable, and
+    raised as the other malformed answers are.
+    """
+    for entry in entries:
+        if entry.get("uniprotAccession") == accession:
+            return entry
+    listed = [e.get("uniprotAccession") for e in entries]
+    raise PlantGenomicsError(
+        f"AlphaFold {path} returned unexpected payload: no entry for {accession!r} "
+        f"among uniprotAccession {listed}"
+    )
 
 
 async def lookup_locus(
