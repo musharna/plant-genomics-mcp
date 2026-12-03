@@ -73,26 +73,6 @@ def _looks_like_uniprot_accession(value: str) -> bool:
 # Per-module response cache. See plant_genomics_mcp.cache for env knobs.
 _CACHE = cache.TTLCache()
 
-# NCBI taxonomy ID for the default species. Mirrors ensembl_plants'
-# ``arabidopsis_thaliana`` default — both refer to TAIR's reference genome.
-DEFAULT_TAXON_ID = 3702  # Arabidopsis thaliana
-
-# Hints for the most common plant taxa. Unlike Phytozome's KNOWN_ORGANISMS
-# these are NCBI taxonomy IDs which are stable identifiers backed by
-# https://www.ncbi.nlm.nih.gov/taxonomy. Each one has been verified to
-# match the corresponding Ensembl Plants species slug.
-KNOWN_TAXA: dict[str, int] = {
-    "arabidopsis_thaliana": 3702,
-    "oryza_sativa": 39947,  # Oryza sativa subsp. japonica
-    "zea_mays": 4577,
-    "solanum_lycopersicum": 4081,
-    "glycine_max": 3847,
-    "sorghum_bicolor": 4558,
-    "triticum_aestivum": 4565,
-    "hordeum_vulgare": 4513,
-    "brachypodium_distachyon": 15368,
-}
-
 
 async def _search(
     client: httpx.AsyncClient,
