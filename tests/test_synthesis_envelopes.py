@@ -728,10 +728,25 @@ async def test_find_homologs_synth_happy_path_dedups_lookup_and_ranks_from_one(m
     assert d["result"] == {
         "blast": {"rid": "R", "program": "blastp", "database": "swissprot", "hit_count": 5},
         "ranked_hits": [
-            {"rank": 1, "blast_hit": hits[0], "uniprot_record": {"primaryAccession": "Q0WV96"}},
-            {"rank": 2, "blast_hit": hits[1], "uniprot_record": None},
-            {"rank": 3, "blast_hit": hits[2], "uniprot_record": {"primaryAccession": "Q0WV96"}},
-            {"rank": 4, "blast_hit": hits[3], "uniprot_record": {"primaryAccession": "P12345"}},
+            {
+                "rank": 1,
+                "blast_hit": hits[0],
+                "uniprot_record": {"primaryAccession": "Q0WV96"},
+                "uniprot_error": None,
+            },
+            {"rank": 2, "blast_hit": hits[1], "uniprot_record": None, "uniprot_error": None},
+            {
+                "rank": 3,
+                "blast_hit": hits[2],
+                "uniprot_record": {"primaryAccession": "Q0WV96"},
+                "uniprot_error": None,
+            },
+            {
+                "rank": 4,
+                "blast_hit": hits[3],
+                "uniprot_record": {"primaryAccession": "P12345"},
+                "uniprot_error": None,
+            },
         ],
         "notes": ["non_uniprot_subject"],
     }
@@ -750,29 +765,66 @@ async def test_find_homologs_synth_no_uniprot_subjects_skips_lookup_with_reason(
         2, "resolve_locus_to_uniprot", "no UniProt-shaped subjects in BLAST hits"
     )
     assert d["result"]["ranked_hits"] == [
-        {"rank": 1, "blast_hit": hits[0], "uniprot_record": None},
-        {"rank": 2, "blast_hit": hits[1], "uniprot_record": None},
+        {"rank": 1, "blast_hit": hits[0], "uniprot_record": None, "uniprot_error": None},
+        {"rank": 2, "blast_hit": hits[1], "uniprot_record": None, "uniprot_error": None},
     ]
     assert d["result"]["notes"] == ["non_uniprot_subject"]
     assert bt.calls == []
 
 
 @pytest.mark.asyncio
-async def test_find_homologs_synth_lookup_failure_leaves_records_none(monkeypatch):
-    hits = [{"accession": "sp|Q0WV96|A"}]
-    bl = Recorder(
-        {"rid": "R", "program": "blastp", "database": "swissprot", "hitCount": 1, "hits": hits}
+async def test_find_homologs_synth_a_failed_lookup_is_not_a_missing_entry(monkeypatch):
+    """A hit whose UniProt lookup failed had uniprot_record null, the same as a
+    hit UniProt has no entry for. uniprot_error now names the failure, per hit
+    and for a batch step that failed whole; absence and success stay null."""
+    hits = [
+        {"accession": "sp|Q0WV96|A"},  # resolved
+        {"accession": "sp|P12345|B"},  # UniProt rate-limited this one
+        {"accession": "sp|Q99999|C"},  # UniProt has no such entry
+        {"accession": "AT1G01010.1"},  # not UniProt-shaped: nothing looked up
+    ]
+    blast_payload = {
+        "rid": "R",
+        "program": "blastp",
+        "database": "swissprot",
+        "hitCount": 4,
+        "hits": hits,
+    }
+    monkeypatch.setattr(synthesis.blast, "blast_sequence", Recorder(blast_payload))
+    bt = Recorder(
+        {
+            "results": {"Q0WV96": {"primaryAccession": "Q0WV96"}},
+            "errors": {
+                "P12345": "[RateLimitError] UniProt exhausted 3 retries",
+                "Q99999": "[NotFoundError] UniProt has no entry Q99999",
+            },
+        }
     )
-    bt = Recorder(httpx.ConnectError("down"))
-    monkeypatch.setattr(synthesis.blast, "blast_sequence", bl)
     monkeypatch.setattr(synthesis.batch, "batch_resolve_locus_to_uniprot", bt)
-    env = await synthesis.find_homologs_synth(CLIENT, "MEDQ")
-    d = shape(env)
+    d = shape(await synthesis.find_homologs_synth(CLIENT, "MEDQ"))
+    assert [(h["uniprot_record"], h["uniprot_error"]) for h in d["result"]["ranked_hits"]] == [
+        ({"primaryAccession": "Q0WV96"}, None),
+        (None, "[RateLimitError] UniProt exhausted 3 retries"),
+        (None, None),
+        (None, None),
+    ]
+    assert bt.calls == [((CLIENT, ["Q0WV96", "P12345", "Q99999"]), {})]
+
+    # The whole batch step failing fails every hit it would have resolved.
+    monkeypatch.setattr(synthesis.blast, "blast_sequence", Recorder(blast_payload))
+    bt = Recorder(httpx.ConnectError("down"))
+    monkeypatch.setattr(synthesis.batch, "batch_resolve_locus_to_uniprot", bt)
+    d = shape(await synthesis.find_homologs_synth(CLIENT, "MEDQ"))
     assert d["steps"][1] == row(
         2, "resolve_locus_to_uniprot", "error", elapsed="t", error="[ConnectError] down"
     )
-    assert d["result"]["ranked_hits"] == [{"rank": 1, "blast_hit": hits[0], "uniprot_record": None}]
-    assert d["result"]["notes"] == []
+    assert [(h["uniprot_record"], h["uniprot_error"]) for h in d["result"]["ranked_hits"]] == [
+        (None, "[ConnectError] down"),
+        (None, "[ConnectError] down"),
+        (None, "[ConnectError] down"),
+        (None, None),
+    ]
+    assert d["result"]["notes"] == ["non_uniprot_subject"]
 
 
 # ---------------------------------------------------------------------------

@@ -2440,8 +2440,10 @@ TOOLS: list[types.Tool] = [
             "Synthesis: one-call equivalent of the find_homologs prompt. "
             "Runs BLAST then resolves UniProt-shaped subject accessions via "
             "the batch UniProt helper. Returns ranked hits each annotated with "
-            "their UniProt record (or null if subject_id is not a UniProt "
-            "accession)."
+            "their UniProt record (null if the subject is not a UniProt "
+            "accession, UniProt has no entry for it, or the lookup failed) and "
+            "uniprot_error: null unless the lookup failed, then the "
+            "'[ExceptionClass] message' of the failure."
         ),
         input_schema={
             "type": "object",

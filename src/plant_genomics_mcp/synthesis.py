@@ -41,7 +41,12 @@ from plant_genomics_mcp import (
     string_db,
     uniprot,
 )
-from plant_genomics_mcp.errors import OrganismNotFound, OrganismNotSupported, PlantGenomicsError
+from plant_genomics_mcp.errors import (
+    NotFoundError,
+    OrganismNotFound,
+    OrganismNotSupported,
+    PlantGenomicsError,
+)
 from plant_genomics_mcp.models import StepRow, SynthesisEnvelope
 
 DEFAULT_ORGANISM = organisms.DEFAULT_ORGANISM
@@ -381,6 +386,11 @@ async def find_homologs_synth(
 
     Phase 1: blast.blast_sequence (hitlist=top_n)
     Phase 2: batch_resolve_locus_to_uniprot over deduped UniProt-shaped subjects
+
+    Each ranked hit carries ``uniprot_error``: null when its record came back
+    or there is none to get (a non-UniProt subject, or UniProt answering
+    ``NotFoundError``), else the ``[ExceptionClass] message`` of the failed
+    lookup, so a failed lookup no longer reads as "no UniProt entry".
     """
     if program not in _BLAST_PROGRAMS:
         raise ValueError(f"program {program!r} not in {sorted(_BLAST_PROGRAMS)}")
@@ -450,8 +460,11 @@ async def find_homologs_synth(
         )
 
     by_acc: dict[str, dict] = {}
+    errors_by_acc: dict[str, str] = {}
     if lookup_step.status == "ok":
-        by_acc = dict(_result_dict(lookup_step).get("results", {}))
+        lookup_payload = _result_dict(lookup_step)
+        by_acc = dict(lookup_payload.get("results", {}))
+        errors_by_acc = dict(lookup_payload.get("errors", {}))
 
     ranked = []
     for rank, (hit, raw_acc) in enumerate(zip(hits, hit_accessions, strict=True), start=1):
@@ -462,6 +475,7 @@ async def find_homologs_synth(
                 "rank": rank,
                 "blast_hit": hit,
                 "uniprot_record": record,
+                "uniprot_error": _hit_uniprot_error(canonical_acc, lookup_step, errors_by_acc),
             }
         )
 
@@ -482,6 +496,25 @@ async def find_homologs_synth(
             "notes": notes,
         },
     )
+
+
+def _hit_uniprot_error(
+    canonical_acc: str | None, lookup_step: StepRow, errors_by_acc: dict[str, str]
+) -> str | None:
+    """Why a hit's UniProt lookup failed, or None when nothing failed.
+
+    None for a hit with no UniProt-shaped accession (nothing was looked up) and
+    for ``NotFoundError`` (UniProt has no such entry: an answer, not a
+    failure). A failed batch step fails every hit it would have resolved.
+    """
+    if canonical_acc is None:
+        return None
+    if lookup_step.status == "error":
+        return lookup_step.error
+    error = errors_by_acc.get(canonical_acc)
+    if error is None or error.startswith(f"[{NotFoundError.__name__}]"):
+        return None
+    return error
 
 
 # UniProt accession syntax — same regex shape uniprot._looks_like_uniprot_accession uses.
