@@ -199,15 +199,13 @@ async def go_enrichment(
                 f"g:Profiler {PROFILE_PATH} answered without a meta.genes_metadata.failed "
                 "list; which genes it could not map is unknown"
             )
+        # What is stored is this reading, so each row is projected once per fetch.
         with _http.reading("g:Profiler g:GOSt"):
-            _terms(body["result"])
-        _CACHE.set(key, body)
-        cached = body
-    results = cached["result"]
+            cached = {"terms": _terms(body["result"]), "failed": genes_meta["failed"]}
+        _CACHE.set(key, cached)
+    terms = cached["terms"]
 
-    terms = _terms(results)
-
-    unmapped = [str(g) for g in cached["meta"]["genes_metadata"]["failed"]]
+    unmapped = [str(g) for g in cached["failed"]]
 
     return {
         "organism": record.canonical,

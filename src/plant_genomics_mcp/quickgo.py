@@ -76,14 +76,19 @@ def _search_shape(raw: object) -> dict[str, Any]:
     if not isinstance(results, list):
         raise _http.UnreadableBody(f"results is not a list: {type(results).__name__}")
     # A row that is not an object was skipped while numberOfHits and the
-    # cursor still counted it (#96). The rows are read as the caller reads
-    # them, rollup included, so a field of the wrong type fails before the store.
+    # cursor still counted it (#96). The rows are read here, rollup included,
+    # so a field of the wrong type fails before the store; what is stored is
+    # this reading, so each row is projected once per fetch.
     try:
         rows = _http.object_rows(results)
     except _http.UnreadableBody as e:
         raise _http.UnreadableBody(f"results: {e.args[0]}") from None
-    _rollup_by_aspect([_normalize(r) for r in rows])
-    return body
+    annotations = [_normalize(r) for r in rows]
+    return {
+        "numberOfHits": body["numberOfHits"],
+        "annotations": annotations,
+        "by_aspect": _rollup_by_aspect(annotations),
+    }
 
 
 async def _get(
@@ -201,10 +206,10 @@ async def lookup_by_uniprot(
             f"QuickGO failed the search that asks for taxonName ({with_name}) "
             "and answered the same search without it"
         )
-    results = raw["results"]
-    annotations = [_normalize(r) for r in results]  # all objects: _search_shape
+    # The cache hands out a copy (cache.TTLCache.get), so nulling withFrom
+    # below leaves the stored page as read.
+    annotations = raw["annotations"]
     if not include_with_from:
-        # _normalize built new dicts: the cached upstream rows keep theirs.
         for ann in annotations:
             ann["withFrom"] = None
     total = _http.stated_count(raw, "numberOfHits", service="QuickGO /annotation/search")
@@ -217,7 +222,7 @@ async def lookup_by_uniprot(
         if total > (page - 1) * limit + len(annotations)
         else None,
         "annotations": annotations,
-        "by_aspect": _rollup_by_aspect(annotations),
+        "by_aspect": raw["by_aspect"],
         # Issue #132: the rollup is a dedup of annotations[], not a cut of it;
         # say so in the payload, not only in the tool description.
         "by_aspect_deduped_on": "goId",

@@ -51,7 +51,9 @@ _HIT_FIELDS = (
 
 
 def _search_shape(raw: object) -> dict[str, Any]:
-    """A /search body that can be read as an answer, else ``UnreadableBody``.
+    """A /search body read to its count, cursor mark and normalized hits, else
+    ``UnreadableBody``. What is stored is this reading, so each row is
+    projected once per fetch, not once to check and again to answer.
 
     Issue #141: Europe PMC intermittently answers 200 with ``{"version":"6.9"}``
     and nothing else. Read with defaults, that is hitCount 0 and no hits — a
@@ -72,12 +74,13 @@ def _search_shape(raw: object) -> dict[str, Any]:
         rows = _http.object_rows(result_list["result"])
     except _http.UnreadableBody as e:
         raise _http.UnreadableBody(f"resultList.result: {e.args[0]}") from None
-    # Each row read as the caller reads it, before the store: a pubYear or Y/N
-    # flag _normalize refuses was refused after it, from the cache, for the
-    # whole TTL (#96).
-    for row in rows:
-        _normalize(row)
-    return raw
+    # Each row read before the store: a pubYear or Y/N flag _normalize refuses
+    # was refused after it, from the cache, for the whole TTL (#96).
+    return {
+        "hitCount": hit_count,
+        "nextCursorMark": raw.get("nextCursorMark"),
+        "hits": [_normalize(row) for row in rows],
+    }
 
 
 async def _get(
@@ -221,8 +224,10 @@ async def lookup_locus(
     # _search_shape has vouched for both fields: no defaults here, because a
     # defaulted missing count is exactly how #141's false zeros were made.
     raw = await _get(client, "/search", params=params)
-    results = raw["resultList"]["result"]
-    hits = [_normalize(r, include_abstract) for r in results]
+    hits = raw["hits"]  # a copy of the stored page (cache.TTLCache.get)
+    if not include_abstract:
+        for hit in hits:
+            hit["abstractText"] = None
     return {
         "locus": locus,
         "organism": record.canonical,

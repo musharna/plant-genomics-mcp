@@ -181,13 +181,16 @@ def _aliases(entries: list[Any], locus: str) -> tuple[Any, list[Any]]:
 def _gaia_shape(locus: str) -> Callable[[object], dict[str, Any]]:
     """A /gaia envelope read to its aliases before the store. An entry that was
     not an object leaked a raw ``AttributeError`` and failed gene_summary, which
-    promises a /gaia failure does not; refused here, it is that failure (#96)."""
+    promises a /gaia failure does not; refused here, it is that failure (#96).
+    The reading is stored as ``ncbi_gene_id`` / ``aliases`` beside the envelope,
+    so the entries are read once per fetch."""
     envelope = _envelope("data", list)
 
     def shape(value: object) -> dict[str, Any]:
         env = envelope(value)
         if env.get("wasSuccessful"):
-            _aliases(env["data"], locus)
+            ncbi_gene_id, aliases = _aliases(env["data"], locus)
+            return {**env, "ncbi_gene_id": ncbi_gene_id, "aliases": aliases}
         return env
 
     return shape
@@ -254,8 +257,9 @@ async def gene_summary(
     ncbi_gene_id: str | None = None
     aliases_list: list[str] = []
     if not isinstance(aliases_env, BaseException) and aliases_env.get("wasSuccessful"):
-        # _gaia_shape has read these before the store.
-        ncbi_gene_id, aliases_list = _aliases(aliases_env["data"], locus)
+        # _gaia_shape read these before the store.
+        ncbi_gene_id = aliases_env["ncbi_gene_id"]
+        aliases_list = aliases_env["aliases"]
 
     return {
         "locus": locus,

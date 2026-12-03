@@ -144,12 +144,6 @@ async def _search(
         raise PlantGenomicsError(
             f"UniProt search returned unexpected payload: {e.args[0]}"
         ) from None
-    # Read as lookup_locus reads them, before the store: a nested field of the
-    # wrong type (proteinDescription a list, entryType null) leaked a raw
-    # AttributeError from _normalize, after the store, for the whole TTL (#96).
-    with _http.reading("UniProt search"):
-        for row in results:
-            _normalize(row, "")
     results = list(results)
     # Carry the release UniProt reported on the response that produced these
     # rows INSIDE the cached value, so a warm hit reports the release it was
@@ -158,6 +152,13 @@ async def _search(
     # sibling entry could expire independently and mismatch its payload.
     if results:
         results[0]["_upstream_version"] = _http.upstream_version(resp)
+    # Each row read before the store: a nested field of the wrong type
+    # (proteinDescription a list, entryType null) leaked a raw AttributeError
+    # from _normalize, after the store, for the whole TTL (#96). The reading
+    # is stored on the row, so lookup_locus does not read it again.
+    with _http.reading("UniProt search"):
+        for row in results:
+            row["_normalized"] = _normalize(row, "")
     _CACHE.set(key, results)
     return results
 
@@ -271,9 +272,10 @@ async def _entry_record(
         raise PlantGenomicsError(
             f"UniProt accession fetch returned unexpected payload: {e.args[0]}"
         ) from None
-    with _http.reading("UniProt accession fetch"):
-        _normalize(data, bare)  # nested fields, before the store (#96)
     data["_upstream_version"] = _http.upstream_version(resp)
+    # Nested fields read before the store (#96), and the reading stored with it.
+    with _http.reading("UniProt accession fetch"):
+        data["_normalized"] = _normalize(data, bare)
     # An inactive record is stored too: it is UniProt's own lasting answer,
     # so a repeat is not asked again. (A 404 above is raised, not stored.)
     _CACHE.set(key, data)
@@ -414,7 +416,8 @@ async def lookup_locus(
     locus = validators.assert_valid_locus(locus, backend="UniProt")
     if _looks_like_uniprot_accession(locus):
         record = await _fetch_by_accession(client, locus)
-        return _normalize(record, locus_query=locus)
+        # Read by _normalize before the store and stored with the record.
+        return {**record["_normalized"], "locus_query": locus}
     taxid = organisms.ncbi_taxid_for(organism)
     # Issue #138: UniProt carries wheat IWGSC ids (TraesCS3A02G159200) only as
     # EnsemblPlants cross-references, never as gene names, so `gene:` alone
@@ -429,7 +432,7 @@ async def lookup_locus(
     if not results:
         raise NotFoundError(f"UniProt has no entry for gene={locus} organism_id={taxid}")
     _refuse_shared_symbol(locus, taxid, results)
-    return _normalize(results[0], locus_query=locus)
+    return {**results[0]["_normalized"], "locus_query": locus}  # read in _search
 
 
 # Issue #128: `size=1` returned UniProt's first hit for a symbol and hid the
