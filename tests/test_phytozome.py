@@ -131,6 +131,13 @@ async def test_lookup_locus_answers_only_for_the_gene_asked_for(httpx_mock: HTTP
     async with httpx.AsyncClient() as client:
         with pytest.raises(NotFoundError, match=r"name other genes: \['AT1G01020'\]"):
             await phytozome.lookup_locus(client, "AT1G01010")
+    # Past five other genes the message says how many it left out (#302 review).
+    phytozome._CACHE.clear()
+    many = "".join(f"Athaliana_TAIR10\tAT1G0{n}000\tChr1\t1\t2\t1\tx\n" for n in range(1, 8))
+    httpx_mock.add_response(url=_BIOMART_URL, method="POST", text=f"{header}\n{many}")
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(NotFoundError, match=r"'AT1G05000'\] and 2 more$"):
+            await phytozome.lookup_locus(client, "AT1G01010")
     # Positive control: the gene asked for, behind another, is the answer.
     phytozome._CACHE.clear()  # the raw body above was cached before the check
     httpx_mock.add_response(url=_BIOMART_URL, method="POST", text=f"{header}\n{other}\n{nac}\n")

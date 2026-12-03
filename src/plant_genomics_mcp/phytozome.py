@@ -202,7 +202,9 @@ async def lookup_locus(
         if row["gene_name"].casefold() == locus.casefold():
             return row
         other_genes.append(row["gene_name"])
+    others = sorted(set(other_genes))
+    more = f" and {len(others) - 5} more" if len(others) > 5 else ""
     raise NotFoundError(
         f"Phytozome: locus {locus} not found for organism_id {phyto_id}; the "
-        f"rows that came back name other genes: {sorted(set(other_genes))[:5]}"
+        f"rows that came back name other genes: {others[:5]}{more}"
     )
