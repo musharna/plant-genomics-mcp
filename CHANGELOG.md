@@ -111,6 +111,12 @@
   A new `http-image` CI job runs the image that way and requires an MCP
   `initialize` to answer with the token and be refused without it.
 
+- **README and the reference give the HTTP endpoint that actually answers,
+  `/mcp/`.** Both said `http://host:port/mcp`, but `/mcp` without the slash
+  answers 404 on purpose: the redirect to `/mcp/` downgraded HTTPS behind
+  Tailscale Funnel. `test_documented_endpoint_is_routed` now reads the URL
+  from both documents and requires it to reach the handler.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a

@@ -55,7 +55,7 @@ jobs:
 
           init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}'
           call() {
-            curl -sS -o body.json -w '%{http_code}' -X POST "$url/mcp" \
+            curl -sS -o body.json -w '%{http_code}' -X POST "$url/mcp/" \
               -H 'Content-Type: application/json' \
               -H 'Accept: application/json, text/event-stream' "$@" -d "$init"
           }
