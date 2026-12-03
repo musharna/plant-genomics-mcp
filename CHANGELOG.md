@@ -133,6 +133,7 @@
 - `scripts/full_surface_sweep.py` reads `input_schema` (mcp 2.x); it raised
   `AttributeError` on every tool. Dead `docs/superpowers/` pointers removed;
   REGISTRIES.md describes the automated publishing instead of v1.0.4.
+
 - **Size settings that break every call stop the server at startup.**
   `PLANT_GENOMICS_MCP_CACHE_SIZE` below 0 raised `KeyError` on every cache
   store, `PLANT_GENOMICS_MCP_MAX_RESPONSE_BYTES` below 1 refused every
