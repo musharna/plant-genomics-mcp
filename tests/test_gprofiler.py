@@ -201,7 +201,7 @@ def test_clean_loci_refuses_a_non_string_identifier(item: object) -> None:
     # Positive control: strings are stripped and blanks dropped.
     assert gprofiler._clean_loci([" AT1G01010 ", "", "AT1G01060"]) == ["AT1G01010", "AT1G01060"]
     with pytest.raises(ValueError, match="must hold only strings"):
-        gprofiler._clean_loci(["AT1G01010", item])  # type: ignore[list-item]
+        gprofiler._clean_loci(["AT1G01010", item])
 
 
 @pytest.mark.asyncio
