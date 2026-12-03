@@ -120,6 +120,25 @@ async def test_lookup_locus_raises_on_empty_results(httpx_mock: HTTPXMock) -> No
             await phytozome.lookup_locus(client, "AT9G99999")
 
 
+@pytest.mark.asyncio
+async def test_lookup_locus_answers_only_for_the_gene_asked_for(httpx_mock: HTTPXMock) -> None:
+    """Item 16 (run-2 audit): the first row came back unchecked, so a filter
+    that matched another gene answered for it. The row whose gene name is the
+    locus is returned, wherever it is; rows only for other genes are a miss."""
+    header, nac = _AT1G01010_TSV.splitlines()
+    other = "Athaliana_TAIR10\tAT1G01020\tChr1\t6788\t9130\t-1\tARV1"
+    httpx_mock.add_response(url=_BIOMART_URL, method="POST", text=f"{header}\n{other}\n")
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(NotFoundError, match=r"name other genes: \['AT1G01020'\]"):
+            await phytozome.lookup_locus(client, "AT1G01010")
+    # Positive control: the gene asked for, behind another, is the answer.
+    phytozome._CACHE.clear()  # the raw body above was cached before the check
+    httpx_mock.add_response(url=_BIOMART_URL, method="POST", text=f"{header}\n{other}\n{nac}\n")
+    async with httpx.AsyncClient() as client:
+        row = await phytozome.lookup_locus(client, "AT1G01010")
+    assert (row["gene_name"], row["gene_start"]) == ("AT1G01010", "3631")
+
+
 # The page the BioMart endpoint answered with on 2026-09-29, verbatim: Apache's
 # own 404 for a path it no longer serves, while the site root answered 200.
 _APACHE_404 = (

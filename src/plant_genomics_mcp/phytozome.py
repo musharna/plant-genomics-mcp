@@ -187,10 +187,22 @@ async def lookup_locus(
         raise NotFoundError(f"Phytozome: locus {locus} not found for organism_id {phyto_id}")
 
     # First non-empty line is the header (we don't use it — column order is
-    # pinned by our Attribute order). Second line is the first data row.
-    values = lines[1].split("\t")
-    if len(values) != len(_FIELDS):
-        raise PlantGenomicsError(
-            f"Phytozome: unexpected column count {len(values)} (expected {len(_FIELDS)}): {lines[1]!r}"
-        )
-    return dict(zip(_FIELDS, values, strict=True))
+    # pinned by our Attribute order). The row returned is the one whose gene
+    # name IS the locus asked for: the first row was returned unchecked, so a
+    # filter that matched another gene would have answered for it. Live, every
+    # probe's gene name equals the query in all 12 organisms (2026-05-21).
+    other_genes: list[str] = []
+    for line in lines[1:]:
+        values = line.split("\t")
+        if len(values) != len(_FIELDS):
+            raise PlantGenomicsError(
+                f"Phytozome: unexpected column count {len(values)} (expected {len(_FIELDS)}): {line!r}"
+            )
+        row = dict(zip(_FIELDS, values, strict=True))
+        if row["gene_name"].casefold() == locus.casefold():
+            return row
+        other_genes.append(row["gene_name"])
+    raise NotFoundError(
+        f"Phytozome: locus {locus} not found for organism_id {phyto_id}; the "
+        f"rows that came back name other genes: {sorted(set(other_genes))[:5]}"
+    )
