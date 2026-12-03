@@ -76,6 +76,22 @@ CI runs, in this order:
 Line length is 100, target version `py311` (see `[tool.ruff]` in
 `pyproject.toml`). Run `ruff check --fix .` to auto-fix what it can.
 
+### Optional: private-term pre-push check
+
+`scripts/check_denylist.py` blocks a push whose added text contains a term
+from a private list kept outside the repo. Neither CI nor pre-commit runs it.
+To use it, point `PGMCP_DENYLIST` at your list (one term per line, `#` for
+comments) and install it as a pre-push hook:
+
+```bash
+hook="$(git rev-parse --git-path hooks)/pre-push"
+printf '#!/bin/sh\nexec python3 scripts/check_denylist.py origin/main\n' > "$hook"
+chmod +x "$hook"
+```
+
+It exits 1 on a match and 2 on its own error, including an unset
+`PGMCP_DENYLIST`. Its docstring lists what it cannot see.
+
 ## Running the server locally
 
 ```bash

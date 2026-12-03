@@ -6,9 +6,8 @@ name: Release
 #
 #   git tag v1.9.0 && git push origin v1.9.0
 #
-# Runs alongside docker.yml (which builds the GHCR image on the same tag) —
-# this job owns PyPI + the GitHub release, so the manual `gh release create`
-# noted in docker.yml is no longer needed once trusted publishing is set up.
+# docker.yml builds the GHCR image from the same tag push; this job owns PyPI
+# and the GitHub release. These are the only release steps.
 #
 # One-time setup required on PyPI: project `plant-genomics-mcp` → Settings →
 # Publishing → add a GitHub Actions trusted publisher (owner=musharna,

@@ -98,7 +98,8 @@ def _extract_bearer(scope: Scope) -> bytes:
     """
     for name, value in scope.get("headers", []):
         if name == b"authorization":
-            if value.startswith(b"Bearer "):
+            # The scheme name is case-insensitive (RFC 9110 §11.1); the token is not.
+            if value[: len(b"Bearer ")].lower() == b"bearer ":
                 return bytes(value[len(b"Bearer ") :])
             return b""
     return b""
