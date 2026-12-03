@@ -652,10 +652,15 @@ async def biological_context_synth(
     def _ok(row: StepRow) -> Any:
         return row.result if row.status == "ok" else None
 
-    consensus = _consensus_partners(
-        string_payload=_ok(string_row),
-        atted_payload=_ok(atted_row),
-        top_n=top_n,
+    consensus_note = _consensus_partners_note(_ok(string_row))
+    consensus = (
+        None
+        if consensus_note
+        else _consensus_partners(
+            string_payload=_ok(string_row),
+            atted_payload=_ok(atted_row),
+            top_n=top_n,
+        )
     )
 
     return SynthesisEnvelope(
@@ -671,17 +676,18 @@ async def biological_context_synth(
             "string_partners": _ok(string_row),
             "atted_coexpression": _ok(atted_row),
             "consensus_partners": consensus,
+            "consensus_partners_note": consensus_note,
         },
     )
 
 
 def _string_partner_locus(string_id: str | None) -> str | None:
-    """Strip the taxid prefix + transcript suffix from STRING's <taxid>.<locus>.<N>.
+    """Strip the taxid prefix + transcript suffix from STRING's <taxid>.<id>.<N>.
 
-    STRING-DB's stringId_B for Arabidopsis is ``3702.AT3G15500.1``; we
-    surface the bare locus (``AT3G15500``) so it can merge with ATTED's
-    ``locus`` field. Returns the input unchanged when it doesn't look
-    taxid-prefixed.
+    A locus-keyed id such as ``3702.AT3G15500.1`` becomes ``AT3G15500`` so it
+    can merge with ATTED's ``locus`` field; STRING 12.5 keys its proteins by
+    UniProt accession instead (``3702.Q9LDY8``, live 2026-12-03), which comes
+    back bare. Returns the input unchanged when it doesn't look taxid-prefixed.
     """
     if string_id is not None and not isinstance(string_id, str):
         raise PlantGenomicsError(
@@ -694,6 +700,27 @@ def _string_partner_locus(string_id: str | None) -> str | None:
     if len(parts) >= 2 and parts[0].isdigit():
         return parts[1]
     return string_id
+
+
+# consensus_partners_note when STRING and ATTED-II cannot name a common partner.
+CONSENSUS_IDS_DIFFER = "identifier_spaces_differ"
+
+
+def _consensus_partners_note(string_payload: dict | None) -> str | None:
+    """``CONSENSUS_IDS_DIFFER`` when STRING's partners are UniProt accessions.
+
+    ATTED-II names genes (AGI, RAP, Entrez or other loci), never proteins, so
+    a partner STRING names by UniProt accession cannot equal an ATTED-II
+    neighbour and every merged row would be single-source. STRING 12.5 did
+    that in every organism probed live on 2026-12-03 (Arabidopsis 3702.Q5MK24,
+    rice 39947.Q0DGE4, soybean, grape). Read off the partner ids, not the
+    organism, so a locus-keyed STRING answer still merges.
+    """
+    partners = (string_payload or {}).get("partners") or []
+    ids = [_string_partner_locus(p.get("string_id")) for p in partners]
+    if ids and all(i and uniprot._looks_like_uniprot_accession(i) for i in ids):
+        return CONSENSUS_IDS_DIFFER
+    return None
 
 
 def _consensus_partners(

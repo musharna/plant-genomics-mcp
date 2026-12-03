@@ -957,8 +957,69 @@ async def test_biological_context_synth_happy_path_calls_and_envelope_exact(monk
                     "sources": ["string", "atted"],
                 }
             ],
+            "consensus_partners_note": None,
         },
     }
+
+
+@pytest.mark.asyncio
+async def test_biological_context_synth_no_consensus_when_string_names_uniprot_accessions(
+    monkeypatch,
+):
+    """STRING 12.5 names partners by UniProt accession (live 2026-12-03:
+    rice 39947.Q0DGE4, Arabidopsis 3702.Q5MK24), ATTED-II by locus, so no
+    partner could reach both sources and every consensus row was n_sources 1.
+    The list is null then, with a reason; locus-keyed STRING ids still merge."""
+    monkeypatch.setattr(synthesis.uniprot, "lookup_locus", Recorder({"primaryAccession": "Q0JRI1"}))
+    monkeypatch.setattr(synthesis.gramene, "lookup_homologs", Recorder({"homologs": []}))
+    monkeypatch.setattr(synthesis.kegg, "lookup_pathways", Recorder({"pathways": []}))
+    monkeypatch.setattr(
+        synthesis.string_db,
+        "lookup_partners",
+        Recorder({"partners": [{"string_id": "39947.Q5VRM7", "score": 0.9}]}),
+    )
+    monkeypatch.setattr(
+        synthesis.atted,
+        "lookup_coexpression",
+        Recorder({"neighbors": [{"locus": "Os07g0438550", "score": 8.0}]}),
+    )
+    env = await synthesis.biological_context_synth(CLIENT, "Os01g0100100", organism="rice")
+    assert env.result is not None
+    assert env.result["consensus_partners"] is None
+    assert env.result["consensus_partners_note"] == "identifier_spaces_differ"
+    # The sources themselves are still returned whole.
+    assert env.result["string_partners"] == {
+        "partners": [{"string_id": "39947.Q5VRM7", "score": 0.9}]
+    }
+    assert env.result["atted_coexpression"] == {
+        "neighbors": [{"locus": "Os07g0438550", "score": 8.0}]
+    }
+
+    # Control: STRING ids in ATTED's locus space merge as before.
+    monkeypatch.setattr(synthesis.uniprot, "lookup_locus", Recorder({"primaryAccession": "Q0WV96"}))
+    monkeypatch.setattr(synthesis.gramene, "lookup_homologs", Recorder({"homologs": []}))
+    monkeypatch.setattr(synthesis.kegg, "lookup_pathways", Recorder({"pathways": []}))
+    monkeypatch.setattr(
+        synthesis.string_db,
+        "lookup_partners",
+        Recorder({"partners": [{"string_id": "3702.AT3G15500.1", "score": 0.8}]}),
+    )
+    monkeypatch.setattr(
+        synthesis.atted,
+        "lookup_coexpression",
+        Recorder({"neighbors": [{"locus": "AT3G15500", "score": 3.0}]}),
+    )
+    env = await synthesis.biological_context_synth(CLIENT, "AT1G01010")
+    assert env.result is not None
+    assert env.result["consensus_partners_note"] is None
+    assert env.result["consensus_partners"] == [
+        {
+            "target_locus": "AT3G15500",
+            "n_sources": 2,
+            "combined_score": 0.775,
+            "sources": ["string", "atted"],
+        }
+    ]
 
 
 # ---------------------------------------------------------------------------

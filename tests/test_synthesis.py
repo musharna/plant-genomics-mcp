@@ -1833,9 +1833,16 @@ async def test_biological_context_synth_live_at1g01010():
         env = await biological_context_synth(client, "AT1G01010", top_n=5)
     assert env.result is not None
     assert env.result["uniprot_accession"] == "Q0WV96"
-    # consensus_partners might be empty if both STRING and ATTED return zero
-    # neighbors for this locus, but the field must exist as a list.
-    assert isinstance(env.result["consensus_partners"], list)
+    # STRING 12.5 names Arabidopsis partners by UniProt accession (3702.Q5MK24,
+    # 2026-12-03), so no partner can match an ATTED-II AGI: no list, a reason.
+    # Should STRING go back to locus ids, the list returns and the note goes.
+    partner_ids = [p["string_id"] for p in env.result["string_partners"]["partners"]]
+    if all(re.match(r"^3702\.[OPQ][0-9]|^3702\.[A-NR-Z][0-9]", i) for i in partner_ids):
+        assert env.result["consensus_partners"] is None, partner_ids
+        assert env.result["consensus_partners_note"] == "identifier_spaces_differ"
+    else:
+        assert isinstance(env.result["consensus_partners"], list), partner_ids
+        assert env.result["consensus_partners_note"] is None
 
 
 @live_only
