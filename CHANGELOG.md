@@ -237,6 +237,17 @@
   `examples/assets/demo.svg`) is removed, and the mutation run no longer skips
   the BLAST concurrency test, whose event-loop reason no longer applies.
 
+- **`biological_context_synth` merges STRING and ATTED-II partners again.**
+  STRING 12.5 names partners by UniProt accession and ATTED-II by locus, so
+  the consensus list had been null since the identifier check. A new step,
+  `map_string_partners_to_loci`, maps the accessions to loci with one UniProt
+  query per 100 (EnsemblPlants GeneId, else Araport/TAIR, else ordered locus
+  name), and the merge runs on loci. Live: CCA1 (AT2G46830) and TOC1
+  (AT5G61380) gain partners named by both sources. Partners UniProt gives no
+  locus for are listed in `consensus_unmapped_string_partners`; if the mapping
+  fails, the list is null with `consensus_partners_note` as before. Python
+  API: `uniprot.accession_loci`.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a

@@ -668,8 +668,10 @@ async def test_biological_context_synth_all_backends_succeed_returns_full_envelo
         env = await biological_context_synth(client, "AT1G01010", top_n=10)
 
     assert env.tool == "biological_context_synth"
-    assert len(env.steps) == 5  # 1 phase-1 + 4 phase-2
-    assert [s.status for s in env.steps] == ["ok"] * 5
+    # 1 phase-1 + 4 phase-2 + the mapping step, skipped: STRING named loci here.
+    assert len(env.steps) == 6
+    assert [s.status for s in env.steps] == ["ok"] * 5 + ["skipped"]
+    assert env.steps[5].tool == "map_string_partners_to_loci"
     r = env.result
     assert r["uniprot_accession"] == "Q0WV96"
     assert r["homologs"]["total"] == 1
@@ -787,8 +789,8 @@ async def test_biological_context_synth_partial_phase2_failure_returns_composed_
     assert env.tool == "biological_context_synth"
     # Envelope composes despite the KEGG failure: result is present.
     assert env.result is not None
-    # 1 phase-1 + 4 phase-2 step rows.
-    assert len(env.steps) == 5
+    # 1 phase-1 + 4 phase-2 + the (skipped) mapping step.
+    assert len(env.steps) == 6
     by_tool = {s.tool: s for s in env.steps}
     assert by_tool["kegg_pathways"].status == "error"
     assert by_tool["gramene_homologs"].status == "ok"
@@ -1834,21 +1836,26 @@ async def test_biological_context_synth_live_at1g01010():
     assert env.result is not None
     assert env.result["uniprot_accession"] == "Q0WV96"
     # STRING 12.5 names Arabidopsis partners by UniProt accession (3702.Q5MK24,
-    # 2026-12-03), so no partner can match an ATTED-II AGI: no list, a reason.
-    # Should STRING go back to locus ids, the list returns and the note goes.
-    from plant_genomics_mcp import uniprot
+    # 2026-12-03); step 6 maps them to loci, so the merge yields a list.
+    assert env.steps[5].tool == "map_string_partners_to_loci"
+    assert env.steps[5].status in ("ok", "skipped"), env.steps[5]
+    assert isinstance(env.result["consensus_partners"], list)
+    assert env.result["consensus_partners_note"] is None
 
-    partner_ids = [p["string_id"] for p in env.result["string_partners"]["partners"]]
-    # Non-empty, as the production guard requires: all([]) is True, and zero
-    # partners merge to an empty list with no note (#300 review).
-    if partner_ids and all(
-        uniprot._looks_like_uniprot_accession(i.split(".", 1)[-1]) for i in partner_ids
-    ):
-        assert env.result["consensus_partners"] is None, partner_ids
-        assert env.result["consensus_partners_note"] == "identifier_spaces_differ"
-    else:
-        assert isinstance(env.result["consensus_partners"], list), partner_ids
-        assert env.result["consensus_partners_note"] is None
+
+@live_only
+@pytest.mark.asyncio
+async def test_biological_context_synth_live_cca1_has_partners_named_by_both_sources():
+    """CCA1's STRING and ATTED-II top-50 share genes (AT1G01060 LHY among them,
+    live 2026-12-03); before the mapping step no partner could reach both."""
+    from plant_genomics_mcp.synthesis import biological_context_synth
+
+    async with httpx.AsyncClient() as client:
+        env = await biological_context_synth(client, "AT2G46830", top_n=50)
+    assert env.result is not None
+    both = [c for c in env.result["consensus_partners"] or [] if c["n_sources"] == 2]
+    assert both, env.result["consensus_partners_note"]
+    assert all(c["target_locus"].startswith("AT") for c in both)
 
 
 @live_only

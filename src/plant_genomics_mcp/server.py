@@ -2479,10 +2479,12 @@ TOOLS: list[types.Tool] = [
             "Resolves UniProt accession, then fans out to Gramene homologs, "
             "KEGG pathways, STRING-DB partners, and ATTED-II coexpression in "
             "parallel. Adds a consensus_partners ranking that merges STRING + "
-            "ATTED scores when both name genes alike; when STRING names its "
-            "partners by UniProt accession (STRING 12.5 does, in every organism "
-            "checked) no partner can match an ATTED locus, so consensus_partners "
-            "is null and consensus_partners_note is 'identifier_spaces_differ'."
+            "ATTED scores per gene. STRING 12.5 names partners by UniProt "
+            "accession, so one extra UniProt query maps them to loci first "
+            "(step map_string_partners_to_loci); partners with no locus are "
+            "left out and listed in consensus_unmapped_string_partners. If that "
+            "mapping fails, consensus_partners is null and "
+            "consensus_partners_note is 'identifier_spaces_differ'."
         ),
         input_schema={
             "type": "object",

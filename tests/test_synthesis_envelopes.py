@@ -851,6 +851,11 @@ async def test_biological_context_synth_unknown_organism_envelope_exact(monkeypa
             skipped(3, "kegg_pathways", "phase 1 failed; kegg_pathways skipped"),
             skipped(4, "string_interactions", "phase 1 failed; string_interactions skipped"),
             skipped(5, "atted_coexpression", "phase 1 failed; atted_coexpression skipped"),
+            skipped(
+                6,
+                "map_string_partners_to_loci",
+                "phase 1 failed; map_string_partners_to_loci skipped",
+            ),
         ],
         "result": None,
     }
@@ -876,6 +881,7 @@ async def test_biological_context_synth_uniprot_failure_envelope_exact(monkeypat
             skipped(3, "kegg_pathways", reason),
             skipped(4, "string_interactions", reason),
             skipped(5, "atted_coexpression", reason),
+            skipped(6, "map_string_partners_to_loci", reason),
         ],
         "result": None,
     }
@@ -940,6 +946,11 @@ async def test_biological_context_synth_happy_path_calls_and_envelope_exact(monk
                 elapsed="t",
                 result={"neighbors": [{"locus": "AT3G15500", "score": 3.0, "z_score": 3.0}]},
             ),
+            skipped(
+                6,
+                "map_string_partners_to_loci",
+                "string_interactions has no partners named by UniProt accession; nothing to map",
+            ),
         ],
         "result": {
             "uniprot_accession": "Q0WV96",
@@ -958,47 +969,77 @@ async def test_biological_context_synth_happy_path_calls_and_envelope_exact(monk
                 }
             ],
             "consensus_partners_note": None,
+            "consensus_unmapped_string_partners": [],
         },
     }
 
 
 @pytest.mark.asyncio
-async def test_biological_context_synth_no_consensus_when_string_names_uniprot_accessions(
-    monkeypatch,
-):
+async def test_biological_context_synth_maps_uniprot_keyed_string_partners_to_loci(monkeypatch):
     """STRING 12.5 names partners by UniProt accession (live 2026-12-03:
-    rice 39947.Q0DGE4, Arabidopsis 3702.Q5MK24), ATTED-II by locus, so no
-    partner could reach both sources and every consensus row was n_sources 1.
-    The list is null then, with a reason; locus-keyed STRING ids still merge."""
-    monkeypatch.setattr(synthesis.uniprot, "lookup_locus", Recorder({"primaryAccession": "Q0JRI1"}))
-    monkeypatch.setattr(synthesis.gramene, "lookup_homologs", Recorder({"homologs": []}))
-    monkeypatch.setattr(synthesis.kegg, "lookup_pathways", Recorder({"pathways": []}))
-    monkeypatch.setattr(
-        synthesis.string_db,
-        "lookup_partners",
-        Recorder({"partners": [{"string_id": "39947.Q5VRM7", "score": 0.9}]}),
-    )
-    monkeypatch.setattr(
-        synthesis.atted,
-        "lookup_coexpression",
-        Recorder({"neighbors": [{"locus": "Os07g0438550", "score": 8.0}]}),
-    )
+    rice 39947.Q5VRM7, Arabidopsis 3702.Q5MK24), ATTED-II by locus, so no
+    partner could reach both sources. The accessions are mapped to loci by
+    UniProt (step 6) and then merge; one UniProt gives no locus for is left
+    out and named. If the mapping fails, the list is null with a reason."""
+
+    def stub(mapping: Any) -> Recorder:
+        monkeypatch.setattr(
+            synthesis.uniprot, "lookup_locus", Recorder({"primaryAccession": "Q0JRI1"})
+        )
+        monkeypatch.setattr(synthesis.gramene, "lookup_homologs", Recorder({"homologs": []}))
+        monkeypatch.setattr(synthesis.kegg, "lookup_pathways", Recorder({"pathways": []}))
+        monkeypatch.setattr(
+            synthesis.string_db,
+            "lookup_partners",
+            Recorder(
+                {
+                    "partners": [
+                        {"string_id": "39947.Q5VRM7", "score": 0.9},
+                        {"string_id": "39947.Q0DGE4", "score": 0.7},
+                    ]
+                }
+            ),
+        )
+        monkeypatch.setattr(
+            synthesis.atted,
+            "lookup_coexpression",
+            Recorder({"neighbors": [{"locus": "Os07g0438550", "score": 8.0}]}),
+        )
+        mapper = Recorder(mapping)
+        monkeypatch.setattr(synthesis.uniprot, "accession_loci", mapper)
+        return mapper
+
+    # Mapped: Q5VRM7 lists two loci; the one ATTED-II also names is used.
+    mapper = stub({"Q5VRM7": ["Os06g0110000", "Os07g0438550"]})
     env = await synthesis.biological_context_synth(CLIENT, "Os01g0100100", organism="rice")
+    assert mapper.calls == [((CLIENT, ["Q5VRM7", "Q0DGE4"]), {})]
+    assert (env.steps[5].tool, env.steps[5].status) == ("map_string_partners_to_loci", "ok")
+    assert env.result is not None
+    assert env.result["consensus_partners"] == [
+        {
+            "target_locus": "Os07g0438550",
+            "n_sources": 2,
+            "combined_score": round((0.9 + 8.0 / 9.0) / 2, 4),
+            "sources": ["string", "atted"],
+        }
+    ]
+    assert env.result["consensus_partners_note"] is None
+    assert env.result["consensus_unmapped_string_partners"] == ["Q0DGE4"]
+    # The sources themselves are still returned whole.
+    assert env.result["string_partners"]["partners"][0]["string_id"] == "39947.Q5VRM7"
+
+    # The mapping fails: no list, the reason, and the step says why.
+    stub(PlantGenomicsError("[UpstreamUnavailableError] UniProt down"))
+    env = await synthesis.biological_context_synth(CLIENT, "Os01g0100100", organism="rice")
+    assert env.steps[5].status == "error"
     assert env.result is not None
     assert env.result["consensus_partners"] is None
     assert env.result["consensus_partners_note"] == "identifier_spaces_differ"
-    # The sources themselves are still returned whole.
-    assert env.result["string_partners"] == {
-        "partners": [{"string_id": "39947.Q5VRM7", "score": 0.9}]
-    }
-    assert env.result["atted_coexpression"] == {
-        "neighbors": [{"locus": "Os07g0438550", "score": 8.0}]
-    }
+    # Nothing was mapped, so every accession is unmapped, not none (#301 review).
+    assert env.result["consensus_unmapped_string_partners"] == ["Q5VRM7", "Q0DGE4"]
 
-    # Control: STRING ids in ATTED's locus space merge as before.
+    # Control: STRING ids in ATTED's locus space merge with no mapping call.
     monkeypatch.setattr(synthesis.uniprot, "lookup_locus", Recorder({"primaryAccession": "Q0WV96"}))
-    monkeypatch.setattr(synthesis.gramene, "lookup_homologs", Recorder({"homologs": []}))
-    monkeypatch.setattr(synthesis.kegg, "lookup_pathways", Recorder({"pathways": []}))
     monkeypatch.setattr(
         synthesis.string_db,
         "lookup_partners",
@@ -1009,7 +1050,11 @@ async def test_biological_context_synth_no_consensus_when_string_names_uniprot_a
         "lookup_coexpression",
         Recorder({"neighbors": [{"locus": "AT3G15500", "score": 3.0}]}),
     )
+    mapper = Recorder()
+    monkeypatch.setattr(synthesis.uniprot, "accession_loci", mapper)
     env = await synthesis.biological_context_synth(CLIENT, "AT1G01010")
+    assert mapper.calls == []
+    assert env.steps[5].status == "skipped"
     assert env.result is not None
     assert env.result["consensus_partners_note"] is None
     assert env.result["consensus_partners"] == [
@@ -1020,6 +1065,71 @@ async def test_biological_context_synth_no_consensus_when_string_names_uniprot_a
             "sources": ["string", "atted"],
         }
     ]
+
+
+@pytest.mark.asyncio
+async def test_biological_context_synth_maps_the_accessions_of_a_mixed_string_answer(
+    monkeypatch,
+):
+    """#301 review: the mapping ran only when EVERY partner was an accession,
+    so a mixed answer merged its accessions as if they were loci. Each
+    accession is mapped; a locus-named partner is used as it is."""
+    monkeypatch.setattr(synthesis.uniprot, "lookup_locus", Recorder({"primaryAccession": "Q0WV96"}))
+    monkeypatch.setattr(synthesis.gramene, "lookup_homologs", Recorder({"homologs": []}))
+    monkeypatch.setattr(synthesis.kegg, "lookup_pathways", Recorder({"pathways": []}))
+    monkeypatch.setattr(
+        synthesis.string_db,
+        "lookup_partners",
+        Recorder(
+            {
+                "partners": [
+                    {"string_id": "3702.Q5MK24", "score": 0.9},
+                    {"string_id": "3702.AT3G15500.1", "score": 0.8},
+                    {"string_id": "3702.P99999", "score": 0.5},
+                ]
+            }
+        ),
+    )
+    monkeypatch.setattr(
+        synthesis.atted,
+        "lookup_coexpression",
+        Recorder({"neighbors": [{"locus": "AT1G01020", "score": 3.0}]}),
+    )
+    mapper = Recorder({"Q5MK24": ["AT1G01020"]})
+    monkeypatch.setattr(synthesis.uniprot, "accession_loci", mapper)
+    env = await synthesis.biological_context_synth(CLIENT, "AT1G01010")
+    assert mapper.calls == [((CLIENT, ["Q5MK24", "P99999"]), {})]
+    assert env.result is not None
+    rows = {c["target_locus"]: c["n_sources"] for c in env.result["consensus_partners"]}
+    assert rows == {"AT1G01020": 2, "AT3G15500": 1}  # no accession as a locus
+    assert env.result["consensus_unmapped_string_partners"] == ["P99999"]
+
+
+@pytest.mark.asyncio
+async def test_biological_context_synth_mapping_skip_says_string_did_not_answer(monkeypatch):
+    """#301 review: a STRING failure was reported as "no partners named by
+    UniProt accession"; the skip now says STRING did not answer."""
+    monkeypatch.setattr(synthesis.uniprot, "lookup_locus", Recorder({"primaryAccession": "Q0WV96"}))
+    monkeypatch.setattr(synthesis.gramene, "lookup_homologs", Recorder({"homologs": []}))
+    monkeypatch.setattr(synthesis.kegg, "lookup_pathways", Recorder({"pathways": []}))
+    monkeypatch.setattr(
+        synthesis.string_db,
+        "lookup_partners",
+        Recorder(PlantGenomicsError("[UpstreamUnavailableError] x")),
+    )
+    monkeypatch.setattr(
+        synthesis.atted,
+        "lookup_coexpression",
+        Recorder({"neighbors": [{"locus": "AT1G01020", "score": 3.0}]}),
+    )
+    env = await synthesis.biological_context_synth(CLIENT, "AT1G01010")
+    assert (env.steps[5].status, env.steps[5].error) == (
+        "skipped",
+        "string_interactions did not answer; nothing to map",
+    )
+    # Positive control: ATTED's half still ranks.
+    assert env.result is not None
+    assert [c["target_locus"] for c in env.result["consensus_partners"]] == ["AT1G01020"]
 
 
 # ---------------------------------------------------------------------------
