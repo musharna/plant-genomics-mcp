@@ -102,6 +102,21 @@
   checked (live: `CO` matches 1,149 plant matrices; 25 are checked, 1,124
   counted). The cap stays at 25 to bound the load on JASPAR.
 
+- **The `plant-genomics-mcp-http` image answers through its published port.**
+  The server's `127.0.0.1` default is the container's own loopback, which
+  `docker run -p` cannot reach, so the published image served nothing. The
+  image now sets `PLANT_GENOMICS_MCP_HTTP_HOST=0.0.0.0` (the container's own
+  network); host exposure is set by `-p`, and SECURITY.md says to publish on
+  loopback with `-p 127.0.0.1:8765:8765`. The bearer token is still required.
+  A new `http-image` CI job runs the image that way and requires an MCP
+  `initialize` to answer with the token and be refused without it.
+
+- **README and the reference give the HTTP endpoint that actually answers,
+  `/mcp/`.** Both said `http://host:port/mcp`, but `/mcp` without the slash
+  answers 404 on purpose: the redirect to `/mcp/` downgraded HTTPS behind
+  Tailscale Funnel. `test_documented_endpoint_is_routed` now reads the URL
+  from both documents and requires it to reach the handler.
+
 - **Every tool that submits a BLAST job is marked non-idempotent.**
   `find_homologs_synth` and `consensus_homologs` each run a BLAST step, and
   `batch_locus_call` can run `consensus_homologs` for up to 50 loci, but all

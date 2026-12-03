@@ -91,7 +91,7 @@ Clients discover them via `resources/list` and `prompts/list`.
 
 stdio (`plant-genomics-mcp`, the default) needs no configuration.
 `plant-genomics-mcp-http` serves stateless streamable HTTP at
-`http://host:port/mcp`. There is no public endpoint: you run it yourself, behind
+`http://host:port/mcp/` (with the trailing slash; `/mcp` alone answers 404). There is no public endpoint: you run it yourself, behind
 your own token.
 
 | Variable                        | When                | Effect                                                                                                                |
@@ -103,7 +103,7 @@ The rest, with their defaults:
 
 | Variable                                 | Default           | Effect                                                             |
 | ---------------------------------------- | ----------------- | ------------------------------------------------------------------ |
-| `PLANT_GENOMICS_MCP_HTTP_HOST`           | `127.0.0.1`       | HTTP bind address.                                                 |
+| `PLANT_GENOMICS_MCP_HTTP_HOST`           | `127.0.0.1`       | HTTP bind address. The `-http` image sets `0.0.0.0` (SECURITY.md). |
 | `PLANT_GENOMICS_MCP_HTTP_PORT`           | `8765`            | HTTP TCP port.                                                     |
 | `PLANT_GENOMICS_MCP_HTTP_MAX_BODY`       | `2097152` (2 MiB) | Reject POSTs with `Content-Length` larger than this.               |
 | `PLANT_GENOMICS_MCP_HTTP_STATELESS`      | `1`               | `0` keeps per-client session state (SSE-style).                    |

@@ -109,7 +109,7 @@ and prompts, all environment variables and the error model:
 ## Configuration
 
 stdio (`plant-genomics-mcp`, the default) needs no configuration.
-`plant-genomics-mcp-http` serves streamable HTTP at `http://host:port/mcp`;
+`plant-genomics-mcp-http` serves streamable HTTP at `http://host:port/mcp/` (slash required);
 there is no public endpoint, so you run it yourself, behind your own token.
 
 | Variable                        | When                | Effect                                                                                                                |

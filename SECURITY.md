@@ -48,6 +48,12 @@ Understanding the attack surface helps scope reports.
     HTTP transport on `0.0.0.0` / a public interface.** Bind to loopback or a
     private tailnet/VPN address and front it with TLS if remote access is
     needed. The bearer token is the only authentication layer.
+  - The `plant-genomics-mcp-http` container image is the one exception: it
+    binds `0.0.0.0` inside the container, because the container's loopback
+    cannot be reached through a published port. That address is the
+    container's own network; exposure on the host is set by `-p`. Publish on
+    loopback, `docker run -p 127.0.0.1:8765:8765 ...`, not `-p 8765:8765`,
+    which listens on every host interface.
   - The body cap (`PLANT_GENOMICS_MCP_HTTP_MAX_BODY`, default 2 MiB) limits
     request size; keep it conservative for internet-exposed deployments.
 
