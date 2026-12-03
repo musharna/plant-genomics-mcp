@@ -147,9 +147,7 @@ def _report_url(locus: str) -> str:
     return f"{BASE_URL}/portal.do?externalids={locus}&class=Gene"
 
 
-async def _rows(
-    client: httpx.AsyncClient, xml: str, *, width: int
-) -> tuple[list[list[Any]], bool]:
+async def _rows(client: httpx.AsyncClient, xml: str, *, width: int) -> tuple[list[list[Any]], bool]:
     """Run a query and return its first ``MAX_ROWS`` positional result rows and
     whether more exist upstream, with retry + caching.
 

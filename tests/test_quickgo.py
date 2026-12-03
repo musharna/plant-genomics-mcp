@@ -420,7 +420,7 @@ async def test_a_failed_taxon_name_search_is_skipped_for_ten_minutes_then_tried_
     assert "taxonName" in because and "HTTP 500" in because and "599 s ago" in because
     assert retried["taxon_name_included"] is True
     assert [a["taxonName"] for a in retried["annotations"]] == ["Arabidopsis thaliana"]
-    assert quickgo.TAXON_NAME_FAILURE_TTL_S == ttl
+    assert ttl == quickgo.TAXON_NAME_FAILURE_TTL_S
 
 
 @pytest.mark.asyncio

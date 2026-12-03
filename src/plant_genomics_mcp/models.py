@@ -102,6 +102,8 @@ def row_capped_total_field(counts: str) -> Any:
             "count is unknown (truncated is then true)"
         )
     )
+
+
 NEXT_CURSOR_DESCRIPTION = (
     "Pass back as cursor= to get the rows after this page; null on the last page. "
     "Opaque, and bound to this tool and query (#123)"
@@ -990,9 +992,7 @@ class GeneRifs(BaseModel):
     gene_symbol: str | None = Field(default=None, description="Gene symbol from ThaleMine")
     organism: str = Field(description="Canonical organism slug (Arabidopsis only)")
     found: bool = Field(description="True if the gene has at least one GeneRIF")
-    rif_count: int = Field(
-        description="Total GeneRIFs (pre-cap); a lower bound when total is null"
-    )
+    rif_count: int = Field(description="Total GeneRIFs (pre-cap); a lower bound when total is null")
     truncated: bool = Field(description=ROW_CAPPED_TRUNCATED_DESCRIPTION)
     gene_rifs: list[GeneRif] = Field(
         default_factory=list, description="Curated statements in upstream order"
