@@ -797,7 +797,8 @@ async def test_a_locus_query_answers_with_its_own_hit_not_the_first(
     page = [_hit("Q8L7G0", "AT1G59750"), _hit("P36397", "AT2G47170")]
 
     async def fake(client: object, q: str, *, size: int = 1) -> list[dict]:
-        return page
+        # As the real _search returns them: each row carries its reading (#96).
+        return [{**h, "_normalized": uniprot._normalize(h, "")} for h in page]
 
     monkeypatch.setattr(uniprot, "_search", fake)
     async with httpx.AsyncClient() as client:
