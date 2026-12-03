@@ -3,7 +3,7 @@
   "analyze_locus_synth": {
    "tool": "analyze_locus_synth",
    "output_sha256": "c1bcb8bd8a1ab071b84cf664ea9e59187ede7be8262254d4df825a41b11f2b75",
-   "calls_total": 260,
+   "calls_total": 262,
    "http": {
     "rest.ensembl.org": 2,
     "rest.uniprot.org": 1,
@@ -19,7 +19,8 @@
     "src/plant_genomics_mcp/_http.py:expect_count.<locals>.shape": 1,
     "src/plant_genomics_mcp/_http.py:expect_object": 3,
     "src/plant_genomics_mcp/_http.py:json_body": 5,
-    "src/plant_genomics_mcp/_http.py:object_rows": 3,
+    "src/plant_genomics_mcp/_http.py:object_rows": 4,
+    "src/plant_genomics_mcp/_http.py:reading": 1,
     "src/plant_genomics_mcp/_http.py:request_with_retry": 5,
     "src/plant_genomics_mcp/_http.py:stated_count": 1,
     "src/plant_genomics_mcp/_http.py:upstream_version": 1,
@@ -117,7 +118,7 @@
   "bar_gene_summary": {
    "tool": "bar_gene_summary",
    "output_sha256": "cc0cafbf0b2372cf66b37f26e11d48879bbcd2b28ac6a823cf641aed35d07ead",
-   "calls_total": 39,
+   "calls_total": 43,
    "http": {
     "bar.utoronto.ca": 2
    },
@@ -126,14 +127,18 @@
     "src/plant_genomics_mcp/_http.py:cached_get": 2,
     "src/plant_genomics_mcp/_http.py:expect_object": 2,
     "src/plant_genomics_mcp/_http.py:json_body": 2,
+    "src/plant_genomics_mcp/_http.py:object_rows": 1,
     "src/plant_genomics_mcp/_http.py:request_with_retry": 2,
+    "src/plant_genomics_mcp/bar.py:_aliases": 1,
+    "src/plant_genomics_mcp/bar.py:_aliases.<locals>.<genexpr>": 1,
     "src/plant_genomics_mcp/bar.py:_envelope": 2,
     "src/plant_genomics_mcp/bar.py:_envelope.<locals>.shape": 2,
+    "src/plant_genomics_mcp/bar.py:_gaia_shape": 1,
+    "src/plant_genomics_mcp/bar.py:_gaia_shape.<locals>.shape": 1,
     "src/plant_genomics_mcp/bar.py:_gather_envelopes": 1,
     "src/plant_genomics_mcp/bar.py:_get": 2,
     "src/plant_genomics_mcp/bar.py:_user_agent": 2,
     "src/plant_genomics_mcp/bar.py:gene_summary": 1,
-    "src/plant_genomics_mcp/bar.py:gene_summary.<locals>.<genexpr>": 1,
     "src/plant_genomics_mcp/cache.py:TTLCache.get": 2,
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 2,
     "src/plant_genomics_mcp/cache.py:_disabled": 4,
@@ -185,7 +190,7 @@
   "entry_members": {
    "tool": "entry_members",
    "output_sha256": "0f08c01c298318d7f8b20e364969bce4601e0512e2fe26a08662bd6d46bebd91",
-   "calls_total": 128,
+   "calls_total": 129,
    "http": {
     "rest.uniprot.org": 1
    },
@@ -195,6 +200,7 @@
     "src/plant_genomics_mcp/_http.py:encode_cursor": 1,
     "src/plant_genomics_mcp/_http.py:json_body": 1,
     "src/plant_genomics_mcp/_http.py:object_rows": 1,
+    "src/plant_genomics_mcp/_http.py:reading": 1,
     "src/plant_genomics_mcp/_http.py:request_with_retry": 1,
     "src/plant_genomics_mcp/_http.py:stated_count": 1,
     "src/plant_genomics_mcp/_http.py:upstream_version": 1,
@@ -338,13 +344,15 @@
   "go_enrichment": {
    "tool": "go_enrichment",
    "output_sha256": "d193d023e1fc8de0528daf59fde328d0e162fbec972748c7ae944439f669287f",
-   "calls_total": 170,
+   "calls_total": 173,
    "http": {
     "biit.cs.ut.ee": 1
    },
    "calls": {
     "src/plant_genomics_mcp/_http.py:_is_interposed_html": 1,
     "src/plant_genomics_mcp/_http.py:json_body": 1,
+    "src/plant_genomics_mcp/_http.py:object_rows": 1,
+    "src/plant_genomics_mcp/_http.py:reading": 1,
     "src/plant_genomics_mcp/_http.py:request_with_retry": 1,
     "src/plant_genomics_mcp/cache.py:TTLCache.get": 1,
     "src/plant_genomics_mcp/cache.py:TTLCache.set": 1,
@@ -352,9 +360,10 @@
     "src/plant_genomics_mcp/cache.py:make_key": 1,
     "src/plant_genomics_mcp/gprofiler.py:_clean_loci": 1,
     "src/plant_genomics_mcp/gprofiler.py:_project_term": 73,
+    "src/plant_genomics_mcp/gprofiler.py:_terms": 1,
+    "src/plant_genomics_mcp/gprofiler.py:_terms.<locals>.<lambda>": 73,
     "src/plant_genomics_mcp/gprofiler.py:_validate_sources": 1,
     "src/plant_genomics_mcp/gprofiler.py:go_enrichment": 1,
-    "src/plant_genomics_mcp/gprofiler.py:go_enrichment.<locals>.<lambda>": 73,
     "src/plant_genomics_mcp/organisms.py:_normalize": 2,
     "src/plant_genomics_mcp/organisms.py:gprofiler_id_for": 1,
     "src/plant_genomics_mcp/organisms.py:resolve": 2,
@@ -408,7 +417,7 @@
   "locus_go_annotations": {
    "tool": "locus_go_annotations",
    "output_sha256": "196c4e23ab4272512180e3f6b7f38818e073d21a22139afb1271d5148708960f",
-   "calls_total": 73,
+   "calls_total": 75,
    "http": {
     "rest.uniprot.org": 1,
     "www.ebi.ac.uk": 1
@@ -423,7 +432,8 @@
     "src/plant_genomics_mcp/_http.py:expect_count.<locals>.shape": 1,
     "src/plant_genomics_mcp/_http.py:expect_object": 1,
     "src/plant_genomics_mcp/_http.py:json_body": 2,
-    "src/plant_genomics_mcp/_http.py:object_rows": 1,
+    "src/plant_genomics_mcp/_http.py:object_rows": 2,
+    "src/plant_genomics_mcp/_http.py:reading": 1,
     "src/plant_genomics_mcp/_http.py:request_with_retry": 2,
     "src/plant_genomics_mcp/_http.py:stated_count": 1,
     "src/plant_genomics_mcp/_http.py:upstream_version": 1,
@@ -537,7 +547,7 @@
   "resolve_uniprot": {
    "tool": "resolve_locus_to_uniprot",
    "output_sha256": "115fcc557a42c9b3b6d1ce49d5c7759aea36496c3198a435a23f628593d96a02",
-   "calls_total": 30,
+   "calls_total": 31,
    "http": {
     "rest.uniprot.org": 1
    },
@@ -545,6 +555,7 @@
     "src/plant_genomics_mcp/_http.py:_is_interposed_html": 1,
     "src/plant_genomics_mcp/_http.py:json_body": 1,
     "src/plant_genomics_mcp/_http.py:object_rows": 1,
+    "src/plant_genomics_mcp/_http.py:reading": 1,
     "src/plant_genomics_mcp/_http.py:request_with_retry": 1,
     "src/plant_genomics_mcp/_http.py:upstream_version": 1,
     "src/plant_genomics_mcp/cache.py:TTLCache.get": 1,
@@ -574,7 +585,7 @@
   "string_interactions": {
    "tool": "string_interactions",
    "output_sha256": "126776b034c8aa75005d943936771dac0d583f5002fc6f6a4f186b27f75a5452",
-   "calls_total": 40,
+   "calls_total": 41,
    "http": {
     "string-db.org": 1
    },
@@ -599,6 +610,7 @@
     "src/plant_genomics_mcp/server.py:_validate_arguments": 1,
     "src/plant_genomics_mcp/string_db.py:_get": 1,
     "src/plant_genomics_mcp/string_db.py:_normalize": 10,
+    "src/plant_genomics_mcp/string_db.py:_partners_shape": 1,
     "src/plant_genomics_mcp/string_db.py:lookup_partners": 1,
     "src/plant_genomics_mcp/string_db.py:string_query_id": 1,
     "src/plant_genomics_mcp/uniprot.py:_looks_like_uniprot_accession": 1,

@@ -412,6 +412,10 @@ def _gene_tree_member(leaf: dict[str, Any]) -> dict[str, Any]:
         raise _http.UnreadableBody(
             f"leaf without gene id or taxonomy ({exc!r}): {leaf!r:.200}"
         ) from None
+    # Members are sorted on (species, locus): a non-string there leaked a raw
+    # TypeError from the sort, after the store (#96).
+    if not isinstance(gene, str) or not isinstance(species, str):
+        raise _http.UnreadableBody(f"leaf gene id or species is not a string: {leaf!r:.200}")
     record = organisms.by_compara_taxid(taxid)
     prefix = (record.ensembl_id_prefix or "") if record else ""
     proteins = (leaf.get("sequence") or {}).get("id") or []
@@ -527,11 +531,18 @@ def _paralog(row: object, slug: str, prefix: str) -> dict[str, Any]:
     # means the answer is not the one this tool describes.
     if species != slug:
         raise _http.UnreadableBody(f"row names species {species!r} ({gene}), not {slug}")
+    # Rows are sorted on perc_id and locus and counted by type: a value of
+    # another type leaked a raw TypeError there, after the store (#96).
+    perc_id = target.get("perc_id")
+    if not isinstance(gene, str) or not isinstance(kind, str):
+        raise _http.UnreadableBody(f"row target id or type is not a string: {row!r:.200}")
+    if perc_id is not None and (isinstance(perc_id, bool) or not isinstance(perc_id, (int, float))):
+        raise _http.UnreadableBody(f"row perc_id {perc_id!r} is not a number ({gene})")
     return {
         "locus": gene.removeprefix(prefix) if prefix else gene,
         "type": kind,
         "taxonomy_level": row.get("taxonomy_level"),
-        "perc_id": target.get("perc_id"),
+        "perc_id": perc_id,
         "perc_pos": target.get("perc_pos"),
         "protein_id": target.get("protein_id"),
     }

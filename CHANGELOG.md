@@ -124,6 +124,20 @@
   Each retry put a new job in NCBI's rate-limited queue. They now carry the
   same `idempotentHint: false` as `blast_sequence`.
 
+- **A malformed upstream body is an upstream error, not "not found" and not a
+  raw Python error.** JASPAR `versions/`, ATTED-II, QuickGO, Planteome and
+  g:Profiler rows that were not objects were dropped, so the answer was "not
+  found" or short of its stated count; a ThaleMine row narrower than its view
+  read as a gene with no data. PANTHER, OrthoDB, AraGWAS, STRING, BAR eFP,
+  InterPro, UniProt and the JASPAR release lookup leaked `AttributeError`,
+  `TypeError` or `ValueError` on a nested field of the wrong type, and Europe
+  PMC, UniProt and the Ensembl paralogue and gene-tree readers did so after
+  the body was cached, so the failure repeated for the cache lifetime. Each is
+  now `UpstreamUnavailableError` naming the service, raised before anything
+  is cached. A malformed `/gaia` part still only empties `gene_summary`'s
+  aliases. A forged paging cursor (`offset: "x"`) is `InvalidArguments` in
+  every paged tool.
+
 - **A UniProt locus lookup answers with that locus's entry.** The shared-symbol
   check passes once the query appears in any hit, but the first hit was
   returned, which could belong to another locus that matched the search. The

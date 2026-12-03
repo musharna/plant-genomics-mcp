@@ -114,9 +114,10 @@ async def lookup_locus(
     locus = validators.assert_valid_agi(locus, backend="1001genomes")
     tx = locus if "." in locus else f"{locus}.1"
     query = {"locus": locus}
-    offset = int(
-        _http.decode_cursor("arabidopsis_natural_variation", query, cursor).get("offset", 0)
+    position = _http.decode_cursor(
+        "arabidopsis_natural_variation", query, cursor, fields={"offset": int}
     )
+    offset: int = position.get("offset", 0)
 
     # Both answers carry their list (live, 2026-09-28); ``{}`` was read as a
     # transcript with no region and no variants.

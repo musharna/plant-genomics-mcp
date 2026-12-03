@@ -147,6 +147,19 @@ def _normalize(row: dict[str, Any], query_accession: str) -> dict[str, Any]:
     }
 
 
+def _partners_shape(value: object) -> list[dict[str, Any]]:
+    """Interaction rows whose ``stringId_A``, when sent, is a string.
+
+    ``rows[0]["stringId_A"]`` names the protein STRING answered for; a null
+    there leaked a raw ``TypeError`` (``"." in None``) after the store (#96).
+    """
+    rows = _http.object_rows(value)
+    for i, row in enumerate(rows):
+        if "stringId_A" in row and not isinstance(row["stringId_A"], str):
+            raise _http.UnreadableBody(f"row {i} stringId_A is {row['stringId_A']!r}, not a string")
+    return rows
+
+
 async def lookup_partners(
     client: httpx.AsyncClient,
     locus_or_accession: str,
@@ -197,7 +210,7 @@ async def lookup_partners(
                 "limit": limit,
                 "caller_identity": CALLER_IDENTITY,
             },
-            shape=_http.object_rows,
+            shape=_partners_shape,
         )
     except NotFoundError as exc:
         raise NotFoundError(
