@@ -71,6 +71,18 @@ def _ok(data: type | None = None) -> Callable[[object], dict[str, Any]]:
     return shape
 
 
+_ORTHOLOGS = _ok(list)
+
+
+def _orthologs_shape(value: object) -> dict[str, Any]:
+    """An /orthologs answer read to its members before the store: a cluster
+    whose ``organism`` or a gene whose ``gene_id`` was not an object leaked a
+    raw ``AttributeError`` from :func:`_members`, after the store (#96)."""
+    body = _ORTHOLOGS(value)
+    _members(body["data"], 0)
+    return body
+
+
 async def _get(
     client: httpx.AsyncClient,
     path: str,
@@ -146,25 +158,29 @@ def _members(clusters: list[Any], cap: int, offset: int = 0) -> tuple[list[dict[
     """
     out: list[dict[str, Any]] = []
     total = 0
+    # :func:`_orthologs_shape` runs this before the store, so every member is
+    # projected, in the page or not: an ``organism`` or ``gene_id`` that was
+    # not an object leaked a raw AttributeError after the store (#96).
     for cluster in clusters:
         if not isinstance(cluster, dict):
             continue
         org = (cluster.get("organism") or {}).get("name")
-        for gene in cluster.get("genes") or []:
+        genes = cluster.get("genes") or []
+        if not isinstance(genes, list):
+            raise _http.UnreadableBody(f"genes is {type(genes).__name__}, not a list")
+        for gene in genes:
             if not isinstance(gene, dict):
                 continue
             total += 1
-            if total <= offset or len(out) >= cap:
-                continue
             gid = gene.get("gene_id") or {}
-            out.append(
-                {
-                    "organism": org,
-                    "gene_id": gid.get("id"),
-                    "xref": gid.get("param"),
-                    "description": gene.get("description"),
-                }
-            )
+            member = {
+                "organism": org,
+                "gene_id": gid.get("id"),
+                "xref": gid.get("param"),
+                "description": gene.get("description"),
+            }
+            if total > offset and len(out) < cap:
+                out.append(member)
     return out, total
 
 
@@ -221,7 +237,8 @@ async def lookup_locus(
         "target": target.canonical if target else None,
         "limit": cap,
     }
-    offset = int(_http.decode_cursor("orthodb_orthologs", query, cursor).get("offset", 0))
+    position = _http.decode_cursor("orthodb_orthologs", query, cursor, fields={"offset": int})
+    offset: int = position.get("offset", 0)
     search = await _get(
         client, f"/{ORTHODB_RELEASE}/search", {"query": locus, "level": LEVEL, "limit": 1}, _ok()
     )
@@ -231,7 +248,7 @@ async def lookup_locus(
     gid = ids[0]
 
     group = await _get(client, f"/{ORTHODB_RELEASE}/group", {"id": gid}, _ok(dict))
-    ortho = await _get(client, f"/{ORTHODB_RELEASE}/orthologs", {"id": gid}, _ok(list))
+    ortho = await _get(client, f"/{ORTHODB_RELEASE}/orthologs", {"id": gid}, _orthologs_shape)
     clusters = ortho["data"]
     if target is None:
         members, member_total = _members(clusters, cap, offset)

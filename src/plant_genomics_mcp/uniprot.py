@@ -144,6 +144,12 @@ async def _search(
         raise PlantGenomicsError(
             f"UniProt search returned unexpected payload: {e.args[0]}"
         ) from None
+    # Read as lookup_locus reads them, before the store: a nested field of the
+    # wrong type (proteinDescription a list, entryType null) leaked a raw
+    # AttributeError from _normalize, after the store, for the whole TTL (#96).
+    with _http.reading("UniProt search"):
+        for row in results:
+            _normalize(row, "")
     results = list(results)
     # Carry the release UniProt reported on the response that produced these
     # rows INSIDE the cached value, so a warm hit reports the release it was
@@ -265,6 +271,8 @@ async def _entry_record(
         raise PlantGenomicsError(
             f"UniProt accession fetch returned unexpected payload: {e.args[0]}"
         ) from None
+    with _http.reading("UniProt accession fetch"):
+        _normalize(data, bare)  # nested fields, before the store (#96)
     data["_upstream_version"] = _http.upstream_version(resp)
     # An inactive record is stored too: it is UniProt's own lasting answer,
     # so a repeat is not asked again. (A 404 above is raised, not stored.)
@@ -636,7 +644,9 @@ async def entry_members(
         "reviewed_only": reviewed_only,
         "page_size": page_size,
     }
-    upstream_cursor = _http.decode_cursor("entry_members", bound, cursor).get("cursor")
+    upstream_cursor = _http.decode_cursor(
+        "entry_members", bound, cursor, fields={"cursor": str}
+    ).get("cursor")
     if upstream_cursor is not None:
         params["cursor"] = upstream_cursor
     key = cache.make_key("GET", BASE_URL, "/uniprotkb/search#members", params)
@@ -675,17 +685,22 @@ async def entry_members(
             raise PlantGenomicsError(
                 f"UniProt search (entry members) returned unexpected payload: {e.args[0]}"
             ) from None
+        # Projected before the store: a member whose genes, description or
+        # xref properties were the wrong type leaked a raw AttributeError or
+        # IndexError from _member, after the store, for the whole TTL (#96).
+        with _http.reading("UniProt search (entry members)"):
+            members = [_member(hit) for hit in results]
         page = {
             "total": total,
-            "results": results,
+            "members": members,
             "next_cursor": _next_cursor(resp.headers.get("link")),
             "upstream_version": _http.upstream_version(resp),
         }
         _CACHE.set(key, page)
     if page["total"] == 0:
         await _assert_entry_exists(client, db, entry)
-    # Every row is an object: checked before the store.
-    members = [_member(hit) for hit in page["results"]]
+    # Copies: the caller's answer must not be the stored page.
+    members = [{**m, "loci": list(m["loci"])} for m in page["members"]]
     next_cursor = (
         _http.encode_cursor("entry_members", bound, {"cursor": page["next_cursor"]})
         if page["next_cursor"] is not None

@@ -59,7 +59,12 @@ from typing import Any
 import httpx
 
 from plant_genomics_mcp import _http, cache, organisms, validators
-from plant_genomics_mcp.errors import NotFoundError, OrganismNotSupported, PlantGenomicsError
+from plant_genomics_mcp.errors import (
+    NotFoundError,
+    OrganismNotSupported,
+    PlantGenomicsError,
+    UpstreamUnavailableError,
+)
 
 BASE_URL = "https://bar.utoronto.ca/thalemine"
 QUERY_PATH = "/service/query/results"
@@ -137,8 +142,13 @@ def _report_url(locus: str) -> str:
     return f"{BASE_URL}/portal.do?externalids={locus}&class=Gene"
 
 
-async def _rows(client: httpx.AsyncClient, xml: str) -> list[list[Any]]:
-    """Run a query and return its positional result rows, with retry + caching."""
+async def _rows(client: httpx.AsyncClient, xml: str, *, width: int) -> list[list[Any]]:
+    """Run a query and return its positional result rows, with retry + caching.
+
+    Every row holds one value per view column, ``width`` of them. A shorter
+    row was dropped by the reader as no data, so a page of them read as a gene
+    with no interactions or GeneRIFs (#96); it is refused here, before the store.
+    """
     params = {"query": xml, "format": "json", "size": str(MAX_ROWS)}
     key = cache.make_key("GET", BASE_URL, QUERY_PATH, params)
     cached = _CACHE.get(key)
@@ -174,11 +184,16 @@ async def _rows(client: httpx.AsyncClient, xml: str) -> list[list[Any]]:
                 f"ThaleMine query returned unexpected payload: "
                 f"row {i} is {type(row).__name__}, not a list"
             )
+        if len(row) != width:
+            raise UpstreamUnavailableError(
+                f"ThaleMine query returned unexpected payload: "
+                f"row {i} has {len(row)} columns, not the view's {width}"
+            )
     _CACHE.set(key, results)
     return results
 
 
-def _split(rows: list[list[Any]], locus: str, width: int) -> tuple[str | None, list[list[Any]]]:
+def _split(rows: list[list[Any]], locus: str) -> tuple[str | None, list[list[Any]]]:
     """Assert the gene exists and separate real data rows from the OUTER null row.
 
     Zero rows means the locus is not in the mine at all. A row whose first
@@ -189,7 +204,7 @@ def _split(rows: list[list[Any]], locus: str, width: int) -> tuple[str | None, l
         raise NotFoundError(f"ThaleMine has no gene with primaryIdentifier={locus!r}")
     first = rows[0]
     symbol = first[1] if len(first) > 1 and isinstance(first[1], str) else None
-    data = [r for r in rows if len(r) >= width and r[2] is not None]
+    data = [r for r in rows if r[2] is not None]  # every row is view-wide: _rows
     return symbol, data
 
 
@@ -217,8 +232,12 @@ async def lookup_interactions(
     """
     locus = validators.assert_valid_locus(locus, backend="ThaleMine")
     canonical = _assert_arabidopsis(organism)
-    rows = await _rows(client, _query_xml(_INTERACTION_VIEW, "Gene.interactions", locus))
-    symbol, data = _split(rows, locus, width=9)
+    rows = await _rows(
+        client,
+        _query_xml(_INTERACTION_VIEW, "Gene.interactions", locus),
+        width=len(_INTERACTION_VIEW.split()),
+    )
+    symbol, data = _split(rows, locus)
 
     grouped: dict[str, dict[str, Any]] = {}
     for row in data:
@@ -292,8 +311,10 @@ async def lookup_gene_rifs(
     """
     locus = validators.assert_valid_locus(locus, backend="ThaleMine")
     canonical = _assert_arabidopsis(organism)
-    rows = await _rows(client, _query_xml(_RIF_VIEW, "Gene.geneRifs", locus))
-    symbol, data = _split(rows, locus, width=5)
+    rows = await _rows(
+        client, _query_xml(_RIF_VIEW, "Gene.geneRifs", locus), width=len(_RIF_VIEW.split())
+    )
+    symbol, data = _split(rows, locus)
 
     rifs = [
         {

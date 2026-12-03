@@ -118,8 +118,20 @@ def _answer_shape(value: object) -> dict[str, Any]:
     neither, and was read as "not in the release".
     """
     body = _http.expect_object(value)
-    if not isinstance(body.get("result_set"), list) and not isinstance(body.get("error"), str):
+    result_set = body.get("result_set")
+    if not isinstance(result_set, list) and not isinstance(body.get("error"), str):
         raise _http.UnreadableBody(f"neither a result_set nor an error in {str(body)[:120]}")
+    # A result_set or results of another type read as "not in the release",
+    # and a row that was not an object was dropped from the ranking (#96).
+    if result_set is not None and not isinstance(result_set, list):
+        raise _http.UnreadableBody(f"result_set is {type(result_set).__name__}, not a list")
+    if result_set and isinstance(result_set[0], dict):
+        results = result_set[0].get("results")
+        if results is not None:
+            try:
+                _http.object_rows(results)
+            except _http.UnreadableBody as e:
+                raise _http.UnreadableBody(f"result_set[0].results: {e.args[0]}") from None
     return body
 
 
@@ -174,7 +186,7 @@ async def lookup_coexpression(
             f"ATTED-II {API_PATH}: result_set[0] declares no score type "
             f"(type={score_type!r}) for {locus} in {release}"
         )
-    neighbors = [_normalize(r, score_type) for r in rows if isinstance(r, dict)]
+    neighbors = [_normalize(r, score_type) for r in rows]  # all objects: _answer_shape
     return {
         "locus": locus,
         "atted_release": release,

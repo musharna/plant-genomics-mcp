@@ -84,6 +84,14 @@ def _page_shape(value: object) -> dict[str, Any]:
     nxt = page.get("next")
     if nxt is not None and not (isinstance(nxt, str) and nxt.startswith(_NEXT_PREFIX)):
         raise _http.UnreadableBody(f"next link {str(nxt)[:80]!r} is not on {_NEXT_PREFIX}")
+    # Rows read as lookup_by_uniprot reads them, before the store: a
+    # ``proteins`` or ``metadata`` of the wrong type leaked a raw
+    # AttributeError from _project, and a non-string type a TypeError from
+    # the per-type count, after the store (#96).
+    for row in page["results"]:
+        kind = _project(row)["type"]
+        if kind is not None and not isinstance(kind, str):
+            raise _http.UnreadableBody(f"metadata.type {kind!r} is not a string")
     return page
 
 

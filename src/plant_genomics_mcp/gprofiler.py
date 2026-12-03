@@ -110,6 +110,18 @@ def _project_term(row: dict[str, Any]) -> dict[str, Any]:
     return term
 
 
+def _terms(results: list[Any]) -> list[dict[str, Any]]:
+    """Every result row projected and sorted by p-value.
+
+    Run before the store too: a row that was not an object was dropped, so
+    ``total_terms`` counted fewer terms than g:Profiler found, and a p_value of
+    another type leaked a raw ``TypeError`` from the sort (#96).
+    """
+    terms = [_project_term(r) for r in _http.object_rows(results)]
+    terms.sort(key=lambda t: (t.get("p_value") is None, t.get("p_value", 1.0)))
+    return terms
+
+
 async def go_enrichment(
     client: httpx.AsyncClient,
     loci: Sequence[str],
@@ -187,12 +199,13 @@ async def go_enrichment(
                 f"g:Profiler {PROFILE_PATH} answered without a meta.genes_metadata.failed "
                 "list; which genes it could not map is unknown"
             )
+        with _http.reading("g:Profiler g:GOSt"):
+            _terms(body["result"])
         _CACHE.set(key, body)
         cached = body
     results = cached["result"]
 
-    terms = [_project_term(r) for r in results if isinstance(r, dict)]
-    terms.sort(key=lambda t: (t.get("p_value") is None, t.get("p_value", 1.0)))
+    terms = _terms(results)
 
     unmapped = [str(g) for g in cached["meta"]["genes_metadata"]["failed"]]
 

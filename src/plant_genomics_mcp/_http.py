@@ -18,7 +18,7 @@ import json
 import os
 import re
 import weakref
-from collections.abc import Callable, Mapping, Sized
+from collections.abc import Callable, Iterator, Mapping, Sized
 from typing import Any, TypeVar, overload
 
 import httpx
@@ -96,8 +96,20 @@ def encode_cursor(tool: str, query: Mapping[str, Any], position: Mapping[str, An
     return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
 
 
-def decode_cursor(tool: str, query: Mapping[str, Any], cursor: str | None) -> dict[str, Any]:
-    """The position ``cursor`` encodes, or ``{}`` for the first page."""
+def decode_cursor(
+    tool: str,
+    query: Mapping[str, Any],
+    cursor: str | None,
+    *,
+    fields: Mapping[str, type] | None = None,
+) -> dict[str, Any]:
+    """The position ``cursor`` encodes, or ``{}`` for the first page.
+
+    ``fields`` names the position keys the caller reads and their type; a
+    cursor holding one of another type (an ``int`` must also be non-negative)
+    is refused. The caller hands the cursor back, so it can be edited: a forged
+    ``{"offset": "x"}`` reached ``int()`` and leaked a raw ``ValueError`` (#96).
+    """
     if cursor is None:
         return {}
     try:
@@ -113,6 +125,13 @@ def decode_cursor(tool: str, query: Mapping[str, Any], cursor: str | None) -> di
             f"{tool}: cursor continues {state.get('t')} {state.get('q')}, not {tool} {dict(query)}"
         )
     position: dict[str, Any] = state["p"]
+    for key, kind in (fields or {}).items():
+        if key not in position:
+            continue
+        value = position[key]
+        wrong_type = isinstance(value, bool) or not isinstance(value, kind)
+        if wrong_type or (isinstance(value, int) and value < 0):
+            raise InvalidArguments(f"{tool}: cursor is not one this server issued")
     return position
 
 
@@ -554,6 +573,36 @@ class UnreadableBody(PlantGenomicsError):
     """
 
 
+# What reading a parsed body of the wrong shape raises: ``.get`` on a list,
+# ``int("2024b")``, ``[0]`` of an empty list, a ``None`` compared in a sort.
+_READ_FAULTS = (AttributeError, TypeError, KeyError, IndexError, ValueError)
+
+
+def _fault(e: Exception) -> str:
+    return f"{type(e).__name__}: {str(e)[:160]}"
+
+
+@contextlib.contextmanager
+def reading(service: str) -> Iterator[None]:
+    """Read a parsed body inside this, before it is stored, where no :func:`cached_get` does.
+
+    A body the reader cannot read (:class:`UnreadableBody`, or a raw
+    ``AttributeError``/``TypeError``/``KeyError``/``IndexError``/``ValueError``
+    from projecting it) is :class:`UpstreamUnavailableError` naming
+    ``service``. Leaked raw, such an error read as a bug in this server; read
+    after the store, it failed the call for the whole TTL (#96). Wrap the
+    reading of the body only, never a check of the caller's arguments.
+    """
+    try:
+        yield
+    except UnreadableBody as e:
+        raise UpstreamUnavailableError(
+            f"{service} returned unexpected payload: {e.args[0]}"
+        ) from None
+    except _READ_FAULTS as e:
+        raise UpstreamUnavailableError(f"{service} returned unexpected payload: {_fault(e)}") from e
+
+
 def expect_object(value: object) -> dict[str, Any]:
     """``value`` when it is a JSON object, else :class:`UnreadableBody`."""
     if not isinstance(value, dict):
@@ -711,7 +760,10 @@ async def cached_get(
     ``shape`` checks the parsed body and returns it narrowed to what the
     caller reads, raising :class:`UnreadableBody` for a body that must not be
     served as an answer (#141): such a body is asked for once more, never
-    stored, and a second one is :class:`UpstreamUnavailableError`. A check
+    stored, and a second one is :class:`UpstreamUnavailableError`. A raw
+    ``AttributeError``/``TypeError``/``KeyError``/``IndexError``/``ValueError``
+    from ``shape`` counts the same, so a shape checks a body by reading it the
+    way its caller will (projecting every row) before it is stored (#96). A check
     made after this returns would run on a body already stored, so one bad
     200 was served back as the same failure for the whole TTL without asking
     upstream again.
@@ -738,6 +790,9 @@ async def cached_get(
                 value = shape(value)
             except UnreadableBody as e:
                 problem = e.args[0]
+                continue
+            except _READ_FAULTS as e:
+                problem = _fault(e)
                 continue
         store.set(key, value)
         return value

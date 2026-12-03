@@ -247,7 +247,8 @@ async def lookup_homologs(
     # into it; the cursor is bound to everything that shapes that set.
     cap = _resolve_limit(limit)
     query = {"locus": locus, "type": homology_type, "target": target_slug, "limit": cap}
-    offset = int(_http.decode_cursor("gramene_homologs", query, cursor).get("offset", 0))
+    position = _http.decode_cursor("gramene_homologs", query, cursor, fields={"offset": int})
+    offset: int = position.get("offset", 0)
     raw = await _get(
         client,
         f"/{GRAMENE_RELEASE}/genes",

@@ -22,7 +22,7 @@ from typing import Any, TypeVar
 import httpx
 
 from plant_genomics_mcp import _http, cache
-from plant_genomics_mcp.errors import RateLimitError, UpstreamUnavailableError
+from plant_genomics_mcp.errors import InvalidArguments, RateLimitError, UpstreamUnavailableError
 
 BASE_URL = "https://www.ebi.ac.uk/QuickGO/services"
 DEFAULT_TIMEOUT = 30.0
@@ -75,6 +75,14 @@ def _search_shape(raw: object) -> dict[str, Any]:
     results = body.get("results")
     if not isinstance(results, list):
         raise _http.UnreadableBody(f"results is not a list: {type(results).__name__}")
+    # A row that is not an object was skipped while numberOfHits and the
+    # cursor still counted it (#96). The rows are read as the caller reads
+    # them, rollup included, so a field of the wrong type fails before the store.
+    try:
+        rows = _http.object_rows(results)
+    except _http.UnreadableBody as e:
+        raise _http.UnreadableBody(f"results: {e.args[0]}") from None
+    _rollup_by_aspect([_normalize(r) for r in rows])
     return body
 
 
@@ -156,7 +164,10 @@ async def lookup_by_uniprot(
     """
     limit = max(1, min(limit, MAX_LIMIT))
     query = {"accession": accession, "limit": limit}
-    page = int(_http.decode_cursor("locus_go_annotations", query, cursor).get("page", 1))
+    position = _http.decode_cursor("locus_go_annotations", query, cursor, fields={"page": int})
+    page: int = position.get("page", 1)
+    if page < 1:  # QuickGO counts pages from 1; this server never issues 0
+        raise InvalidArguments("locus_go_annotations: cursor is not one this server issued")
 
     params: dict[str, Any] = {
         "geneProductId": accession,
@@ -191,7 +202,7 @@ async def lookup_by_uniprot(
             "and answered the same search without it"
         )
     results = raw["results"]
-    annotations = [_normalize(r) for r in results if isinstance(r, dict)]
+    annotations = [_normalize(r) for r in results]  # all objects: _search_shape
     if not include_with_from:
         # _normalize built new dicts: the cached upstream rows keep theirs.
         for ann in annotations:

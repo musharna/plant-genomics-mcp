@@ -213,12 +213,9 @@ async def _get_json(
     if resp is None:
         _CACHE.set(key, cache.NEGATIVE)
         return None
-    try:
-        data = shape(_http.json_body(resp, f"JASPAR {path}"))
-    except _http.UnreadableBody as e:
-        raise PlantGenomicsError(
-            f"JASPAR {path} returned unexpected payload: {e.args[0]}"
-        ) from None
+    body = _http.json_body(resp, f"JASPAR {path}")
+    with _http.reading(f"JASPAR {path}"):
+        data = shape(body)
     _CACHE.set(key, data)
     return data
 
@@ -227,6 +224,19 @@ async def _get_json(
 # "results": []}`` (live, 2026-09-28); ``{}`` was read as that match-nothing,
 # and ``{}`` as a matrix became a record of nulls.
 _RESULTS = _http.expect_fields(results=list)
+
+
+def _versions_shape(value: object) -> dict[str, Any]:
+    """A ``versions/`` answer whose rows are objects naming their matrix.
+
+    A row that was not an object was dropped, so a page of them read as no
+    versions: "JASPAR has no matrix" for a base id it has (#96).
+    """
+    body = _RESULTS(value)
+    for i, row in enumerate(_http.object_rows(body["results"])):
+        if not isinstance(row.get("matrix_id"), str):
+            raise _http.UnreadableBody(f"versions row {i} has no matrix_id: {row!r:.120}")
+    return body
 
 
 async def fetch_matrix(client: httpx.AsyncClient, matrix_id: str) -> dict[str, Any] | None:
@@ -263,9 +273,10 @@ async def _resolve_latest_version(client: httpx.AsyncClient, base_id: str) -> st
     ``count: 0`` for an unknown base id — so we settle existence there and only
     ever fetch a *versioned* detail path.
     """
-    data = await _get_json(client, f"{API_PREFIX}/matrix/{base_id}/versions/", None, shape=_RESULTS)
-    results = data.get("results") if data is not None else None
-    versions = [r for r in results if isinstance(r, dict)] if isinstance(results, list) else []
+    data = await _get_json(
+        client, f"{API_PREFIX}/matrix/{base_id}/versions/", None, shape=_versions_shape
+    )
+    versions = data["results"] if data is not None else []
     if not versions:
         raise NotFoundError(f"JASPAR has no matrix with id={base_id!r}")
     newest = max(versions, key=_version_key)
