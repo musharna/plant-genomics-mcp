@@ -446,13 +446,20 @@ async def test_analyze_locus_synth_unknown_organism_envelope_exact(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_analyze_locus_synth_ensembl_failure_envelope_exact(monkeypatch):
+async def test_analyze_locus_synth_ensembl_failure_keeps_the_uniprot_half(monkeypatch):
+    """An Ensembl miss with UniProt resolved nulled the whole result, as
+    gene_report did before #154. No phase-2 call reads the Ensembl record, so
+    the UniProt half and the phase-2 sections compose around the failed step."""
     ens = Recorder(PlantGenomicsError("[NotFoundError] no such locus"))
     uni = Recorder({"primaryAccession": "Q0WV96", "geneNames": ["NAC001"]})
-    xr = Recorder()
+    xr = Recorder(PlantGenomicsError("[NotFoundError] no xrefs"))
+    lit = Recorder([{"pmid": "1"}])
+    go = Recorder({"annotations": []})
     monkeypatch.setattr(synthesis.ensembl_plants, "lookup_locus", ens)
     monkeypatch.setattr(synthesis.uniprot, "lookup_locus", uni)
     monkeypatch.setattr(synthesis.ensembl_plants, "lookup_xrefs", xr)
+    monkeypatch.setattr(synthesis.europe_pmc, "lookup_locus", lit)
+    monkeypatch.setattr(synthesis.quickgo, "lookup_by_uniprot", go)
     env = await synthesis.analyze_locus_synth(CLIENT, "AT1G01010", organism="rice")
     assert shape(env) == {
         "tool": "analyze_locus_synth",
@@ -474,15 +481,44 @@ async def test_analyze_locus_synth_ensembl_failure_envelope_exact(monkeypatch):
                 elapsed="t",
                 result={"primaryAccession": "Q0WV96", "geneNames": ["NAC001"]},
             ),
-            skipped(3, "get_gene_xrefs", "phase-1 ensembl lookup failed; skipped"),
-            skipped(4, "locus_literature", "phase-1 ensembl lookup failed; skipped"),
-            skipped(5, "locus_go_annotations", "phase-1 ensembl lookup failed; skipped"),
+            row(3, "get_gene_xrefs", "error", elapsed="t", error="[NotFoundError] no xrefs"),
+            row(4, "locus_literature", "ok", elapsed="t", result=[{"pmid": "1"}]),
+            row(5, "locus_go_annotations", "ok", elapsed="t", result={"annotations": []}),
         ],
-        "result": None,
+        "result": {
+            "ensembl_record": None,
+            "xrefs": None,
+            "uniprot_record": {"primaryAccession": "Q0WV96", "geneNames": ["NAC001"]},
+            "literature": [{"pmid": "1"}],
+            "go_annotations": {"annotations": []},
+            "reconciled": {
+                "canonical_gene_name": "NAC001",
+                "best_uniprot_accession": "Q0WV96",
+                "conflict_flags": [],
+            },
+        },
     }
+    assert env.failed_steps == [1, 3]
     # phase 1 fired both, with the organism the caller gave (not the resolved slug)
     assert ens.calls == [((CLIENT, "AT1G01010"), {"organism": "rice"})]
     assert uni.calls == [((CLIENT, "AT1G01010"), {"organism": "rice"})]
+    assert go.calls == [((CLIENT, "Q0WV96"), {})]
+
+    # Control: with UniProt failing too there is nothing to anchor on, so the
+    # envelope is still a root failure and phase 2 never fires.
+    ens = Recorder(PlantGenomicsError("[NotFoundError] no such locus"))
+    uni = Recorder(PlantGenomicsError("[NotFoundError] no entry"))
+    xr = Recorder()
+    monkeypatch.setattr(synthesis.ensembl_plants, "lookup_locus", ens)
+    monkeypatch.setattr(synthesis.uniprot, "lookup_locus", uni)
+    monkeypatch.setattr(synthesis.ensembl_plants, "lookup_xrefs", xr)
+    d = shape(await synthesis.analyze_locus_synth(CLIENT, "AT1G01010", organism="rice"))
+    assert d["result"] is None
+    assert d["steps"][2:] == [
+        skipped(3, "get_gene_xrefs", "phase-1 lookups both failed; skipped"),
+        skipped(4, "locus_literature", "phase-1 lookups both failed; skipped"),
+        skipped(5, "locus_go_annotations", "phase-1 lookups both failed; skipped"),
+    ]
     assert xr.calls == []
 
 
@@ -692,10 +728,25 @@ async def test_find_homologs_synth_happy_path_dedups_lookup_and_ranks_from_one(m
     assert d["result"] == {
         "blast": {"rid": "R", "program": "blastp", "database": "swissprot", "hit_count": 5},
         "ranked_hits": [
-            {"rank": 1, "blast_hit": hits[0], "uniprot_record": {"primaryAccession": "Q0WV96"}},
-            {"rank": 2, "blast_hit": hits[1], "uniprot_record": None},
-            {"rank": 3, "blast_hit": hits[2], "uniprot_record": {"primaryAccession": "Q0WV96"}},
-            {"rank": 4, "blast_hit": hits[3], "uniprot_record": {"primaryAccession": "P12345"}},
+            {
+                "rank": 1,
+                "blast_hit": hits[0],
+                "uniprot_record": {"primaryAccession": "Q0WV96"},
+                "uniprot_error": None,
+            },
+            {"rank": 2, "blast_hit": hits[1], "uniprot_record": None, "uniprot_error": None},
+            {
+                "rank": 3,
+                "blast_hit": hits[2],
+                "uniprot_record": {"primaryAccession": "Q0WV96"},
+                "uniprot_error": None,
+            },
+            {
+                "rank": 4,
+                "blast_hit": hits[3],
+                "uniprot_record": {"primaryAccession": "P12345"},
+                "uniprot_error": None,
+            },
         ],
         "notes": ["non_uniprot_subject"],
     }
@@ -714,29 +765,66 @@ async def test_find_homologs_synth_no_uniprot_subjects_skips_lookup_with_reason(
         2, "resolve_locus_to_uniprot", "no UniProt-shaped subjects in BLAST hits"
     )
     assert d["result"]["ranked_hits"] == [
-        {"rank": 1, "blast_hit": hits[0], "uniprot_record": None},
-        {"rank": 2, "blast_hit": hits[1], "uniprot_record": None},
+        {"rank": 1, "blast_hit": hits[0], "uniprot_record": None, "uniprot_error": None},
+        {"rank": 2, "blast_hit": hits[1], "uniprot_record": None, "uniprot_error": None},
     ]
     assert d["result"]["notes"] == ["non_uniprot_subject"]
     assert bt.calls == []
 
 
 @pytest.mark.asyncio
-async def test_find_homologs_synth_lookup_failure_leaves_records_none(monkeypatch):
-    hits = [{"accession": "sp|Q0WV96|A"}]
-    bl = Recorder(
-        {"rid": "R", "program": "blastp", "database": "swissprot", "hitCount": 1, "hits": hits}
+async def test_find_homologs_synth_a_failed_lookup_is_not_a_missing_entry(monkeypatch):
+    """A hit whose UniProt lookup failed had uniprot_record null, the same as a
+    hit UniProt has no entry for. uniprot_error now names the failure, per hit
+    and for a batch step that failed whole; absence and success stay null."""
+    hits = [
+        {"accession": "sp|Q0WV96|A"},  # resolved
+        {"accession": "sp|P12345|B"},  # UniProt rate-limited this one
+        {"accession": "sp|Q99999|C"},  # UniProt has no such entry
+        {"accession": "AT1G01010.1"},  # not UniProt-shaped: nothing looked up
+    ]
+    blast_payload = {
+        "rid": "R",
+        "program": "blastp",
+        "database": "swissprot",
+        "hitCount": 4,
+        "hits": hits,
+    }
+    monkeypatch.setattr(synthesis.blast, "blast_sequence", Recorder(blast_payload))
+    bt = Recorder(
+        {
+            "results": {"Q0WV96": {"primaryAccession": "Q0WV96"}},
+            "errors": {
+                "P12345": "[RateLimitError] UniProt exhausted 3 retries",
+                "Q99999": "[NotFoundError] UniProt has no entry Q99999",
+            },
+        }
     )
-    bt = Recorder(httpx.ConnectError("down"))
-    monkeypatch.setattr(synthesis.blast, "blast_sequence", bl)
     monkeypatch.setattr(synthesis.batch, "batch_resolve_locus_to_uniprot", bt)
-    env = await synthesis.find_homologs_synth(CLIENT, "MEDQ")
-    d = shape(env)
+    d = shape(await synthesis.find_homologs_synth(CLIENT, "MEDQ"))
+    assert [(h["uniprot_record"], h["uniprot_error"]) for h in d["result"]["ranked_hits"]] == [
+        ({"primaryAccession": "Q0WV96"}, None),
+        (None, "[RateLimitError] UniProt exhausted 3 retries"),
+        (None, None),
+        (None, None),
+    ]
+    assert bt.calls == [((CLIENT, ["Q0WV96", "P12345", "Q99999"]), {})]
+
+    # The whole batch step failing fails every hit it would have resolved.
+    monkeypatch.setattr(synthesis.blast, "blast_sequence", Recorder(blast_payload))
+    bt = Recorder(httpx.ConnectError("down"))
+    monkeypatch.setattr(synthesis.batch, "batch_resolve_locus_to_uniprot", bt)
+    d = shape(await synthesis.find_homologs_synth(CLIENT, "MEDQ"))
     assert d["steps"][1] == row(
         2, "resolve_locus_to_uniprot", "error", elapsed="t", error="[ConnectError] down"
     )
-    assert d["result"]["ranked_hits"] == [{"rank": 1, "blast_hit": hits[0], "uniprot_record": None}]
-    assert d["result"]["notes"] == []
+    assert [(h["uniprot_record"], h["uniprot_error"]) for h in d["result"]["ranked_hits"]] == [
+        (None, "[ConnectError] down"),
+        (None, "[ConnectError] down"),
+        (None, "[ConnectError] down"),
+        (None, None),
+    ]
+    assert d["result"]["notes"] == ["non_uniprot_subject"]
 
 
 # ---------------------------------------------------------------------------
@@ -869,8 +957,69 @@ async def test_biological_context_synth_happy_path_calls_and_envelope_exact(monk
                     "sources": ["string", "atted"],
                 }
             ],
+            "consensus_partners_note": None,
         },
     }
+
+
+@pytest.mark.asyncio
+async def test_biological_context_synth_no_consensus_when_string_names_uniprot_accessions(
+    monkeypatch,
+):
+    """STRING 12.5 names partners by UniProt accession (live 2026-12-03:
+    rice 39947.Q0DGE4, Arabidopsis 3702.Q5MK24), ATTED-II by locus, so no
+    partner could reach both sources and every consensus row was n_sources 1.
+    The list is null then, with a reason; locus-keyed STRING ids still merge."""
+    monkeypatch.setattr(synthesis.uniprot, "lookup_locus", Recorder({"primaryAccession": "Q0JRI1"}))
+    monkeypatch.setattr(synthesis.gramene, "lookup_homologs", Recorder({"homologs": []}))
+    monkeypatch.setattr(synthesis.kegg, "lookup_pathways", Recorder({"pathways": []}))
+    monkeypatch.setattr(
+        synthesis.string_db,
+        "lookup_partners",
+        Recorder({"partners": [{"string_id": "39947.Q5VRM7", "score": 0.9}]}),
+    )
+    monkeypatch.setattr(
+        synthesis.atted,
+        "lookup_coexpression",
+        Recorder({"neighbors": [{"locus": "Os07g0438550", "score": 8.0}]}),
+    )
+    env = await synthesis.biological_context_synth(CLIENT, "Os01g0100100", organism="rice")
+    assert env.result is not None
+    assert env.result["consensus_partners"] is None
+    assert env.result["consensus_partners_note"] == "identifier_spaces_differ"
+    # The sources themselves are still returned whole.
+    assert env.result["string_partners"] == {
+        "partners": [{"string_id": "39947.Q5VRM7", "score": 0.9}]
+    }
+    assert env.result["atted_coexpression"] == {
+        "neighbors": [{"locus": "Os07g0438550", "score": 8.0}]
+    }
+
+    # Control: STRING ids in ATTED's locus space merge as before.
+    monkeypatch.setattr(synthesis.uniprot, "lookup_locus", Recorder({"primaryAccession": "Q0WV96"}))
+    monkeypatch.setattr(synthesis.gramene, "lookup_homologs", Recorder({"homologs": []}))
+    monkeypatch.setattr(synthesis.kegg, "lookup_pathways", Recorder({"pathways": []}))
+    monkeypatch.setattr(
+        synthesis.string_db,
+        "lookup_partners",
+        Recorder({"partners": [{"string_id": "3702.AT3G15500.1", "score": 0.8}]}),
+    )
+    monkeypatch.setattr(
+        synthesis.atted,
+        "lookup_coexpression",
+        Recorder({"neighbors": [{"locus": "AT3G15500", "score": 3.0}]}),
+    )
+    env = await synthesis.biological_context_synth(CLIENT, "AT1G01010")
+    assert env.result is not None
+    assert env.result["consensus_partners_note"] is None
+    assert env.result["consensus_partners"] == [
+        {
+            "target_locus": "AT3G15500",
+            "n_sources": 2,
+            "combined_score": 0.775,
+            "sources": ["string", "atted"],
+        }
+    ]
 
 
 # ---------------------------------------------------------------------------

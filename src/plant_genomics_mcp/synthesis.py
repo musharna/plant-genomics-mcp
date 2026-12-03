@@ -41,7 +41,12 @@ from plant_genomics_mcp import (
     string_db,
     uniprot,
 )
-from plant_genomics_mcp.errors import OrganismNotFound, OrganismNotSupported, PlantGenomicsError
+from plant_genomics_mcp.errors import (
+    NotFoundError,
+    OrganismNotFound,
+    OrganismNotSupported,
+    PlantGenomicsError,
+)
 from plant_genomics_mcp.models import StepRow, SynthesisEnvelope
 
 DEFAULT_ORGANISM = organisms.DEFAULT_ORGANISM
@@ -177,8 +182,14 @@ async def analyze_locus_synth(
 ) -> SynthesisEnvelope:
     """Mirror the analyze_locus prompt as a single tool call.
 
-    Phase 1: ensembl_plants.lookup_locus
-    Phase 2 (gather): get_xrefs, uniprot.lookup_locus, europe_pmc, quickgo
+    Phase 1 (parallel): ensembl_plants.lookup_locus + uniprot.lookup_locus
+    Phase 2 (gather): get_xrefs, europe_pmc, quickgo (only when UniProt resolved)
+
+    The envelope is a root failure (``result=None``) only when neither
+    resolver finds the locus. No phase-2 backend consumes the Ensembl record
+    (each is keyed on the locus or the UniProt accession), so an Ensembl
+    failure alone leaves ``ensembl_record`` null and the rest composes, as in
+    ``gene_report`` (#154).
     """
     started_at = _now_iso()
     t0 = time.perf_counter()
@@ -234,12 +245,12 @@ async def analyze_locus_synth(
     )
     root, uniprot_row = phase1
 
-    if root.status != "ok":
-        # Ensembl is the entry point; without it the envelope can't reconcile.
+    if root.status != "ok" and uniprot_row.status != "ok":
+        # Neither resolver found the locus; there is nothing to compose around.
         skipped = [
-            _skipped(3, "get_gene_xrefs", "phase-1 ensembl lookup failed; skipped"),
-            _skipped(4, "locus_literature", "phase-1 ensembl lookup failed; skipped"),
-            _skipped(5, "locus_go_annotations", "phase-1 ensembl lookup failed; skipped"),
+            _skipped(3, "get_gene_xrefs", "phase-1 lookups both failed; skipped"),
+            _skipped(4, "locus_literature", "phase-1 lookups both failed; skipped"),
+            _skipped(5, "locus_go_annotations", "phase-1 lookups both failed; skipped"),
         ]
         return SynthesisEnvelope(
             tool="analyze_locus_synth",
@@ -278,7 +289,7 @@ async def analyze_locus_synth(
     def _ok(row: StepRow) -> Any:
         return row.result if row.status == "ok" else None
 
-    ensembl_record = _result_dict(root)
+    ensembl_record = _result_dict(root) if root.status == "ok" else None
     reconciled = _reconcile_analyze(
         ensembl_record=ensembl_record,
         uniprot_record=_ok(uniprot_row),
@@ -375,6 +386,11 @@ async def find_homologs_synth(
 
     Phase 1: blast.blast_sequence (hitlist=top_n)
     Phase 2: batch_resolve_locus_to_uniprot over deduped UniProt-shaped subjects
+
+    Each ranked hit carries ``uniprot_error``: null when its record came back
+    or there is none to get (a non-UniProt subject, or UniProt answering
+    ``NotFoundError``), else the ``[ExceptionClass] message`` of the failed
+    lookup, so a failed lookup no longer reads as "no UniProt entry".
     """
     if program not in _BLAST_PROGRAMS:
         raise ValueError(f"program {program!r} not in {sorted(_BLAST_PROGRAMS)}")
@@ -444,8 +460,11 @@ async def find_homologs_synth(
         )
 
     by_acc: dict[str, dict] = {}
+    errors_by_acc: dict[str, str] = {}
     if lookup_step.status == "ok":
-        by_acc = dict(_result_dict(lookup_step).get("results", {}))
+        lookup_payload = _result_dict(lookup_step)
+        by_acc = dict(lookup_payload.get("results", {}))
+        errors_by_acc = dict(lookup_payload.get("errors", {}))
 
     ranked = []
     for rank, (hit, raw_acc) in enumerate(zip(hits, hit_accessions, strict=True), start=1):
@@ -456,6 +475,7 @@ async def find_homologs_synth(
                 "rank": rank,
                 "blast_hit": hit,
                 "uniprot_record": record,
+                "uniprot_error": _hit_uniprot_error(canonical_acc, lookup_step, errors_by_acc),
             }
         )
 
@@ -476,6 +496,25 @@ async def find_homologs_synth(
             "notes": notes,
         },
     )
+
+
+def _hit_uniprot_error(
+    canonical_acc: str | None, lookup_step: StepRow, errors_by_acc: dict[str, str]
+) -> str | None:
+    """Why a hit's UniProt lookup failed, or None when nothing failed.
+
+    None for a hit with no UniProt-shaped accession (nothing was looked up) and
+    for ``NotFoundError`` (UniProt has no such entry: an answer, not a
+    failure). A failed batch step fails every hit it would have resolved.
+    """
+    if canonical_acc is None:
+        return None
+    if lookup_step.status == "error":
+        return lookup_step.error
+    error = errors_by_acc.get(canonical_acc)
+    if error is None or error.startswith(f"[{NotFoundError.__name__}]"):
+        return None
+    return error
 
 
 # UniProt accession syntax — same regex shape uniprot._looks_like_uniprot_accession uses.
@@ -613,10 +652,15 @@ async def biological_context_synth(
     def _ok(row: StepRow) -> Any:
         return row.result if row.status == "ok" else None
 
-    consensus = _consensus_partners(
-        string_payload=_ok(string_row),
-        atted_payload=_ok(atted_row),
-        top_n=top_n,
+    consensus_note = _consensus_partners_note(_ok(string_row))
+    consensus = (
+        None
+        if consensus_note
+        else _consensus_partners(
+            string_payload=_ok(string_row),
+            atted_payload=_ok(atted_row),
+            top_n=top_n,
+        )
     )
 
     return SynthesisEnvelope(
@@ -632,17 +676,18 @@ async def biological_context_synth(
             "string_partners": _ok(string_row),
             "atted_coexpression": _ok(atted_row),
             "consensus_partners": consensus,
+            "consensus_partners_note": consensus_note,
         },
     )
 
 
 def _string_partner_locus(string_id: str | None) -> str | None:
-    """Strip the taxid prefix + transcript suffix from STRING's <taxid>.<locus>.<N>.
+    """Strip the taxid prefix + transcript suffix from STRING's <taxid>.<id>.<N>.
 
-    STRING-DB's stringId_B for Arabidopsis is ``3702.AT3G15500.1``; we
-    surface the bare locus (``AT3G15500``) so it can merge with ATTED's
-    ``locus`` field. Returns the input unchanged when it doesn't look
-    taxid-prefixed.
+    A locus-keyed id such as ``3702.AT3G15500.1`` becomes ``AT3G15500`` so it
+    can merge with ATTED's ``locus`` field; STRING 12.5 keys its proteins by
+    UniProt accession instead (``3702.Q9LDY8``, live 2026-12-03), which comes
+    back bare. Returns the input unchanged when it doesn't look taxid-prefixed.
     """
     if string_id is not None and not isinstance(string_id, str):
         raise PlantGenomicsError(
@@ -655,6 +700,27 @@ def _string_partner_locus(string_id: str | None) -> str | None:
     if len(parts) >= 2 and parts[0].isdigit():
         return parts[1]
     return string_id
+
+
+# consensus_partners_note when STRING and ATTED-II cannot name a common partner.
+CONSENSUS_IDS_DIFFER = "identifier_spaces_differ"
+
+
+def _consensus_partners_note(string_payload: dict | None) -> str | None:
+    """``CONSENSUS_IDS_DIFFER`` when STRING's partners are UniProt accessions.
+
+    ATTED-II names genes (AGI, RAP, Entrez or other loci), never proteins, so
+    a partner STRING names by UniProt accession cannot equal an ATTED-II
+    neighbour and every merged row would be single-source. STRING 12.5 did
+    that in every organism probed live on 2026-12-03 (Arabidopsis 3702.Q5MK24,
+    rice 39947.Q0DGE4, soybean, grape). Read off the partner ids, not the
+    organism, so a locus-keyed STRING answer still merges.
+    """
+    partners = (string_payload or {}).get("partners") or []
+    ids = [_string_partner_locus(p.get("string_id")) for p in partners]
+    if ids and all(i and uniprot._looks_like_uniprot_accession(i) for i in ids):
+        return CONSENSUS_IDS_DIFFER
+    return None
 
 
 def _consensus_partners(

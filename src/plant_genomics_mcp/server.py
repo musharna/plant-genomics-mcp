@@ -2070,9 +2070,11 @@ TOOLS: list[types.Tool] = [
             "hits + raw text report excerpt. Programs: blastn / blastp / "
             "blastx / tblastn / tblastx. Database defaults to swissprot for "
             "protein programs, core_nt for nucleotide. Emits "
-            "notifications/progress on each poll. Long searches (>10 min) "
-            "raise [UpstreamUnavailableError] with the RID preserved so the "
-            "client can re-poll. Set PLANT_GENOMICS_MCP_NCBI_EMAIL to identify the "
+            "notifications/progress on each poll. A search still queued at "
+            "max_wait (default 10 min) raises [UpstreamUnavailableError]; no "
+            "tool takes its RID, so retry the call with a larger max_wait (a new "
+            "search). The error gives the RID's NCBI web page. Set "
+            "PLANT_GENOMICS_MCP_NCBI_EMAIL to identify the "
             "request per NCBI etiquette."
         ),
         input_schema={
@@ -2410,10 +2412,13 @@ TOOLS: list[types.Tool] = [
         title="Synthesis: Locus Overview",
         description=(
             "Synthesis: one-call equivalent of the analyze_locus prompt. "
-            "Resolves a locus through Ensembl Plants, then fans out to xrefs, "
-            "UniProt, Europe PMC, and QuickGO in parallel. Returns a "
+            "Resolves a locus through Ensembl Plants and UniProt in parallel, "
+            "then fans out to xrefs, Europe PMC, and QuickGO. Returns a "
             "SynthesisEnvelope with per-step status and a reconciled summary "
-            "flagging cross-source name/accession disagreements."
+            "flagging cross-source name/accession disagreements. result is null "
+            "only when neither Ensembl nor UniProt resolves the locus; if one "
+            "fails, its record is null, its step is in failed_steps, and the "
+            "rest is returned."
         ),
         input_schema={
             "type": "object",
@@ -2439,8 +2444,10 @@ TOOLS: list[types.Tool] = [
             "Synthesis: one-call equivalent of the find_homologs prompt. "
             "Runs BLAST then resolves UniProt-shaped subject accessions via "
             "the batch UniProt helper. Returns ranked hits each annotated with "
-            "their UniProt record (or null if subject_id is not a UniProt "
-            "accession)."
+            "their UniProt record (null if the subject is not a UniProt "
+            "accession, UniProt has no entry for it, or the lookup failed) and "
+            "uniprot_error: null unless the lookup failed, then the "
+            "'[ExceptionClass] message' of the failure."
         ),
         input_schema={
             "type": "object",
@@ -2472,7 +2479,10 @@ TOOLS: list[types.Tool] = [
             "Resolves UniProt accession, then fans out to Gramene homologs, "
             "KEGG pathways, STRING-DB partners, and ATTED-II coexpression in "
             "parallel. Adds a consensus_partners ranking that merges STRING + "
-            "ATTED scores."
+            "ATTED scores when both name genes alike; when STRING names its "
+            "partners by UniProt accession (STRING 12.5 does, in every organism "
+            "checked) no partner can match an ATTED locus, so consensus_partners "
+            "is null and consensus_partners_note is 'identifier_spaces_differ'."
         ),
         input_schema={
             "type": "object",

@@ -364,9 +364,10 @@ async def blast_sequence(
       PlantGenomicsError on unknown program.
       UpstreamUnavailableError on HTTP failure or BLAST Status=FAILED.
       UpstreamUnavailableError if the search is still WAITING after max_wait:
-        NCBI has it queued, so nothing is missing; the RID and NCBI's RTOE are
-        included so the caller can re-poll later. NotFoundError is for an RID
-        NCBI no longer knows (Status=UNKNOWN).
+        NCBI has it queued, so nothing is missing. No tool takes an RID, so the
+        message tells the caller to retry (with a larger max_wait; NCBI's RTOE
+        says how large) and gives the RID's NCBI web page. NotFoundError is
+        for an RID NCBI no longer knows (Status=UNKNOWN).
     """
     # Every comparison with NaN is False: a NaN poll_interval passed max() and
     # reached asyncio.sleep, a NaN max_wait skipped polling and reported a
@@ -432,12 +433,14 @@ async def blast_sequence(
             # the error.
             if elapsed + interval > max_wait:
                 # Still queued, not missing: NotFoundError told a caller the
-                # search did not exist. RTOE tells the caller how long to give
-                # a re-poll.
+                # search did not exist. RTOE tells the caller what max_wait a
+                # retry needs; no MCP tool takes an RID, so the RID is only for
+                # NCBI's own results page.
                 raise UpstreamUnavailableError(
                     f"BLAST RID={rid} still {status} after max_wait={max_wait:.0f}s "
                     f"(last poll at {elapsed:.0f}s; NCBI estimated RTOE={rtoe}s) — "
-                    "re-poll later via fetch_result()"
+                    "retry the call, which submits a new search (blast_sequence takes "
+                    f"a larger max_wait); NCBI's page for this RID: {BASE_URL}?CMD=Get&RID={rid}"
                 )
             await progress.notify(f"BLAST RID={rid} {status} ({elapsed:.0f}s/{max_wait:.0f}s)")
             await asyncio.sleep(interval)
