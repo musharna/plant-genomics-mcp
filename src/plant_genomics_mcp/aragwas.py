@@ -238,8 +238,10 @@ async def lookup_locus(
         "found": True,
         "association_count": total,
         **_http.counted(total, associations, offset=offset),
-        # total>offset+returned covers the count-known case; a still-set next
-        # link covers a null/absent upstream count where more pages remain (audit L3).
+        # total>offset+returned is the usual signal (the count is always stated:
+        # stated_count raises on a null or absent one). A still-set next link
+        # covers a count lower than the pages behind it, so more rows are never
+        # reported as none (audit L3).
         "truncated": total > offset + len(associations) or url is not None,
         "next_cursor": _http.encode_cursor(
             "aragwas_associations", query, {"offset": offset + len(associations)}

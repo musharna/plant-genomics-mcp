@@ -78,6 +78,7 @@ single-locus tools. Capped at ``batch.MAX_BATCH = 50`` loci per call.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import math
 import os
@@ -2871,8 +2872,17 @@ async def _resolve_then_go_annotations(
     return {"locus": locus, **go}
 
 
-async def _dispatch(name: str, args: dict[str, Any]) -> Any:
-    async with httpx.AsyncClient() as client:
+async def _dispatch(
+    name: str, args: dict[str, Any], client: httpx.AsyncClient | None = None
+) -> Any:
+    """Run tool ``name``; on ``client`` when given (left open), else on a client of its own.
+
+    ``batch_locus_call`` passes its own client to each per-locus call: one
+    client per locus opened N+1 connection pools for a batch of N.
+    """
+    async with (
+        contextlib.nullcontext(client) if client is not None else httpx.AsyncClient()
+    ) as client:
         match name:
             case "ensembl_plants_lookup_locus":
                 return await ensembl_plants.lookup_locus(
@@ -3255,12 +3265,16 @@ async def _dispatch(name: str, args: dict[str, Any]) -> Any:
                 )
                 return env.model_dump()
             case "batch_locus_call":
-                return await _batch_locus_call(args["tool"], args["loci"], args.get("args") or {})
+                return await _batch_locus_call(
+                    client, args["tool"], args["loci"], args.get("args") or {}
+                )
             case _:
                 raise ValueError(f"unknown tool: {name}")
 
 
-async def _batch_locus_call(tool: str, loci: list[str], shared: dict[str, Any]) -> dict[str, Any]:
+async def _batch_locus_call(
+    client: httpx.AsyncClient, tool: str, loci: list[str], shared: dict[str, Any]
+) -> dict[str, Any]:
     """``tool`` once per locus through the same path a single call takes.
 
     The shared arguments are renamed and validated against ``tool``'s own
@@ -3277,7 +3291,7 @@ async def _batch_locus_call(tool: str, loci: list[str], shared: dict[str, Any]) 
         locus: _rename_deprecated_arguments(tool, {**shared, "locus": locus}) for locus in loci
     }
     _validate_arguments(tool, calls[loci[0]])
-    results, errors = await batch._gather(loci, lambda locus: _dispatch(tool, calls[locus]))
+    results, errors = await batch._gather(loci, lambda locus: _dispatch(tool, calls[locus], client))
     return batch._envelope(tool, loci, results, errors)
 
 
