@@ -116,6 +116,7 @@
   answers 404 on purpose: the redirect to `/mcp/` downgraded HTTPS behind
   Tailscale Funnel. `test_documented_endpoint_is_routed` now reads the URL
   from both documents and requires it to reach the handler.
+
 - **Every tool that submits a BLAST job is marked non-idempotent.**
   `find_homologs_synth` and `consensus_homologs` each run a BLAST step, and
   `batch_locus_call` can run `consensus_homologs` for up to 50 loci, but all
