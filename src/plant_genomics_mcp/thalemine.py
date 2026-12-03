@@ -77,7 +77,12 @@ SUPPORTED_ORGANISMS = ("arabidopsis_thaliana",)
 
 # Rows requested per query. Interaction rows are per evidence *detail*, not per
 # partner, so a well-studied gene fans out: HY5 (AT5G11260) yields 133 rows for
-# ~50 partners. This bounds a pathological response without truncating real genes.
+# ~50 partners. This bounds a pathological response. The query web service
+# states no total beside its rows (format=json: results, views, columnHeaders,
+# start, executionTime; live 2026-12-03), so one row past the cap is asked for:
+# its presence is how a capped answer is told from a whole one. A capped answer
+# was returned as if complete; now its counts are lower bounds, ``total`` is
+# null and ``truncated`` is true.
 MAX_ROWS = 1000
 
 # Aggregated partners / GeneRIFs surfaced. Counts report the true total when the
@@ -142,18 +147,21 @@ def _report_url(locus: str) -> str:
     return f"{BASE_URL}/portal.do?externalids={locus}&class=Gene"
 
 
-async def _rows(client: httpx.AsyncClient, xml: str, *, width: int) -> list[list[Any]]:
-    """Run a query and return its positional result rows, with retry + caching.
+async def _rows(
+    client: httpx.AsyncClient, xml: str, *, width: int
+) -> tuple[list[list[Any]], bool]:
+    """Run a query and return its first ``MAX_ROWS`` positional result rows and
+    whether more exist upstream, with retry + caching.
 
     Every row holds one value per view column, ``width`` of them. A shorter
     row was dropped by the reader as no data, so a page of them read as a gene
     with no interactions or GeneRIFs (#96); it is refused here, before the store.
     """
-    params = {"query": xml, "format": "json", "size": str(MAX_ROWS)}
+    params = {"query": xml, "format": "json", "size": str(MAX_ROWS + 1)}
     key = cache.make_key("GET", BASE_URL, QUERY_PATH, params)
     cached = _CACHE.get(key)
     if cached is not None:
-        return cached
+        return cached["rows"], cached["capped"]
     resp = await _http.request_with_retry(
         client,
         "GET",
@@ -189,8 +197,11 @@ async def _rows(client: httpx.AsyncClient, xml: str, *, width: int) -> list[list
                 f"ThaleMine query returned unexpected payload: "
                 f"row {i} has {len(row)} columns, not the view's {width}"
             )
-    _CACHE.set(key, results)
-    return results
+    # The row past the cap is asked for only to show more exist (MAX_ROWS).
+    capped = len(results) > MAX_ROWS
+    rows = results[:MAX_ROWS]
+    _CACHE.set(key, {"rows": rows, "capped": capped})
+    return rows, capped
 
 
 def _split(rows: list[list[Any]], locus: str) -> tuple[str | None, list[list[Any]]]:
@@ -206,6 +217,18 @@ def _split(rows: list[list[Any]], locus: str) -> tuple[str | None, list[list[Any
     symbol = first[1] if len(first) > 1 and isinstance(first[1], str) else None
     data = [r for r in rows if r[2] is not None]  # every row is view-wide: _rows
     return symbol, data
+
+
+def _counted(total: int, rows: list[Any], *, capped: bool) -> dict[str, Any]:
+    """``_http.counted`` for an answer read from at most ``MAX_ROWS`` rows.
+
+    When ThaleMine held more rows than that, the counts made from them are
+    lower bounds: ``total`` is then null (unknown, never guessed) and
+    ``truncated`` true, because the extra row shows more exist.
+    """
+    if capped:
+        return {"total": None, "returned": len(rows), "truncated": True}
+    return _http.counted(total, rows)
 
 
 def _uniq(values: list[Any]) -> list[str]:
@@ -232,7 +255,7 @@ async def lookup_interactions(
     """
     locus = validators.assert_valid_locus(locus, backend="ThaleMine")
     canonical = _assert_arabidopsis(organism)
-    rows = await _rows(
+    rows, capped = await _rows(
         client,
         _query_xml(_INTERACTION_VIEW, "Gene.interactions", locus),
         width=len(_INTERACTION_VIEW.split()),
@@ -287,7 +310,7 @@ async def lookup_interactions(
         "found": total > 0,
         "partner_count": total,
         "evidence_count": len(data),
-        **_http.counted(total, partners[:MAX_PARTNERS]),
+        **_counted(total, partners[:MAX_PARTNERS], capped=capped),
         "partners": partners[:MAX_PARTNERS],
         "source_url": _report_url(locus),
     }
@@ -311,7 +334,7 @@ async def lookup_gene_rifs(
     """
     locus = validators.assert_valid_locus(locus, backend="ThaleMine")
     canonical = _assert_arabidopsis(organism)
-    rows = await _rows(
+    rows, capped = await _rows(
         client, _query_xml(_RIF_VIEW, "Gene.geneRifs", locus), width=len(_RIF_VIEW.split())
     )
     symbol, data = _split(rows, locus)
@@ -331,7 +354,7 @@ async def lookup_gene_rifs(
         "organism": canonical,
         "found": total > 0,
         "rif_count": total,
-        **_http.counted(total, rifs[:MAX_RIFS]),
+        **_counted(total, rifs[:MAX_RIFS], capped=capped),
         "gene_rifs": rifs[:MAX_RIFS],
         "source_url": _report_url(locus),
     }

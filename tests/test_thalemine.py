@@ -366,6 +366,55 @@ async def test_gene_rifs_unknown_locus_raises_not_found(
         await thalemine.lookup_gene_rifs(client, "AT9G99999")
 
 
+@pytest.mark.parametrize("tool", ["interactions", "rifs"])
+async def test_more_rows_than_the_cap_is_reported_truncated_not_whole(
+    client: httpx.AsyncClient,
+    httpx_mock: HTTPXMock,
+    monkeypatch: pytest.MonkeyPatch,
+    tool: str,
+) -> None:
+    """``size=MAX_ROWS`` cut the upstream answer and the cut answer was
+    returned as complete: ``truncated: false`` with a count of the rows read.
+    ThaleMine states no total, so one row past the cap is asked for and its
+    presence is the flag. Positive control, same test: exactly ``MAX_ROWS``
+    rows is a whole answer, and the flag survives the cache."""
+    from plant_genomics_mcp.models import ExperimentalInteractions, GeneRifs
+
+    module_cap = thalemine.MAX_ROWS
+    monkeypatch.setattr(thalemine, "MAX_ROWS", 3)
+    if tool == "interactions":
+        lookup, model, count_key = (
+            thalemine.lookup_interactions,
+            ExperimentalInteractions,
+            "partner_count",
+        )
+        rows = [
+            [LOCUS, "HY5", f"AT1G0000{i}", None, "physical", "r", "m", "1", "s"] for i in range(4)
+        ]
+    else:
+        lookup, model, count_key = thalemine.lookup_gene_rifs, GeneRifs, "rif_count"
+        rows = [[LOCUS, "HY5", f"statement {i}", str(i), None] for i in range(4)]
+    whole_locus = "AT1G01010"
+    whole = [[whole_locus, "NAC001", *r[2:]] for r in rows[:3]]
+    # Served in order: the capped locus, then (the repeat is cached) the whole one.
+    httpx_mock.add_response(json=_payload(rows))
+    httpx_mock.add_response(json=_payload(whole))
+
+    capped = await lookup(client, LOCUS)
+    again = await lookup(client, LOCUS)  # from the cache
+    complete = await lookup(client, whole_locus)
+
+    for out in (capped, again):
+        assert (out["truncated"], out["total"]) == (True, None)
+        assert out[count_key] == 3  # a lower bound over the rows read
+        model.model_validate(out)
+    assert (complete["truncated"], complete["total"], complete[count_key]) == (False, 3, 3)
+    model.model_validate(complete)
+    assert [LOCUS in str(r.url) for r in httpx_mock.get_requests()] == [True, False]
+    # The cap the schema states is the module's.
+    assert f"{module_cap:,}" in model.model_json_schema()["properties"]["total"]["description"]
+
+
 # --------------------------------------------------------------------------
 # transport, payload shape, caching
 # --------------------------------------------------------------------------
@@ -379,7 +428,8 @@ async def test_request_carries_query_xml_and_json_format(
     req = httpx_mock.get_requests()[0]
     qs = parse_qs(urlparse(str(req.url)).query)
     assert qs["format"] == ["json"]
-    assert qs["size"] == [str(thalemine.MAX_ROWS)]
+    # One row past the cap, so a capped answer can be told from a whole one.
+    assert qs["size"] == [str(thalemine.MAX_ROWS + 1)]
     assert LOCUS in qs["query"][0]
     assert "Gene.geneRifs.annotation" in qs["query"][0]
     assert req.headers["Accept"] == "application/json"
