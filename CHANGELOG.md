@@ -124,6 +124,15 @@
   Each retry put a new job in NCBI's rate-limited queue. They now carry the
   same `idempotentHint: false` as `blast_sequence`.
 
+- **Tests that could not fail now can.** Every fake BLAST answer in
+  `test_synthesis.py` is validated against `BlastResult` when used: the fakes
+  lacked `returned`, and the shape test validated a hand-made copy instead.
+  The self-hit test now requires BLAST to have run. The perf ratchet fails on
+  a baseline workload that no longer exists instead of printing it. The
+  ThaleMine 400 test rejects a `NotFoundError` masquerade, and the batch
+  concurrency test requires exactly the cap. Two retry tests no longer wait
+  out a real 1 s backoff (`_http._FIRST_BACKOFF`).
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a
