@@ -124,6 +124,16 @@
   Each retry put a new job in NCBI's rate-limited queue. They now carry the
   same `idempotentHint: false` as `blast_sequence`.
 
+- **A release tag must name pyproject's version.** `citation.yml` cited a
+  "tag matches pyproject version" release gate that did not exist; a
+  mislabeled tag would have published. `release.yml` now runs
+  `scripts/check_release_tag.py` before building.
+- CI no longer runs a third, unpinned ruff in `test.yml`: lint and format are
+  checked once, in `guardrails.yml`, with the locked and pinned versions.
+- `scripts/full_surface_sweep.py` reads `input_schema` (mcp 2.x); it raised
+  `AttributeError` on every tool. Dead `docs/superpowers/` pointers removed;
+  REGISTRIES.md describes the automated publishing instead of v1.0.4.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a

@@ -7,7 +7,7 @@ other than a bare locus (loci lists, regions, alleles, matrix ids, sequences).
 
 This driver goes through ``server._dispatch(name, args)`` instead — the same
 entry point a real MCP client hits — so argument shapes come from each tool's
-own ``inputSchema`` and the validators run exactly as they do in production.
+own ``input_schema`` and the validators run exactly as they do in production.
 Eight distinct required-argument signatures cover all 50 tools, so one builder
 keyed on that signature is enough.
 
@@ -158,11 +158,11 @@ _NOT_DATA_FIELDS = frozenset(
 
 
 def _required(tool: Any) -> tuple[str, ...]:
-    return tuple(sorted((tool.inputSchema or {}).get("required", [])))
+    return tuple(sorted((tool.input_schema or {}).get("required", [])))
 
 
 def _accepts(tool: Any, field: str) -> bool:
-    return field in (tool.inputSchema or {}).get("properties", {})
+    return field in (tool.input_schema or {}).get("properties", {})
 
 
 def build_args(
