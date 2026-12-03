@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from typing import Any
 
 import httpx
@@ -17,13 +18,17 @@ import pytest
 from pytest_httpx import HTTPXMock
 
 from plant_genomics_mcp import _http, orthodb
-from plant_genomics_mcp.errors import PlantGenomicsError, UpstreamUnavailableError
+from plant_genomics_mcp.errors import (
+    InvalidArguments,
+    PlantGenomicsError,
+    UpstreamUnavailableError,
+)
 
 LIVE = os.environ.get("PLANT_GENOMICS_MCP_LIVE") == "1"
 live_only = pytest.mark.skipif(not LIVE, reason="set PLANT_GENOMICS_MCP_LIVE=1 to run")
 
 _GID = "444580at33090"
-_SEARCH_URL = f"{orthodb.BASE_URL}/v12/search?query=AT1G01060&level=33090&limit=1"
+_SEARCH_URL = f"{orthodb.BASE_URL}/v12/search?query=AT1G01060&level=33090&limit=10"
 _GROUP_URL = f"{orthodb.BASE_URL}/v12/group?id={_GID}"
 _ORTHO_URL = f"{orthodb.BASE_URL}/v12/orthologs?id={_GID}"
 
@@ -84,6 +89,59 @@ async def test_lookup_full(httpx_mock: HTTPXMock) -> None:
     # The release every request named is the release reported (#121 contract).
     assert r["upstream_version"] == orthodb.ORTHODB_RELEASE == "v12"
     assert {req.url.path.split("/")[1] for req in httpx_mock.get_requests()} == {"v12"}
+
+
+# The ARF1 search at 33090, live 2026-12-03, cut to the first three of the
+# ten groups listed (count 14) and the bigdata keys read here.
+_ARF1_SEARCH = {
+    "status": "ok",
+    "count": "14",
+    "data": ["649540at33090", "30532at33090", "622277at33090"],
+    "bigdata": [
+        {"id": "649540at33090", "name": "Auxin response factor", "gene_count": "2814"},
+        {"id": "30532at33090", "name": "Adp-ribosylation factor", "gene_count": "1278"},
+        {"id": "622277at33090", "name": "Adp-ribosylation factor", "gene_count": "1550"},
+    ],
+}
+
+
+@pytest.mark.asyncio
+async def test_a_symbol_matching_several_groups_is_refused_with_the_candidates(
+    httpx_mock: HTTPXMock,
+) -> None:
+    """The search sent ``limit: 1`` and answered with the first group, so ARF1
+    (auxin response factor 1 and ADP-ribosylation factor 1 share it) came back
+    as whichever group ranked first, with nothing saying others matched.
+    Positive control, same test: a locus id that names one group is answered."""
+    arf1 = re.compile(
+        re.escape(f"{orthodb.BASE_URL}/v12/search?query=ARF1&level=33090&limit=") + r"\d+\Z"
+    )
+    httpx_mock.add_response(url=arf1, json=_ARF1_SEARCH)
+    # What OrthoDB would answer for the first group, were it fetched.
+    first = f"{orthodb.BASE_URL}/v12/group?id=649540at33090"
+    httpx_mock.add_response(url=first, json=_GROUP, is_optional=True)
+    httpx_mock.add_response(
+        url=f"{orthodb.BASE_URL}/v12/orthologs?id=649540at33090", json=_ORTHO, is_optional=True
+    )
+    httpx_mock.add_response(url=_SEARCH_URL, json={"status": "ok", "count": "1", "data": [_GID]})
+    httpx_mock.add_response(url=_GROUP_URL, json=_GROUP)
+    httpx_mock.add_response(url=_ORTHO_URL, json=_ORTHO)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(InvalidArguments) as refused:
+            await orthodb.lookup_locus(client, "ARF1", "arabidopsis")
+        single = await orthodb.lookup_locus(client, "AT1G01060", "arabidopsis")
+
+    message = str(refused.value)
+    assert "'ARF1' matches 14 OrthoDB ortholog groups at level 33090" in message
+    assert "(first 3 listed)" in message
+    assert (
+        "649540at33090 (Auxin response factor), 30532at33090 (Adp-ribosylation factor)" in message
+    )
+    assert "Pass the locus id" in message
+    assert single["found"] is True and single["group"]["name"] == "LHY protein"
+    sent = [str(r.url) for r in httpx_mock.get_requests()]
+    assert first not in sent  # refused before any group was fetched
+    assert sent[0].endswith("limit=10")  # enough rows to see, and name, the ambiguity
 
 
 @pytest.mark.asyncio
