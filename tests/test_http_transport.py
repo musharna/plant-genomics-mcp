@@ -341,6 +341,29 @@ def test_mcp_accepts_correct_bearer_token(monkeypatch: pytest.MonkeyPatch) -> No
     assert resp.status_code != 401, resp.text
 
 
+@pytest.mark.parametrize("scheme", ["Bearer", "bearer", "BEARER"])
+def test_the_bearer_scheme_name_is_case_insensitive(
+    monkeypatch: pytest.MonkeyPatch, scheme: str
+) -> None:
+    """RFC 9110 §11.1: the auth scheme name is case-insensitive, so ``bearer <token>``
+    is the same credential; the token itself still has to match exactly."""
+    monkeypatch.setenv("PLANT_GENOMICS_MCP_HTTP_TOKEN", _VALID_TOKEN)
+    app = server_http.build_app()
+    headers = {"Accept": "application/json, text/event-stream"}
+    body = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}
+    with TestClient(app) as client:
+        ok = client.post(
+            "/mcp/", json=body, headers={**headers, "Authorization": f"{scheme} {_VALID_TOKEN}"}
+        )
+        wrong = client.post(
+            "/mcp/",
+            json=body,
+            headers={**headers, "Authorization": f"{scheme} {_VALID_TOKEN.upper()}x"},
+        )
+    assert ok.status_code != 401, ok.text
+    assert wrong.status_code == 401, wrong.text
+
+
 def test_healthz_exempt_from_bearer_auth(monkeypatch: pytest.MonkeyPatch) -> None:
     """/healthz must remain open even with auth configured — external
     watchers (Uptime Kuma, Diun, k8s probes) can't carry a bearer token.

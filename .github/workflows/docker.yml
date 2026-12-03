@@ -2,18 +2,18 @@ name: docker
 
 # Builds and pushes the MCP server image to GHCR.
 #   - on push to main: tags `:main` (type=ref ignores `value=edge`)
-#   - on release published: tags `:X.Y.Z` + `:X.Y` + `:latest` (canonical)
-#   - on push of tag `v*.*.*`: same tags (fallback — see release runbook below)
+#   - on push of tag `vX.Y.Z`: tags `:X.Y.Z` + `:X.Y` + `:latest`
 # Multi-arch (linux/amd64, linux/arm64) for client portability.
 #
-# Release runbook (canonical):
-#   gh release create vX.Y.Z --generate-notes --target main
-# This creates the tag, the GitHub Release object, and fires `release: published`
-# reliably. Do NOT rely on `git push --follow-tags` to trigger this workflow —
-# annotated tags pushed atomically with a branch can be silently dropped by
-# GitHub's webhook delivery (observed v1.1.0, 2026-05-24). The `push: tags:`
-# trigger below is kept as a safety net but is unreliable for annotated tags.
-# If a release tag push didn't fire this workflow, run:
+# Release steps live in release.yml: push the tag on its own,
+#   git tag vX.Y.Z && git push origin vX.Y.Z
+# and this workflow and release.yml both start from that push (v1.30.0 to
+# v1.32.1 were built this way). Push the tag alone, not with
+# `git push --follow-tags`: a tag pushed in the same push as a branch was
+# once dropped by GitHub's webhook delivery (v1.1.0, 2026-05-24).
+# release.yml creates the GitHub Release with the workflow token, which does
+# not start other workflows, so `release: published` fires only for a
+# release made by hand. If a tag push did not start this workflow, run:
 #   gh workflow run docker.yml --ref vX.Y.Z
 
 on:
