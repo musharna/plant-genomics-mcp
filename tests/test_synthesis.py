@@ -12,6 +12,18 @@ from pydantic import ValidationError
 from plant_genomics_mcp.models import StepRow, SynthesisEnvelope
 
 
+def _blast_result(payload: dict) -> dict:
+    """Every fake BLAST answer in this file is a valid BlastResult first.
+
+    extra="forbid" on BlastResult and BlastHit, so an added, removed or renamed
+    key in the real wire shape fails the test that uses the fake.
+    """
+    from plant_genomics_mcp.models import BlastResult
+
+    BlastResult.model_validate(payload)
+    return payload
+
+
 def test_step_row_status_values_constrained_to_three():
     # ok / error / skipped — anything else must fail validation
     StepRow(step=1, tool="x", status="ok", elapsed_s=0.1, result={})
@@ -390,32 +402,35 @@ async def test_find_homologs_synth_all_backends_succeed_returns_full_envelope(
         # shape verbatim so the synthesis composer is exercised against the wire
         # contract, not a fictional shape. BlastResult is validated below to
         # catch future drift at test-collection time.
-        return {
-            "rid": "FAKE",
-            "program": program,
-            "database": database or "swissprot",
-            "status": "READY",
-            "hitCount": 2,
-            "hits": [
-                {
-                    "accession": "Q0WV96.1",
-                    "description": "Probable transcription factor",
-                    "bit_score": 250.0,
-                    "evalue": 0.0,
-                    "identity": "100%",
-                },
-                {
-                    "accession": "Q9LIV2.1",
-                    "description": "Another transcription factor",
-                    "bit_score": 180.0,
-                    "evalue": 1e-90,
-                    "identity": "88%",
-                },
-            ],
-            "raw_report_excerpt": "...",
-            "raw_report_truncated": False,
-            "elapsed_seconds": 12.3,
-        }
+        return _blast_result(
+            {
+                "rid": "FAKE",
+                "program": program,
+                "database": database or "swissprot",
+                "status": "READY",
+                "hitCount": 2,
+                "returned": 2,
+                "hits": [
+                    {
+                        "accession": "Q0WV96.1",
+                        "description": "Probable transcription factor",
+                        "bit_score": 250.0,
+                        "evalue": 0.0,
+                        "identity": "100%",
+                    },
+                    {
+                        "accession": "Q9LIV2.1",
+                        "description": "Another transcription factor",
+                        "bit_score": 180.0,
+                        "evalue": 1e-90,
+                        "identity": "88%",
+                    },
+                ],
+                "raw_report_excerpt": "...",
+                "raw_report_truncated": False,
+                "elapsed_seconds": 12.3,
+            }
+        )
 
     monkeypatch.setattr("plant_genomics_mcp.synthesis.blast.blast_sequence", fake_blast)
 
@@ -474,25 +489,28 @@ async def test_find_homologs_synth_non_uniprot_subjects_flagged(monkeypatch):
         # Real BLAST hit shape: NCBI accessions like NP_001185207.1 (RefSeq
         # protein) and locus identifiers like AT1G01010.1 don't match the
         # UniProt accession regex and should be flagged.
-        return {
-            "rid": "FAKE",
-            "program": "blastp",
-            "database": "core_nt",
-            "status": "READY",
-            "hitCount": 1,
-            "hits": [
-                {
-                    "accession": "AT1G01010.1",
-                    "description": "Locus-style identifier (no UniProt mapping)",
-                    "bit_score": 200.0,
-                    "evalue": 0.0,
-                    "identity": "99%",
-                },
-            ],
-            "raw_report_excerpt": "",
-            "raw_report_truncated": False,
-            "elapsed_seconds": 8.0,
-        }
+        return _blast_result(
+            {
+                "rid": "FAKE",
+                "program": "blastp",
+                "database": "core_nt",
+                "status": "READY",
+                "hitCount": 1,
+                "returned": 1,
+                "hits": [
+                    {
+                        "accession": "AT1G01010.1",
+                        "description": "Locus-style identifier (no UniProt mapping)",
+                        "bit_score": 200.0,
+                        "evalue": 0.0,
+                        "identity": "99%",
+                    },
+                ],
+                "raw_report_excerpt": "",
+                "raw_report_truncated": False,
+                "elapsed_seconds": 8.0,
+            }
+        )
 
     monkeypatch.setattr("plant_genomics_mcp.synthesis.blast.blast_sequence", fake_blast)
 
@@ -532,45 +550,24 @@ def test_extract_uniprot_accession_handles_all_blast_subject_forms():
     assert _extract_uniprot_accession("") is None
 
 
-def test_find_homologs_synth_test_fixtures_match_real_blast_result_shape():
-    """Real-execution check: validate the fake_blast fixtures against the
-    BlastResult pydantic model (extra="forbid") so future shape drift in
-    blast.blast_sequence breaks the test at collection time rather than
-    silently slipping through with stub-only assertions.
-    """
-    from plant_genomics_mcp.models import BlastResult
-
-    # Mirror the all-backends-succeed fixture verbatim — extra="forbid" on
-    # BlastResult and BlastHit catches any added/removed/renamed key.
-    BlastResult.model_validate(
-        {
-            "rid": "FAKE",
-            "program": "blastp",
-            "database": "swissprot",
-            "status": "READY",
-            "hitCount": 2,
-            "returned": 2,
-            "hits": [
-                {
-                    "accession": "Q0WV96.1",
-                    "description": "Probable transcription factor",
-                    "bit_score": 250.0,
-                    "evalue": 0.0,
-                    "identity": "100%",
-                },
-                {
-                    "accession": "Q9LIV2.1",
-                    "description": "Another transcription factor",
-                    "bit_score": 180.0,
-                    "evalue": 1e-90,
-                    "identity": "88%",
-                },
-            ],
-            "raw_report_excerpt": "...",
-            "raw_report_truncated": False,
-            "elapsed_seconds": 12.3,
-        }
-    )
+def test_blast_fakes_are_validated_against_the_wire_model():
+    """_blast_result is what keeps every fake BLAST answer above honest."""
+    good = {
+        "rid": "FAKE",
+        "program": "blastp",
+        "database": "swissprot",
+        "status": "READY",
+        "hitCount": 0,
+        "returned": 0,
+        "hits": [],
+        "raw_report_excerpt": "",
+        "raw_report_truncated": False,
+        "elapsed_seconds": 0.0,
+    }
+    assert _blast_result(good) is good
+    for broken in ({**good, "renamed_key": 1}, {k: v for k, v in good.items() if k != "returned"}):
+        with pytest.raises(ValidationError):
+            _blast_result(broken)
 
 
 # ---------------------------------------------------------------------------
@@ -688,6 +685,19 @@ async def test_biological_context_synth_all_backends_succeed_returns_full_envelo
     assert consensus[0]["target_locus"] == "AT3G15500"
     assert consensus[0]["n_sources"] == 2
     assert consensus[0]["sources"] == ["string", "atted"]
+    # Each section is built by the real backend code from the mocked HTTP above,
+    # so validating it checks the fixtures, not a hand-made copy of them.
+    from plant_genomics_mcp.models import (
+        AttedCoexpression,
+        GrameneHomologs,
+        KeggPathways,
+        StringInteractions,
+    )
+
+    GrameneHomologs.model_validate(r["homologs"])
+    KeggPathways.model_validate(r["pathways"])
+    StringInteractions.model_validate(r["string_partners"])
+    AttedCoexpression.model_validate(r["atted_coexpression"])
 
 
 @pytest.mark.asyncio
@@ -854,89 +864,6 @@ def test_consensus_partners_single_source_degenerates_gracefully():
     ]
 
 
-def test_biological_context_synth_fixtures_match_real_response_shapes():
-    """Real-execution check at system boundary: validate per-backend Pydantic
-    wrappers (extra='forbid' on each outer wrapper) against the shapes the
-    synth composer consumes from gramene/kegg/string_db/atted .lookup_*().
-    Mirrors test_find_homologs_synth_test_fixtures_match_real_blast_result_shape.
-    """
-    from plant_genomics_mcp.models import (
-        AttedCoexpression,
-        GrameneHomologs,
-        KeggPathways,
-        StringInteractions,
-    )
-
-    # Gramene composer output
-    GrameneHomologs.model_validate(
-        {
-            "locus": "AT1G01010",
-            "release": "v69",
-            "total": 1,
-            "returned": 1,
-            "homologs": [
-                {
-                    "target_locus": "Os01g0100100",
-                    "type": "ortholog_one2one",
-                    "gene_tree_id": "EPlGT01130000406172",
-                }
-            ],
-            "excluded_categories": {"within_species_paralog": 3},
-        }
-    )
-
-    # KEGG composer output
-    KeggPathways.model_validate(
-        {
-            "locus": "AT1G01010",
-            "organism": "arabidopsis_thaliana",
-            "kegg_gene_id": "ath:AT1G01010",
-            "pathways": [
-                {
-                    "id": "ath00010",
-                    "name": "Glycolysis / Gluconeogenesis - Arabidopsis thaliana",
-                    "pathway_class": "Metabolism; Carbohydrate metabolism",
-                }
-            ],
-            "errors": [],
-        }
-    )
-
-    # STRING composer output (normalized partner shape — string_id NOT stringId_B)
-    StringInteractions.model_validate(
-        {
-            "query": "Q0WV96",
-            "accession": "Q0WV96",
-            "organism": "arabidopsis_thaliana",
-            "returned": 1,
-            "partners": [
-                {
-                    "string_id": "3702.AT3G15500.1",
-                    "preferred_name": "NAC3",
-                    "score": 0.85,
-                    "escore": 0.4,
-                    "dscore": 0.0,
-                    "tscore": 0.2,
-                    "pscore": 0.1,
-                }
-            ],
-        }
-    )
-
-    # ATTED composer output (score + score_type; z_score null outside Ath)
-    AttedCoexpression.model_validate(
-        {
-            "locus": "AT1G01010",
-            "atted_release": "Ath-u.c4-0",
-            "score_type": "z",
-            "returned": 1,
-            "neighbors": [
-                {"locus": "AT4G36990", "entrez_gene_id": 842367, "score": 7.0, "z_score": 7.0}
-            ],
-        }
-    )
-
-
 @pytest.mark.asyncio
 async def test_consensus_homologs_happy_path(httpx_mock, monkeypatch):
     # Phase 1.a — uniprot lookup (search endpoint, JSON results)
@@ -990,25 +917,28 @@ async def test_consensus_homologs_happy_path(httpx_mock, monkeypatch):
 
     # Phase 2.b — stub BLAST. Real shape per blast._parse_hit_table + blast_sequence.
     async def fake_blast(client, sequence, **kw):
-        return {
-            "rid": "FAKE",
-            "program": "blastp",
-            "database": "swissprot",
-            "status": "READY",
-            "hitCount": 1,
-            "hits": [
-                {
-                    "accession": "sp|Q5VMS9.1|Y_ORYSJ",
-                    "description": "Hypothetical protein OS=Oryza sativa GN=Os01g0100100 PE=4 SV=1",
-                    "bit_score": 412.0,
-                    "evalue": 1e-50,
-                    "identity": "78%",
-                }
-            ],
-            "raw_report_excerpt": "",
-            "raw_report_truncated": False,
-            "elapsed_seconds": 0.0,
-        }
+        return _blast_result(
+            {
+                "rid": "FAKE",
+                "program": "blastp",
+                "database": "swissprot",
+                "status": "READY",
+                "hitCount": 1,
+                "returned": 1,
+                "hits": [
+                    {
+                        "accession": "sp|Q5VMS9.1|Y_ORYSJ",
+                        "description": "Hypothetical protein OS=Oryza sativa GN=Os01g0100100 PE=4 SV=1",
+                        "bit_score": 412.0,
+                        "evalue": 1e-50,
+                        "identity": "78%",
+                    }
+                ],
+                "raw_report_excerpt": "",
+                "raw_report_truncated": False,
+                "elapsed_seconds": 0.0,
+            }
+        )
 
     monkeypatch.setattr("plant_genomics_mcp.synthesis.blast.blast_sequence", fake_blast)
 
@@ -1022,6 +952,11 @@ async def test_consensus_homologs_happy_path(httpx_mock, monkeypatch):
     # Steps: 1=uniprot, 2=fetch_sequence, 3=gramene_homologs, 4=blast, 5=gramene_homolog_enrichment
     assert statuses == ["ok", "ok", "ok", "ok", "ok"]
     assert env.result is not None
+    # The Gramene step's payload is built by the real gramene code from the
+    # mocked HTTP above, so validating it checks the fixture, not a copy of it.
+    from plant_genomics_mcp.models import GrameneHomologs
+
+    GrameneHomologs.model_validate(env.steps[2].result)
     # Step 2 envelope row carries metadata-only payload (not the raw sequence).
     assert env.steps[1].result == {"accession": "Q0WV96", "sequence_length": 24}
     consensus = env.result["consensus"]
@@ -1089,21 +1024,24 @@ async def test_consensus_homologs_does_not_list_the_query_as_its_own_homolog(
 
     async def fake_blast(client, sequence, **kw):
         hit = {"description": "", "bit_score": 400.0, "evalue": 1e-50}
-        return {
-            "rid": "FAKE",
-            "program": "blastp",
-            "database": "swissprot",
-            "status": "READY",
-            "hitCount": 3,
-            "hits": [
-                {**hit, "accession": "sp|Q0WV96.1|Y_ARATH", "identity": "100%"},
-                {**hit, "accession": "sp|Q0WV96-2|Y_ARATH", "identity": "100%"},
-                {**hit, "accession": "sp|Q5VMS9.1|Y_ORYSJ", "identity": "78%"},
-            ],
-            "raw_report_excerpt": "",
-            "raw_report_truncated": False,
-            "elapsed_seconds": 0.0,
-        }
+        return _blast_result(
+            {
+                "rid": "FAKE",
+                "program": "blastp",
+                "database": "swissprot",
+                "status": "READY",
+                "hitCount": 3,
+                "returned": 3,
+                "hits": [
+                    {**hit, "accession": "sp|Q0WV96.1|Y_ARATH", "identity": "100%"},
+                    {**hit, "accession": "sp|Q0WV96-2|Y_ARATH", "identity": "100%"},
+                    {**hit, "accession": "sp|Q5VMS9.1|Y_ORYSJ", "identity": "78%"},
+                ],
+                "raw_report_excerpt": "",
+                "raw_report_truncated": False,
+                "elapsed_seconds": 0.0,
+            }
+        )
 
     monkeypatch.setattr("plant_genomics_mcp.synthesis.blast.blast_sequence", fake_blast)
 
@@ -1112,6 +1050,9 @@ async def test_consensus_homologs_does_not_list_the_query_as_its_own_homolog(
     async with httpx.AsyncClient() as client:
         env = await consensus_homologs(client, "AT1G01010", top_n=10)
 
+    # The self-hit can only be dropped if BLAST ran: an errored BLAST step
+    # leaves no self-hit to drop and the assertions below pass vacuously.
+    assert [s.status for s in env.steps] == ["ok"] * len(env.steps), env.steps
     assert env.result is not None
     accessions = [c["uniprot_accession"] for c in env.result["consensus"]]
     assert "Q0WV96" not in accessions, accessions
@@ -1323,50 +1264,6 @@ def test_consensus_homologs_blast_only_strips_version_suffix():
     assert out[0]["target_species"] is None
     assert out[0]["n_sources"] == 1
     assert out[0]["sources"] == ["blast"]
-
-
-def test_consensus_homologs_fixtures_match_real_response_shapes():
-    """Boundary check: fixture shapes used by the happy-path test must validate
-    against the live Pydantic wrappers (extra=forbid outer schemas)."""
-    from plant_genomics_mcp.gramene import _normalize as _gramene_normalize
-    from plant_genomics_mcp.models import BlastResult, GrameneHomologs
-
-    gramene_homologs = [
-        _gramene_normalize("ortholog_one2one", "OS01G0100100", "EPlGT00190000001"),
-    ]
-    GrameneHomologs.model_validate(
-        {
-            "locus": "AT1G01010",
-            "release": "v69",
-            "total": len(gramene_homologs),
-            "returned": len(gramene_homologs),
-            "homologs": gramene_homologs,
-            "excluded_categories": {},
-        }
-    )
-
-    BlastResult.model_validate(
-        {
-            "rid": "FAKE",
-            "program": "blastp",
-            "database": "swissprot",
-            "status": "READY",
-            "hitCount": 1,
-            "returned": 1,
-            "hits": [
-                {
-                    "accession": "sp|Q5VMS9.1|Y_ORYSJ",
-                    "description": "Hypothetical protein OS=Oryza sativa GN=Os01g0100100 PE=4 SV=1",
-                    "bit_score": 412.0,
-                    "evalue": 1e-50,
-                    "identity": "78%",
-                }
-            ],
-            "raw_report_excerpt": "",
-            "raw_report_truncated": False,
-            "elapsed_seconds": 0.0,
-        }
-    )
 
 
 # ---------------------------------------------------------------------------
