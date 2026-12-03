@@ -197,6 +197,22 @@
   `HTTP_PORT` now stops the HTTP server with the variable named, not a bare
   `ValueError`.
 
+- **Synthesis tools report partial failures instead of hiding them.**
+  `analyze_locus_synth` returned `result: null` whenever Ensembl failed, even
+  with UniProt resolved; as in `gene_report` (#154), the result is null only
+  when both fail, and otherwise `ensembl_record` is null and the rest
+  composes. Each `find_homologs_synth` hit gains `uniprot_error`, the
+  `[ExceptionClass] message` of a failed UniProt lookup (null on success and
+  on "no such entry"), so a failure no longer reads as a missing entry.
+  STRING 12.5 names partners by UniProt accession in every organism probed
+  (Arabidopsis included, live 2026-12-03) and ATTED-II by locus, so every
+  `biological_context_synth` consensus row was single-source; when STRING's
+  partner ids are all accessions, `consensus_partners` is null and the new
+  `consensus_partners_note` is `identifier_spaces_differ`. The BLAST
+  still-waiting error and `blast_sequence` description told clients to
+  re-poll an RID no tool accepts; they now say to retry with a larger
+  `max_wait`, and give the RID's NCBI page.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a
