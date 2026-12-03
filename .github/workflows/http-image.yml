@@ -1,0 +1,77 @@
+name: http-image
+
+# Runs the HTTP image the way its users do: `docker run -p 127.0.0.1:8765:8765`.
+# docker.yml only builds and pushes it, so an image whose server listens where
+# the published port cannot reach (loopback inside the container) shipped
+# unnoticed. This job answers a real MCP `initialize` through the published port,
+# and checks that the same request without the bearer token is refused.
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile.http
+      - src/plant_genomics_mcp/server_http.py
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/http-image.yml
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  serve:
+    name: published port answers MCP
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build Dockerfile.http
+        run: docker build -f Dockerfile.http -t pgmcp-http:ci .
+
+      - name: Run it and call /mcp through the published port
+        run: |
+          set -euo pipefail
+          token=$(openssl rand -hex 32)
+          docker run -d --name http -e PLANT_GENOMICS_MCP_HTTP_TOKEN="$token" \
+            -p 127.0.0.1:8765:8765 pgmcp-http:ci
+          url=http://127.0.0.1:8765
+
+          up=0
+          for _ in $(seq 1 30); do
+            if curl -fsS "$url/healthz" >/dev/null 2>&1; then up=1; break; fi
+            sleep 2
+          done
+          if [ "$up" != 1 ]; then
+            echo "::error::/healthz never answered through -p 127.0.0.1:8765:8765"
+            docker logs http
+            exit 1
+          fi
+
+          init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}'
+          call() {
+            curl -sS -o body.json -w '%{http_code}' -X POST "$url/mcp" \
+              -H 'Content-Type: application/json' \
+              -H 'Accept: application/json, text/event-stream' "$@" -d "$init"
+          }
+
+          code=$(call -H "Authorization: Bearer $token")
+          if [ "$code" != 200 ] || ! grep -q '"serverInfo"' body.json; then
+            echo "::error::initialize with the token returned HTTP $code"
+            cat body.json
+            docker logs http
+            exit 1
+          fi
+
+          code=$(call)
+          if [ "$code" != 401 ]; then
+            echo "::error::initialize without the token returned HTTP $code, expected 401"
+            cat body.json
+            exit 1
+          fi
+          echo "initialize answered with the token and was refused without it"
