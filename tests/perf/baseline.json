@@ -3,7 +3,7 @@
   "analyze_locus_synth": {
    "tool": "analyze_locus_synth",
    "output_sha256": "c1bcb8bd8a1ab071b84cf664ea9e59187ede7be8262254d4df825a41b11f2b75",
-   "calls_total": 262,
+   "calls_total": 263,
    "http": {
     "rest.ensembl.org": 2,
     "rest.uniprot.org": 1,
@@ -50,6 +50,7 @@
     "src/plant_genomics_mcp/organisms.py:europe_pmc_slug_for": 1,
     "src/plant_genomics_mcp/organisms.py:ncbi_taxid_for": 1,
     "src/plant_genomics_mcp/organisms.py:resolve": 10,
+    "src/plant_genomics_mcp/quickgo.py:_FailureMemo.active": 1,
     "src/plant_genomics_mcp/quickgo.py:_get": 1,
     "src/plant_genomics_mcp/quickgo.py:_normalize": 50,
     "src/plant_genomics_mcp/quickgo.py:_rollup_by_aspect": 1,
@@ -417,7 +418,7 @@
   "locus_go_annotations": {
    "tool": "locus_go_annotations",
    "output_sha256": "196c4e23ab4272512180e3f6b7f38818e073d21a22139afb1271d5148708960f",
-   "calls_total": 75,
+   "calls_total": 76,
    "http": {
     "rest.uniprot.org": 1,
     "www.ebi.ac.uk": 1
@@ -444,6 +445,7 @@
     "src/plant_genomics_mcp/organisms.py:_normalize": 1,
     "src/plant_genomics_mcp/organisms.py:ncbi_taxid_for": 1,
     "src/plant_genomics_mcp/organisms.py:resolve": 1,
+    "src/plant_genomics_mcp/quickgo.py:_FailureMemo.active": 1,
     "src/plant_genomics_mcp/quickgo.py:_get": 1,
     "src/plant_genomics_mcp/quickgo.py:_normalize": 20,
     "src/plant_genomics_mcp/quickgo.py:_rollup_by_aspect": 1,
