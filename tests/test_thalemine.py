@@ -411,8 +411,10 @@ async def test_more_rows_than_the_cap_is_reported_truncated_not_whole(
     assert (complete["truncated"], complete["total"], complete[count_key]) == (False, 3, 3)
     model.model_validate(complete)
     assert [LOCUS in str(r.url) for r in httpx_mock.get_requests()] == [True, False]
-    # The cap the schema states is the module's.
-    assert f"{module_cap:,}" in model.model_json_schema()["properties"]["total"]["description"]
+    # The cap the schema states, in both field descriptions, is the module's.
+    props = model.model_json_schema()["properties"]
+    assert f"{module_cap:,}" in props["total"]["description"]
+    assert f"{module_cap:,}" in props["truncated"]["description"]
 
 
 # --------------------------------------------------------------------------

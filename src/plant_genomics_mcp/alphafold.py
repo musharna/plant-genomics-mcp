@@ -119,6 +119,7 @@ async def lookup_by_uniprot(client: httpx.AsyncClient, accession: str) -> dict[s
     path = f"/api/prediction/{accession}"
     key = cache.make_key("GET", BASE_URL, path, None)
     cached = _CACHE.get(key)
+    entry: dict[str, Any] | None = None  # picked once on a fresh fetch, reused
     if cached is cache.NEGATIVE:  # cached 404 — checked before the miss test
         return _empty(accession)
     if cached is None:
@@ -152,13 +153,14 @@ async def lookup_by_uniprot(client: httpx.AsyncClient, accession: str) -> dict[s
             raise PlantGenomicsError(
                 f"AlphaFold {path} returned unexpected payload: {e.args[0]}"
             ) from None
-        if body:  # refused before the store, as the other unreadable answers are
-            _entry_for(accession, body, path)
+        # Picked before the store, so a body without the asked entry is refused
+        # as the other unreadable answers are; the pick is reused below.
+        entry = _entry_for(accession, body, path) if body else None
         _CACHE.set(key, body)
         cached = body
     if not cached:
         return _empty(accession)
-    return _project(accession, _entry_for(accession, cached, path))
+    return _project(accession, entry or _entry_for(accession, cached, path))
 
 
 def _entry_for(accession: str, entries: list[Any], path: str) -> dict[str, Any]:

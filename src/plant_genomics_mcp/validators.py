@@ -132,5 +132,6 @@ def assert_no_path_metachars(value: str, *, field: str, backend: str) -> None:
         )
     if _CONTROL_CHARS.search(value):
         raise NotFoundError(f"{backend}: invalid {field} {value!r} (contains a control character)")
-    if any(segment in _DOT_SEGMENTS for segment in value.split("/")):
+    # A "/" was refused above, so the whole value is the one path segment.
+    if value in _DOT_SEGMENTS:
         raise NotFoundError(f"{backend}: invalid {field} {value!r} (is a '.' or '..' path segment)")
