@@ -32,10 +32,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e '.[dev]'
-      - name: Lint
-        run: ruff check .
-      - name: Format check
-        run: ruff format --check .
+      # Lint and format are checked once, in guardrails.yml, with the locked ruff
+      # (check) and the pre-commit pin (format). pip's newest ruff here was a third
+      # version: a ruff release could turn every PR red with no code change.
       - name: Types (mypy)
         # Two invocations, not `mypy src tests`: passing the package dir and
         # tests/ in one call trips mypy's duplicate-module resolution (every

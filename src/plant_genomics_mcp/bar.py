@@ -6,8 +6,6 @@ and a rice PPI lane. Global Core Biodata Resource (2023); NSERC + Genome
 Canada (OGI-162) funded. Keyless — no auth, no API key, no rate-limit
 headers observed in probing.
 
-Probe writeup: ``docs/superpowers/audits/2026-05-23-bar-api-probe.md``.
-
 Endpoints this module wraps:
 
   GET /thalemine/gene_information/{locus} → positional JSON array:

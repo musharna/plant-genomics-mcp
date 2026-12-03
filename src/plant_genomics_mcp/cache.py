@@ -58,6 +58,10 @@ def _env_int(name: str, default: int) -> int:
 
 DEFAULT_TTL_SECONDS: float = float(_env_int("PLANT_GENOMICS_MCP_CACHE_TTL", 600))
 DEFAULT_MAX_ENTRIES: int = _env_int("PLANT_GENOMICS_MCP_CACHE_SIZE", 256)
+# 0 is valid and caches nothing. A negative size made every store evict from an
+# empty cache (KeyError on every call), so it stops the server at import.
+if DEFAULT_MAX_ENTRIES < 0:
+    raise ValueError(f"PLANT_GENOMICS_MCP_CACHE_SIZE must be >= 0, got {DEFAULT_MAX_ENTRIES}")
 
 
 def _disabled() -> bool:

@@ -34,6 +34,7 @@ from plant_genomics_mcp.errors import (
 
 _RAISE = object()
 _RETRY_AFTER_CAP = 60.0
+_FIRST_BACKOFF = 1.0  # seconds before the first retry; doubles per attempt
 _RETRYABLE_STATUSES = (429, 500, 502, 503, 504)
 
 # Outbound response-size ceiling (env-tunable). Responses are streamed, so a
@@ -49,6 +50,11 @@ try:
     )
 except ValueError:
     _MAX_RESPONSE_BYTES = 64 * 1024 * 1024
+# A cap below 1 refused every non-empty body, so it stops the server at import.
+if _MAX_RESPONSE_BYTES < 1:
+    raise ValueError(
+        f"PLANT_GENOMICS_MCP_MAX_RESPONSE_BYTES must be >= 1, got {_MAX_RESPONSE_BYTES}"
+    )
 
 
 def stated_count(body: Mapping[str, Any], key: str, *, service: str) -> int:
@@ -313,7 +319,7 @@ async def request_with_retry(
     """
     if not_found_returns is not _RAISE and not_found_404_pattern is None:
         raise ValueError(f"{service}: not_found_returns needs not_found_404_pattern")
-    delay = 1.0
+    delay = _FIRST_BACKOFF
     last_refusal: str | None = None
     last_fault: str | None = None
     last_status: int | None = None
