@@ -446,13 +446,20 @@ async def test_analyze_locus_synth_unknown_organism_envelope_exact(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_analyze_locus_synth_ensembl_failure_envelope_exact(monkeypatch):
+async def test_analyze_locus_synth_ensembl_failure_keeps_the_uniprot_half(monkeypatch):
+    """An Ensembl miss with UniProt resolved nulled the whole result, as
+    gene_report did before #154. No phase-2 call reads the Ensembl record, so
+    the UniProt half and the phase-2 sections compose around the failed step."""
     ens = Recorder(PlantGenomicsError("[NotFoundError] no such locus"))
     uni = Recorder({"primaryAccession": "Q0WV96", "geneNames": ["NAC001"]})
-    xr = Recorder()
+    xr = Recorder(PlantGenomicsError("[NotFoundError] no xrefs"))
+    lit = Recorder([{"pmid": "1"}])
+    go = Recorder({"annotations": []})
     monkeypatch.setattr(synthesis.ensembl_plants, "lookup_locus", ens)
     monkeypatch.setattr(synthesis.uniprot, "lookup_locus", uni)
     monkeypatch.setattr(synthesis.ensembl_plants, "lookup_xrefs", xr)
+    monkeypatch.setattr(synthesis.europe_pmc, "lookup_locus", lit)
+    monkeypatch.setattr(synthesis.quickgo, "lookup_by_uniprot", go)
     env = await synthesis.analyze_locus_synth(CLIENT, "AT1G01010", organism="rice")
     assert shape(env) == {
         "tool": "analyze_locus_synth",
@@ -474,15 +481,44 @@ async def test_analyze_locus_synth_ensembl_failure_envelope_exact(monkeypatch):
                 elapsed="t",
                 result={"primaryAccession": "Q0WV96", "geneNames": ["NAC001"]},
             ),
-            skipped(3, "get_gene_xrefs", "phase-1 ensembl lookup failed; skipped"),
-            skipped(4, "locus_literature", "phase-1 ensembl lookup failed; skipped"),
-            skipped(5, "locus_go_annotations", "phase-1 ensembl lookup failed; skipped"),
+            row(3, "get_gene_xrefs", "error", elapsed="t", error="[NotFoundError] no xrefs"),
+            row(4, "locus_literature", "ok", elapsed="t", result=[{"pmid": "1"}]),
+            row(5, "locus_go_annotations", "ok", elapsed="t", result={"annotations": []}),
         ],
-        "result": None,
+        "result": {
+            "ensembl_record": None,
+            "xrefs": None,
+            "uniprot_record": {"primaryAccession": "Q0WV96", "geneNames": ["NAC001"]},
+            "literature": [{"pmid": "1"}],
+            "go_annotations": {"annotations": []},
+            "reconciled": {
+                "canonical_gene_name": "NAC001",
+                "best_uniprot_accession": "Q0WV96",
+                "conflict_flags": [],
+            },
+        },
     }
+    assert env.failed_steps == [1, 3]
     # phase 1 fired both, with the organism the caller gave (not the resolved slug)
     assert ens.calls == [((CLIENT, "AT1G01010"), {"organism": "rice"})]
     assert uni.calls == [((CLIENT, "AT1G01010"), {"organism": "rice"})]
+    assert go.calls == [((CLIENT, "Q0WV96"), {})]
+
+    # Control: with UniProt failing too there is nothing to anchor on, so the
+    # envelope is still a root failure and phase 2 never fires.
+    ens = Recorder(PlantGenomicsError("[NotFoundError] no such locus"))
+    uni = Recorder(PlantGenomicsError("[NotFoundError] no entry"))
+    xr = Recorder()
+    monkeypatch.setattr(synthesis.ensembl_plants, "lookup_locus", ens)
+    monkeypatch.setattr(synthesis.uniprot, "lookup_locus", uni)
+    monkeypatch.setattr(synthesis.ensembl_plants, "lookup_xrefs", xr)
+    d = shape(await synthesis.analyze_locus_synth(CLIENT, "AT1G01010", organism="rice"))
+    assert d["result"] is None
+    assert d["steps"][2:] == [
+        skipped(3, "get_gene_xrefs", "phase-1 lookups both failed; skipped"),
+        skipped(4, "locus_literature", "phase-1 lookups both failed; skipped"),
+        skipped(5, "locus_go_annotations", "phase-1 lookups both failed; skipped"),
+    ]
     assert xr.calls == []
 
 

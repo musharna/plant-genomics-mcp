@@ -2408,10 +2408,13 @@ TOOLS: list[types.Tool] = [
         title="Synthesis: Locus Overview",
         description=(
             "Synthesis: one-call equivalent of the analyze_locus prompt. "
-            "Resolves a locus through Ensembl Plants, then fans out to xrefs, "
-            "UniProt, Europe PMC, and QuickGO in parallel. Returns a "
+            "Resolves a locus through Ensembl Plants and UniProt in parallel, "
+            "then fans out to xrefs, Europe PMC, and QuickGO. Returns a "
             "SynthesisEnvelope with per-step status and a reconciled summary "
-            "flagging cross-source name/accession disagreements."
+            "flagging cross-source name/accession disagreements. result is null "
+            "only when neither Ensembl nor UniProt resolves the locus; if one "
+            "fails, its record is null, its step is in failed_steps, and the "
+            "rest is returned."
         ),
         input_schema={
             "type": "object",

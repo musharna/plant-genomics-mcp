@@ -177,8 +177,14 @@ async def analyze_locus_synth(
 ) -> SynthesisEnvelope:
     """Mirror the analyze_locus prompt as a single tool call.
 
-    Phase 1: ensembl_plants.lookup_locus
-    Phase 2 (gather): get_xrefs, uniprot.lookup_locus, europe_pmc, quickgo
+    Phase 1 (parallel): ensembl_plants.lookup_locus + uniprot.lookup_locus
+    Phase 2 (gather): get_xrefs, europe_pmc, quickgo (only when UniProt resolved)
+
+    The envelope is a root failure (``result=None``) only when neither
+    resolver finds the locus. No phase-2 backend consumes the Ensembl record
+    (each is keyed on the locus or the UniProt accession), so an Ensembl
+    failure alone leaves ``ensembl_record`` null and the rest composes, as in
+    ``gene_report`` (#154).
     """
     started_at = _now_iso()
     t0 = time.perf_counter()
@@ -234,12 +240,12 @@ async def analyze_locus_synth(
     )
     root, uniprot_row = phase1
 
-    if root.status != "ok":
-        # Ensembl is the entry point; without it the envelope can't reconcile.
+    if root.status != "ok" and uniprot_row.status != "ok":
+        # Neither resolver found the locus; there is nothing to compose around.
         skipped = [
-            _skipped(3, "get_gene_xrefs", "phase-1 ensembl lookup failed; skipped"),
-            _skipped(4, "locus_literature", "phase-1 ensembl lookup failed; skipped"),
-            _skipped(5, "locus_go_annotations", "phase-1 ensembl lookup failed; skipped"),
+            _skipped(3, "get_gene_xrefs", "phase-1 lookups both failed; skipped"),
+            _skipped(4, "locus_literature", "phase-1 lookups both failed; skipped"),
+            _skipped(5, "locus_go_annotations", "phase-1 lookups both failed; skipped"),
         ]
         return SynthesisEnvelope(
             tool="analyze_locus_synth",
@@ -278,7 +284,7 @@ async def analyze_locus_synth(
     def _ok(row: StepRow) -> Any:
         return row.result if row.status == "ok" else None
 
-    ensembl_record = _result_dict(root)
+    ensembl_record = _result_dict(root) if root.status == "ok" else None
     reconciled = _reconcile_analyze(
         ensembl_record=ensembl_record,
         uniprot_record=_ok(uniprot_row),
