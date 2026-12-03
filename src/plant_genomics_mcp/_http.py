@@ -49,6 +49,11 @@ try:
     )
 except ValueError:
     _MAX_RESPONSE_BYTES = 64 * 1024 * 1024
+# A cap below 1 refused every non-empty body, so it stops the server at import.
+if _MAX_RESPONSE_BYTES < 1:
+    raise ValueError(
+        f"PLANT_GENOMICS_MCP_MAX_RESPONSE_BYTES must be >= 1, got {_MAX_RESPONSE_BYTES}"
+    )
 
 
 def stated_count(body: Mapping[str, Any], key: str, *, service: str) -> int:

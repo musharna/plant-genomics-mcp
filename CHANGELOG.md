@@ -133,6 +133,14 @@
 - `scripts/full_surface_sweep.py` reads `input_schema` (mcp 2.x); it raised
   `AttributeError` on every tool. Dead `docs/superpowers/` pointers removed;
   REGISTRIES.md describes the automated publishing instead of v1.0.4.
+- **Size settings that break every call stop the server at startup.**
+  `PLANT_GENOMICS_MCP_CACHE_SIZE` below 0 raised `KeyError` on every cache
+  store, `PLANT_GENOMICS_MCP_MAX_RESPONSE_BYTES` below 1 refused every
+  upstream body, and `PLANT_GENOMICS_MCP_HTTP_MAX_BODY` below 1 answered 413 to
+  every request; each now refuses to start, as `BATCH_CONCURRENCY` below 1
+  already did. `CACHE_SIZE=0` stays valid and caches nothing. A non-integer `HTTP_MAX_BODY` or
+  `HTTP_PORT` now stops the HTTP server with the variable named, not a bare
+  `ValueError`.
 
 ## v1.32.1 — 2026-11-21
 
