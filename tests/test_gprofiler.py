@@ -194,6 +194,16 @@ async def test_go_enrichment_rejects_non_list_loci() -> None:
             await gprofiler.go_enrichment(client, "AT1G01010")
 
 
+@pytest.mark.parametrize("item", [None, 42, b"AT1G01060"])
+def test_clean_loci_refuses_a_non_string_identifier(item: object) -> None:
+    """``str(x)`` kept ``None`` as the gene ``"None"`` (and 42 as ``"42"``), so a
+    Python caller's hole in a list went to g:Profiler as an identifier."""
+    # Positive control: strings are stripped and blanks dropped.
+    assert gprofiler._clean_loci([" AT1G01010 ", "", "AT1G01060"]) == ["AT1G01010", "AT1G01060"]
+    with pytest.raises(ValueError, match="must hold only strings"):
+        gprofiler._clean_loci(["AT1G01010", item])  # type: ignore[list-item]
+
+
 @pytest.mark.asyncio
 async def test_go_enrichment_rejects_oversized_query() -> None:
     big = [f"GENE{i}" for i in range(gprofiler.MAX_QUERY + 1)]

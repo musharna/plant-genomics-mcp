@@ -789,6 +789,8 @@ TOOLS: list[types.Tool] = [
                 "loci": {
                     "type": "array",
                     "items": {"type": "string"},
+                    "minItems": 1,
+                    "maxItems": gprofiler.MAX_QUERY,
                     "description": "Query gene set, e.g. ['AT2G46830', 'AT1G01060', ...]",
                 },
                 "organism": {
@@ -804,6 +806,7 @@ TOOLS: list[types.Tool] = [
                 "background": {
                     "type": "array",
                     "items": {"type": "string"},
+                    "maxItems": gprofiler.MAX_QUERY,
                     "description": "Optional custom statistical background gene set",
                 },
                 "user_threshold": {
