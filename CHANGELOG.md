@@ -212,6 +212,7 @@
   still-waiting error and `blast_sequence` description told clients to
   re-poll an RID no tool accepts; they now say to retry with a larger
   `max_wait`, and give the RID's NCBI page.
+
 - **Answers say when they were cut or ambiguous.** `orthodb_orthologs` asked
   OrthoDB for one group and answered with it, so a shared symbol (ARF1: 14
   groups, auxin response factor and ADP-ribosylation factor) chose one
