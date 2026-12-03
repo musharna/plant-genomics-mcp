@@ -385,7 +385,6 @@ def main(argv: list[str] | None = None) -> int:
 
     sidecar = {
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime()),
-        "spec": "docs/superpowers/specs/2026-05-25-v1.5-deferred-organism-expansion-design.md",
         "organisms": results,
     }
     args.output_json.write_text(json.dumps(sidecar, indent=2) + "\n")

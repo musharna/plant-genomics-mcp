@@ -445,7 +445,6 @@ def _apply_assertion(
 # per-tool stable/variable facts. Reuse-only: they read the tool responses the
 # benchmark already collected in this run (no new fetching). Each invariant
 # gates itself via applies(); a non-applicable invariant is SKIPPED, not FAIL.
-# Design: docs/superpowers/specs/2026-05-29-cross-source-invariants-design.md
 
 
 @dataclass(frozen=True)
