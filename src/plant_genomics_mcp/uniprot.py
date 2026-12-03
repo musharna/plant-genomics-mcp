@@ -723,13 +723,16 @@ async def accession_loci(client: httpx.AsyncClient, accessions: list[str]) -> di
     UniProt does not return, or returns with no locus, is absent from the map.
     A string that is not an accession is refused, never sent.
     """
-    wanted: list[str] = []
+    # Asked by bare accession: UniProt answers ``primaryAccession`` without the
+    # ``.N`` version, so a versioned one never matched (#301 review). The map
+    # is keyed by the string the caller passed.
+    bare_of: dict[str, str] = {}
     for acc in accessions:
         if not isinstance(acc, str) or not _looks_like_uniprot_accession(acc):
             raise InvalidArguments(f"accession_loci: {acc!r} is not a UniProt accession")
-        if acc not in wanted:
-            wanted.append(acc)
-    out: dict[str, list[str]] = {}
+        bare_of[acc] = acc.split(".", 1)[0]
+    wanted = list(dict.fromkeys(bare_of.values()))
+    by_bare: dict[str, list[str]] = {}
     for start in range(0, len(wanted), ACCESSION_LOCI_BATCH):
         batch = wanted[start : start + ACCESSION_LOCI_BATCH]
         params = {
@@ -762,5 +765,5 @@ async def accession_loci(client: httpx.AsyncClient, accessions: list[str]) -> di
                     if isinstance(hit_acc, str) and hit_acc in batch and loci:
                         found[hit_acc] = loci
             _CACHE.set(key, found)
-        out.update({acc: list(loci) for acc, loci in found.items()})
-    return out
+        by_bare.update(found)
+    return {acc: list(by_bare[bare]) for acc, bare in bare_of.items() if bare in by_bare}

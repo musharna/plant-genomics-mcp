@@ -657,12 +657,11 @@ async def biological_context_synth(
     # Phase 3: STRING 12.5 names partners by UniProt accession, ATTED-II by
     # locus, so the accessions are mapped to loci before the two can merge.
     string_payload = _ok(string_row)
-    needs_map = _consensus_partners_note(string_payload) == CONSENSUS_IDS_DIFFER
-    if needs_map:
-        accessions = [_string_partner_locus(p["string_id"]) for p in string_payload["partners"]]
-        map_row = await _timed_step(
-            6, _MAP_STEP, uniprot.accession_loci(client, [a for a in accessions if a])
-        )
+    accessions = _accession_partners(string_payload)
+    if accessions:
+        map_row = await _timed_step(6, _MAP_STEP, uniprot.accession_loci(client, accessions))
+    elif string_payload is None:
+        map_row = _skipped(6, _MAP_STEP, "string_interactions did not answer; nothing to map")
     else:
         map_row = _skipped(
             6,
@@ -670,12 +669,12 @@ async def biological_context_synth(
             "string_interactions has no partners named by UniProt accession; nothing to map",
         )
     consensus: list[dict] | None
-    unmapped: list[str] = []
-    if needs_map and map_row.status != "ok":
-        # The partners cannot be put in ATTED-II's terms: no list, a reason.
-        consensus, consensus_note = None, CONSENSUS_IDS_DIFFER
+    if accessions and map_row.status != "ok":
+        # The partners cannot be put in ATTED-II's terms: no list, a reason,
+        # and every accession named as unmapped (#301 review).
+        consensus, consensus_note, unmapped = None, CONSENSUS_IDS_DIFFER, accessions
     else:
-        string_loci = _result_dict(map_row) if needs_map else None
+        string_loci = _result_dict(map_row) if accessions else {}
         consensus = _consensus_partners(
             string_payload=string_payload,
             atted_payload=_ok(atted_row),
@@ -683,12 +682,7 @@ async def biological_context_synth(
             string_loci=string_loci,
         )
         consensus_note = None
-        if string_loci is not None:
-            unmapped = [
-                acc
-                for p in string_payload["partners"]
-                if (acc := _string_partner_locus(p["string_id"])) and acc not in string_loci
-            ]
+        unmapped = [a for a in accessions if a not in string_loci]
 
     return SynthesisEnvelope(
         tool="biological_context_synth",
@@ -737,21 +731,22 @@ CONSENSUS_IDS_DIFFER = "identifier_spaces_differ"
 _MAP_STEP = "map_string_partners_to_loci"
 
 
-def _consensus_partners_note(string_payload: dict | None) -> str | None:
-    """``CONSENSUS_IDS_DIFFER`` when STRING's partners are UniProt accessions.
+def _accession_partners(string_payload: dict | None) -> list[str]:
+    """STRING partner ids that are UniProt accessions, in order, once each.
 
     ATTED-II names genes (AGI, RAP, Entrez or other loci), never proteins, so
-    a partner STRING names by UniProt accession cannot equal an ATTED-II
-    neighbour and every merged row would be single-source. STRING 12.5 did
-    that in every organism probed live on 2026-12-03 (Arabidopsis 3702.Q5MK24,
-    rice 39947.Q0DGE4, soybean, grape). Read off the partner ids, not the
-    organism, so a locus-keyed STRING answer still merges.
+    a partner STRING names by UniProt accession must be mapped to a locus
+    before it can equal an ATTED-II neighbour. STRING 12.5 did that in every
+    organism probed live on 2026-12-03 (Arabidopsis 3702.Q5MK24, rice
+    39947.Q0DGE4, soybean, grape). Read per partner, not per answer, so an
+    answer mixing the two maps its accessions and keeps its loci (#301 review).
     """
-    partners = (string_payload or {}).get("partners") or []
-    ids = [_string_partner_locus(p.get("string_id")) for p in partners]
-    if ids and all(i and uniprot._looks_like_uniprot_accession(i) for i in ids):
-        return CONSENSUS_IDS_DIFFER
-    return None
+    out: list[str] = []
+    for p in (string_payload or {}).get("partners") or []:
+        pid = _string_partner_locus(p.get("string_id"))
+        if pid and uniprot._looks_like_uniprot_accession(pid) and pid not in out:
+            out.append(pid)
+    return out
 
 
 def _consensus_partners(
@@ -788,10 +783,11 @@ def _consensus_partners(
             locus = _string_partner_locus(p.get("string_id"))
             if not locus:
                 continue
-            if string_loci is not None:
+            if string_loci is not None and uniprot._looks_like_uniprot_accession(locus):
                 # A UniProt-keyed partner merges under its gene locus: the one
                 # ATTED-II also names if any (a protein can list two loci),
-                # else the first. One UniProt gave no locus for is left out.
+                # else the first. One UniProt gave no locus for is left out,
+                # never merged under its accession as if that were a locus.
                 loci = string_loci.get(locus)
                 if not loci:
                     continue

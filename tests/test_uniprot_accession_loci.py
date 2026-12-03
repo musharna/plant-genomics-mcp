@@ -269,6 +269,20 @@ async def test_a_value_that_is_not_an_accession_is_refused_unsent(httpx_mock: HT
 
 
 @pytest.mark.asyncio
+async def test_a_versioned_accession_is_asked_bare_and_answered_as_passed(
+    httpx_mock: HTTPXMock,
+) -> None:
+    """#301 review: UniProt answers the bare primaryAccession, so Q5MK24.2
+    never matched and came back absent, like an unknown accession."""
+    httpx_mock.add_response(url=SEARCH, json=LIVE_BODY)
+    async with httpx.AsyncClient() as client:
+        out = await uniprot.accession_loci(client, ["Q5MK24.2", "Q5VRM7"])
+    assert out == {"Q5MK24.2": ["AT1G01020"], "Q5VRM7": ["Os06g0110000"]}
+    (req,) = httpx_mock.get_requests()
+    assert req.url.params["query"] == "accession:Q5MK24 OR accession:Q5VRM7"
+
+
+@pytest.mark.asyncio
 async def test_an_unreadable_answer_is_an_outage_and_not_stored(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(url=SEARCH, json={"results": "nope"})
     async with httpx.AsyncClient() as client:
