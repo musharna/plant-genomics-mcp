@@ -289,10 +289,12 @@ _READ_ONLY = types.ToolAnnotations(
     open_world_hint=True,
 )
 
-# blast_sequence is the one exception to idempotency. NCBI's URLAPI is
-# asynchronous (Put → RID → poll), so each call enqueues a NEW search job
-# upstream even though the search itself only reads — and NCBI rate-limits
-# submissions. Tell hosts not to retry it freely.
+# BLAST is the one exception to idempotency. NCBI's URLAPI is asynchronous
+# (Put → RID → poll), so each call enqueues a NEW search job upstream even
+# though the search itself only reads — and NCBI rate-limits submissions.
+# Tell hosts not to retry freely any tool that submits one: blast_sequence,
+# find_homologs_synth and consensus_homologs (a BLAST step each), and
+# batch_locus_call (which can run consensus_homologs per locus).
 _READ_ONLY_NON_IDEMPOTENT = types.ToolAnnotations(
     read_only_hint=True,
     destructive_hint=False,
@@ -2451,7 +2453,7 @@ TOOLS: list[types.Tool] = [
             "additionalProperties": False,
         },
         output_schema=SynthesisEnvelope.model_json_schema(),
-        annotations=_READ_ONLY,
+        annotations=_READ_ONLY_NON_IDEMPOTENT,
         _meta=_EDAM_SYNTHESIS,
     ),
     types.Tool(
@@ -2508,7 +2510,7 @@ TOOLS: list[types.Tool] = [
             "additionalProperties": False,
         },
         output_schema=SynthesisEnvelope.model_json_schema(),
-        annotations=_READ_ONLY,
+        annotations=_READ_ONLY_NON_IDEMPOTENT,
         _meta=_EDAM_SYNTHESIS,
     ),
     types.Tool(
@@ -2609,7 +2611,7 @@ TOOLS.append(
             "additionalProperties": False,
         },
         output_schema=BatchEnvelope.model_json_schema(),
-        annotations=_READ_ONLY,
+        annotations=_READ_ONLY_NON_IDEMPOTENT,
         _meta=_EDAM,
     )
 )

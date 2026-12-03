@@ -17,7 +17,12 @@ one silently regains the confirmation friction the annotations removed.
 
 from __future__ import annotations
 
-from plant_genomics_mcp import server
+import contextlib
+
+import pytest
+
+from plant_genomics_mcp import blast, server, synthesis
+from plant_genomics_mcp.errors import UpstreamUnavailableError
 
 
 def test_all_tools_have_object_input_schema() -> None:
@@ -63,18 +68,89 @@ def test_whole_catalog_is_read_only_and_open_world() -> None:
         )
 
 
-def test_blast_is_the_only_non_idempotent_tool() -> None:
-    """Each blast_sequence call enqueues a NEW rate-limited job at NCBI (Put -> RID).
-
-    Every other tool is a plain lookup that can be repeated freely. If this
-    list grows, the new tool needs the same deliberate justification.
-    """
-    non_idempotent = {
-        tool.name
+def _non_idempotent() -> set[str]:
+    return {
+        str(tool.name)
         for tool in server.TOOLS
         if tool.annotations is not None and tool.annotations.idempotent_hint is False
     }
-    assert non_idempotent == {"blast_sequence"}
+
+
+def test_non_idempotent_tools_are_the_ones_that_submit_blast_jobs() -> None:
+    """Each BLAST submission enqueues a NEW rate-limited job at NCBI (Put -> RID).
+
+    blast_sequence submits directly; find_homologs_synth and consensus_homologs
+    run it as a step; batch_locus_call can run consensus_homologs per locus.
+    Every other tool is a plain lookup that can be repeated freely. If this
+    set grows, the new tool needs the same deliberate justification.
+    """
+    assert _non_idempotent() == {
+        "blast_sequence",
+        "find_homologs_synth",
+        "consensus_homologs",
+        "batch_locus_call",
+    }
+
+
+def test_batch_locus_call_is_non_idempotent_if_any_tool_it_runs_is() -> None:
+    members = _non_idempotent() & set(server.BATCHABLE_LOCUS_TOOLS)
+    assert members, "positive control: consensus_homologs is batchable and submits BLAST"
+    assert "batch_locus_call" in _non_idempotent(), (
+        f"batch_locus_call can run {sorted(members)} but is marked idempotent"
+    )
+
+
+_BLAST_PROBES = [
+    ("blast_sequence", {"sequence": "MEDQVGFGFRPNDEELVGHYLRNK"}),
+    ("find_homologs_synth", {"sequence": "MEDQVGFGFRPNDEELVGHYLRNK"}),
+    ("consensus_homologs", {"locus": "AT1G01010"}),
+    ("batch_locus_call", {"tool": "consensus_homologs", "loci": ["AT1G01010"], "args": {}}),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("name", "args"), _BLAST_PROBES, ids=[n for n, _ in _BLAST_PROBES])
+async def test_a_tool_that_submits_a_blast_job_is_marked_non_idempotent(
+    name, args, monkeypatch, httpx_mock
+) -> None:
+    """Drive the real dispatch path; every upstream but BLAST's Put is stubbed.
+
+    httpx_mock is requested so any unstubbed upstream call fails instead of
+    reaching the network.
+    """
+    submitted: list[str] = []
+
+    async def fake_submit(*_a, **_k):
+        submitted.append(name)
+        raise UpstreamUnavailableError("probe: BLAST submit reached")
+
+    async def uniprot_record(*_a, **_k):
+        return {"primaryAccession": "Q0WV96"}
+
+    async def protein(*_a, **_k):
+        return "MEDQVGFGFRPNDEELVGHYLRNK"
+
+    async def no_homologs(*_a, **_k):
+        return {"homologs": []}
+
+    async def no_enrichment(*_a, **_k):
+        return {}
+
+    monkeypatch.setattr(blast, "submit", fake_submit)
+    monkeypatch.setattr(synthesis.uniprot, "lookup_locus", uniprot_record)
+    monkeypatch.setattr(synthesis.uniprot, "fetch_sequence", protein)
+    monkeypatch.setattr(synthesis.gramene, "lookup_homologs", no_homologs)
+    monkeypatch.setattr(synthesis.gramene, "fetch_homolog_enrichment_batch", no_enrichment)
+
+    with contextlib.suppress(UpstreamUnavailableError):
+        await server._dispatch(name, args)
+
+    assert submitted == [name], f"positive control: {name} never reached blast.submit"
+    (tool,) = [t for t in server.TOOLS if t.name == name]
+    assert tool.annotations is not None
+    assert tool.annotations.idempotent_hint is False, (
+        f"{name} submits a new NCBI BLAST job per call but is marked idempotent"
+    )
 
 
 def test_every_tool_has_a_unique_display_title() -> None:

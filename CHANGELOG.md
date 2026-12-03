@@ -116,6 +116,12 @@
   answers 404 on purpose: the redirect to `/mcp/` downgraded HTTPS behind
   Tailscale Funnel. `test_documented_endpoint_is_routed` now reads the URL
   from both documents and requires it to reach the handler.
+- **Every tool that submits a BLAST job is marked non-idempotent.**
+  `find_homologs_synth` and `consensus_homologs` each run a BLAST step, and
+  `batch_locus_call` can run `consensus_homologs` for up to 50 loci, but all
+  three advertised `idempotentHint: true`, inviting hosts to retry them freely.
+  Each retry put a new job in NCBI's rate-limited queue. They now carry the
+  same `idempotentHint: false` as `blast_sequence`.
 
 ## v1.32.1 — 2026-11-21
 
