@@ -10,8 +10,7 @@ returned.
 Why the upgrade: TAIR's free per-locus REST endpoints (probed 2026-05-21)
 return 403 — Phoenix Bioinformatics has gated per-locus queries since
 ~2014. BAR (U Toronto, Global Core Biodata Resource as of 2023) is the
-upstream curator's free mirror for that annotation. See
-``docs/superpowers/audits/2026-05-23-bar-api-probe.md``.
+upstream curator's free mirror for that annotation.
 
 Arabidopsis only — ThaleMine carries taxon 3702 plus yeast/human for
 ortholog cross-reference. Non-Arabidopsis loci raise NotFoundError.
