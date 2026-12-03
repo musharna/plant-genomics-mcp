@@ -132,6 +132,7 @@
   ThaleMine 400 test rejects a `NotFoundError` masquerade, and the batch
   concurrency test requires exactly the cap. Two retry tests no longer wait
   out a real 1 s backoff (`_http._FIRST_BACKOFF`).
+
 - **A release tag must name pyproject's version.** `citation.yml` cited a
   "tag matches pyproject version" release gate that did not exist; a
   mislabeled tag would have published. `release.yml` now runs
