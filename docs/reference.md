@@ -105,13 +105,13 @@ The rest, with their defaults:
 | ---------------------------------------- | ----------------- | ------------------------------------------------------------------ |
 | `PLANT_GENOMICS_MCP_HTTP_HOST`           | `127.0.0.1`       | HTTP bind address. The `-http` image sets `0.0.0.0` (SECURITY.md). |
 | `PLANT_GENOMICS_MCP_HTTP_PORT`           | `8765`            | HTTP TCP port.                                                     |
-| `PLANT_GENOMICS_MCP_HTTP_MAX_BODY`       | `2097152` (2 MiB) | Reject POSTs with `Content-Length` larger than this.               |
+| `PLANT_GENOMICS_MCP_HTTP_MAX_BODY`       | `2097152` (2 MiB) | Reject POSTs larger than this. Below 1 refuses to start.           |
 | `PLANT_GENOMICS_MCP_HTTP_STATELESS`      | `1`               | `0` keeps per-client session state (SSE-style).                    |
 | `PLANT_GENOMICS_MCP_HTTP_JSON`           | `1`               | `0` switches the response shape to streaming SSE events.           |
-| `PLANT_GENOMICS_MCP_BATCH_CONCURRENCY`   | `8`               | Max per-locus calls in flight in one batch tool call.              |
-| `PLANT_GENOMICS_MCP_MAX_RESPONSE_BYTES`  | `67108864`        | Refuse an upstream response larger than this (64 MiB).             |
+| `PLANT_GENOMICS_MCP_BATCH_CONCURRENCY`   | `8`               | Max per-locus calls in flight in one batch call. Below 1 refuses.  |
+| `PLANT_GENOMICS_MCP_MAX_RESPONSE_BYTES`  | `67108864`        | Refuse an upstream response larger than this. Below 1 refuses.     |
 | `PLANT_GENOMICS_MCP_CACHE_TTL`           | `600`             | Per-backend TTL+LRU cache entry lifetime, in seconds. 200-only.    |
-| `PLANT_GENOMICS_MCP_CACHE_SIZE`          | `256`             | Max entries per backend before LRU eviction.                       |
+| `PLANT_GENOMICS_MCP_CACHE_SIZE`          | `256`             | Max entries per backend before LRU eviction. `0` caches nothing.   |
 | `PLANT_GENOMICS_MCP_CACHE_DISABLED`      | unset             | Any non-empty value makes every cache a no-op.                     |
 | `PLANT_GENOMICS_MCP_OMIT_OUTPUT_SCHEMAS` | unset             | `1` leaves `outputSchema` out of `tools/list`. See below.          |
 
