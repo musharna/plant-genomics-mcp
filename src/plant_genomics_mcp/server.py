@@ -2068,9 +2068,11 @@ TOOLS: list[types.Tool] = [
             "hits + raw text report excerpt. Programs: blastn / blastp / "
             "blastx / tblastn / tblastx. Database defaults to swissprot for "
             "protein programs, core_nt for nucleotide. Emits "
-            "notifications/progress on each poll. Long searches (>10 min) "
-            "raise [UpstreamUnavailableError] with the RID preserved so the "
-            "client can re-poll. Set PLANT_GENOMICS_MCP_NCBI_EMAIL to identify the "
+            "notifications/progress on each poll. A search still queued at "
+            "max_wait (default 10 min) raises [UpstreamUnavailableError]; no "
+            "tool takes its RID, so retry the call with a larger max_wait (a new "
+            "search). The error gives the RID's NCBI web page. Set "
+            "PLANT_GENOMICS_MCP_NCBI_EMAIL to identify the "
             "request per NCBI etiquette."
         ),
         input_schema={

@@ -345,6 +345,34 @@ async def test_an_estimate_longer_than_max_wait_polls_through_the_budget(
 
 
 @pytest.mark.asyncio
+async def test_the_still_waiting_error_names_what_a_client_can_do(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The error said "re-poll later via fetch_result()" and the tool
+    description "so the client can re-poll", but no MCP tool takes an RID.
+    Both now say to retry with a larger max_wait; the RID stays, as NCBI's page."""
+    from plant_genomics_mcp import server
+
+    _poll_clock(httpx_mock, monkeypatch, 27439, ["WAITING"] * 3)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(blast.UpstreamUnavailableError) as raised:
+            await blast.blast_sequence(client, "MNSAKQ", poll_interval=60.0, max_wait=180.0)
+    message = str(raised.value)
+    assert "re-poll" not in message and "fetch_result" not in message, message
+    assert "retry the call" in message and "larger max_wait" in message, message
+    assert message.endswith(f"{blast.BASE_URL}?CMD=Get&RID=RIDQ"), message
+    # Control: what the caller needs to size a retry is still there.
+    assert message.startswith("[UpstreamUnavailableError] BLAST RID=RIDQ still WAITING")
+    assert "RTOE=27439s" in message
+
+    (tool,) = [t for t in server.TOOLS if t.name == "blast_sequence"]
+    description = tool.description or ""
+    assert "re-poll" not in description, description
+    assert "larger max_wait" in description, description
+    assert "max_wait" in tool.input_schema["properties"]
+
+
+@pytest.mark.asyncio
 async def test_the_budget_counts_the_time_each_poll_takes(
     httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
