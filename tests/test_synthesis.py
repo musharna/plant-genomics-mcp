@@ -685,6 +685,19 @@ async def test_biological_context_synth_all_backends_succeed_returns_full_envelo
     assert consensus[0]["target_locus"] == "AT3G15500"
     assert consensus[0]["n_sources"] == 2
     assert consensus[0]["sources"] == ["string", "atted"]
+    # Each section is built by the real backend code from the mocked HTTP above,
+    # so validating it checks the fixtures, not a hand-made copy of them.
+    from plant_genomics_mcp.models import (
+        AttedCoexpression,
+        GrameneHomologs,
+        KeggPathways,
+        StringInteractions,
+    )
+
+    GrameneHomologs.model_validate(r["homologs"])
+    KeggPathways.model_validate(r["pathways"])
+    StringInteractions.model_validate(r["string_partners"])
+    AttedCoexpression.model_validate(r["atted_coexpression"])
 
 
 @pytest.mark.asyncio
@@ -851,89 +864,6 @@ def test_consensus_partners_single_source_degenerates_gracefully():
     ]
 
 
-def test_biological_context_synth_fixtures_match_real_response_shapes():
-    """Real-execution check at system boundary: validate per-backend Pydantic
-    wrappers (extra='forbid' on each outer wrapper) against the shapes the
-    synth composer consumes from gramene/kegg/string_db/atted .lookup_*().
-    Mirrors test_find_homologs_synth_test_fixtures_match_real_blast_result_shape.
-    """
-    from plant_genomics_mcp.models import (
-        AttedCoexpression,
-        GrameneHomologs,
-        KeggPathways,
-        StringInteractions,
-    )
-
-    # Gramene composer output
-    GrameneHomologs.model_validate(
-        {
-            "locus": "AT1G01010",
-            "release": "v69",
-            "total": 1,
-            "returned": 1,
-            "homologs": [
-                {
-                    "target_locus": "Os01g0100100",
-                    "type": "ortholog_one2one",
-                    "gene_tree_id": "EPlGT01130000406172",
-                }
-            ],
-            "excluded_categories": {"within_species_paralog": 3},
-        }
-    )
-
-    # KEGG composer output
-    KeggPathways.model_validate(
-        {
-            "locus": "AT1G01010",
-            "organism": "arabidopsis_thaliana",
-            "kegg_gene_id": "ath:AT1G01010",
-            "pathways": [
-                {
-                    "id": "ath00010",
-                    "name": "Glycolysis / Gluconeogenesis - Arabidopsis thaliana",
-                    "pathway_class": "Metabolism; Carbohydrate metabolism",
-                }
-            ],
-            "errors": [],
-        }
-    )
-
-    # STRING composer output (normalized partner shape — string_id NOT stringId_B)
-    StringInteractions.model_validate(
-        {
-            "query": "Q0WV96",
-            "accession": "Q0WV96",
-            "organism": "arabidopsis_thaliana",
-            "returned": 1,
-            "partners": [
-                {
-                    "string_id": "3702.AT3G15500.1",
-                    "preferred_name": "NAC3",
-                    "score": 0.85,
-                    "escore": 0.4,
-                    "dscore": 0.0,
-                    "tscore": 0.2,
-                    "pscore": 0.1,
-                }
-            ],
-        }
-    )
-
-    # ATTED composer output (score + score_type; z_score null outside Ath)
-    AttedCoexpression.model_validate(
-        {
-            "locus": "AT1G01010",
-            "atted_release": "Ath-u.c4-0",
-            "score_type": "z",
-            "returned": 1,
-            "neighbors": [
-                {"locus": "AT4G36990", "entrez_gene_id": 842367, "score": 7.0, "z_score": 7.0}
-            ],
-        }
-    )
-
-
 @pytest.mark.asyncio
 async def test_consensus_homologs_happy_path(httpx_mock, monkeypatch):
     # Phase 1.a — uniprot lookup (search endpoint, JSON results)
@@ -1022,6 +952,11 @@ async def test_consensus_homologs_happy_path(httpx_mock, monkeypatch):
     # Steps: 1=uniprot, 2=fetch_sequence, 3=gramene_homologs, 4=blast, 5=gramene_homolog_enrichment
     assert statuses == ["ok", "ok", "ok", "ok", "ok"]
     assert env.result is not None
+    # The Gramene step's payload is built by the real gramene code from the
+    # mocked HTTP above, so validating it checks the fixture, not a copy of it.
+    from plant_genomics_mcp.models import GrameneHomologs
+
+    GrameneHomologs.model_validate(env.steps[2].result)
     # Step 2 envelope row carries metadata-only payload (not the raw sequence).
     assert env.steps[1].result == {"accession": "Q0WV96", "sequence_length": 24}
     consensus = env.result["consensus"]
@@ -1329,50 +1264,6 @@ def test_consensus_homologs_blast_only_strips_version_suffix():
     assert out[0]["target_species"] is None
     assert out[0]["n_sources"] == 1
     assert out[0]["sources"] == ["blast"]
-
-
-def test_consensus_homologs_fixtures_match_real_response_shapes():
-    """Boundary check: fixture shapes used by the happy-path test must validate
-    against the live Pydantic wrappers (extra=forbid outer schemas)."""
-    from plant_genomics_mcp.gramene import _normalize as _gramene_normalize
-    from plant_genomics_mcp.models import BlastResult, GrameneHomologs
-
-    gramene_homologs = [
-        _gramene_normalize("ortholog_one2one", "OS01G0100100", "EPlGT00190000001"),
-    ]
-    GrameneHomologs.model_validate(
-        {
-            "locus": "AT1G01010",
-            "release": "v69",
-            "total": len(gramene_homologs),
-            "returned": len(gramene_homologs),
-            "homologs": gramene_homologs,
-            "excluded_categories": {},
-        }
-    )
-
-    BlastResult.model_validate(
-        {
-            "rid": "FAKE",
-            "program": "blastp",
-            "database": "swissprot",
-            "status": "READY",
-            "hitCount": 1,
-            "returned": 1,
-            "hits": [
-                {
-                    "accession": "sp|Q5VMS9.1|Y_ORYSJ",
-                    "description": "Hypothetical protein OS=Oryza sativa GN=Os01g0100100 PE=4 SV=1",
-                    "bit_score": 412.0,
-                    "evalue": 1e-50,
-                    "identity": "78%",
-                }
-            ],
-            "raw_report_excerpt": "",
-            "raw_report_truncated": False,
-            "elapsed_seconds": 0.0,
-        }
-    )
 
 
 # ---------------------------------------------------------------------------
