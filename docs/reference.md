@@ -103,7 +103,7 @@ The rest, with their defaults:
 
 | Variable                                 | Default           | Effect                                                             |
 | ---------------------------------------- | ----------------- | ------------------------------------------------------------------ |
-| `PLANT_GENOMICS_MCP_HTTP_HOST`           | `127.0.0.1`       | HTTP bind address.                                                 |
+| `PLANT_GENOMICS_MCP_HTTP_HOST`           | `127.0.0.1`       | HTTP bind address. The `-http` image sets `0.0.0.0` (SECURITY.md). |
 | `PLANT_GENOMICS_MCP_HTTP_PORT`           | `8765`            | HTTP TCP port.                                                     |
 | `PLANT_GENOMICS_MCP_HTTP_MAX_BODY`       | `2097152` (2 MiB) | Reject POSTs with `Content-Length` larger than this.               |
 | `PLANT_GENOMICS_MCP_HTTP_STATELESS`      | `1`               | `0` keeps per-client session state (SSE-style).                    |

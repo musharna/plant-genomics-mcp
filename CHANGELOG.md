@@ -102,6 +102,15 @@
   checked (live: `CO` matches 1,149 plant matrices; 25 are checked, 1,124
   counted). The cap stays at 25 to bound the load on JASPAR.
 
+- **The `plant-genomics-mcp-http` image answers through its published port.**
+  The server's `127.0.0.1` default is the container's own loopback, which
+  `docker run -p` cannot reach, so the published image served nothing. The
+  image now sets `PLANT_GENOMICS_MCP_HTTP_HOST=0.0.0.0` (the container's own
+  network); host exposure is set by `-p`, and SECURITY.md says to publish on
+  loopback with `-p 127.0.0.1:8765:8765`. The bearer token is still required.
+  A new `http-image` CI job runs the image that way and requires an MCP
+  `initialize` to answer with the token and be refused without it.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a
