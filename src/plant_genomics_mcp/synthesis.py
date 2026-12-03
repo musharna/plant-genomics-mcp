@@ -857,9 +857,10 @@ async def gene_report(
     ]
     if uniprot_row.status == "ok":
         acc = _result_dict(uniprot_row)["primaryAccession"]
-        # Every GO row is fetched: the Markdown dedups them by aspect before
-        # its top_n cap, so fewer rows would thin the summary itself. withFrom
-        # is not (the Markdown never reads it; ~2/3 of an IPI row): with
+        # One QuickGO page at its default limit (quickgo.DEFAULT_LIMIT rows), not
+        # every row: the Markdown dedups the page by aspect before its top_n
+        # cap and says "first N of M" when QuickGO states more. withFrom is
+        # left out (the Markdown never reads it; ~2/3 of an IPI row): with
         # abstracts gone the ARF5 report was still 24,776 tokens live.
         phase2_items.append(
             (
@@ -1075,6 +1076,15 @@ def _render_gene_report_md(
             bucket = by_aspect.setdefault(a.get("goAspect", "other"), [])
             if label not in bucket:
                 bucket.append(label)
+        # One QuickGO page is fetched; when QuickGO states more, say the list
+        # is drawn from part of them rather than letting it read as all.
+        stated = go.get("numberOfHits")
+        fetched = len(go["annotations"])
+        if isinstance(stated, int) and stated > fetched:
+            lines.append(
+                f"_From the first {fetched} of {stated} QuickGO annotations; "
+                "`locus_go_annotations` pages the rest._"
+            )
         for aspect in ("molecular_function", "biological_process", "cellular_component"):
             if by_aspect.get(aspect):
                 lines.append(f"**{aspect.replace('_', ' ').title()}**")
@@ -1092,6 +1102,15 @@ def _render_gene_report_md(
         for p in kegg_p["pathways"][:top_n]:
             cls = f" — {p['pathway_class']}" if p.get("pathway_class") else ""
             lines.append(f"- `{p.get('id')}` {p.get('name')}{cls}")
+        # kegg.lookup_pathways keeps a pathway whose name fetch failed as a
+        # bare id plus an errors[] entry; without this line the bare id read
+        # as a pathway with no name.
+        failed = [str(e).split(": ", 1)[0] for e in kegg_p.get("errors") or []]
+        if failed:
+            lines.append(
+                f"_{len(failed)} pathway name{'s' if len(failed) != 1 else ''} "
+                f"unavailable (KEGG fetch failed): {', '.join(failed)}_"
+            )
     elif note:
         lines.append(note)
     else:

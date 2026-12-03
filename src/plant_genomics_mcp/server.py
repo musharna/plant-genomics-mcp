@@ -2121,9 +2121,11 @@ TOOLS: list[types.Tool] = [
                 "max_wait": {
                     "type": "number",
                     "description": (
-                        "Max seconds to wait for the search to finish before "
-                        "raising UpstreamUnavailableError with the RID preserved "
-                        "(default 600)."
+                        "Max seconds to wait for the search to finish, poll time "
+                        "included, before raising UpstreamUnavailableError with "
+                        "the RID preserved (default 600). The first poll waits at "
+                        f"least {blast.MIN_CONTACT_INTERVAL:.0f}s after the submit "
+                        "(NCBI's minimum contact interval), whatever max_wait is."
                     ),
                     "default": blast.DEFAULT_MAX_WAIT,
                     "exclusiveMinimum": 0,
