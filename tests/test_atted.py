@@ -15,7 +15,11 @@ import pytest
 from pytest_httpx import HTTPXMock
 
 from plant_genomics_mcp import atted, organisms
-from plant_genomics_mcp.errors import NotFoundError, OrganismNotSupported, PlantGenomicsError
+from plant_genomics_mcp.errors import (
+    NotFoundError,
+    OrganismNotSupported,
+    UpstreamUnavailableError,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -180,16 +184,20 @@ async def test_a_score_type_that_is_missing_or_absent_from_a_row_is_refused(
         ok = await atted.lookup_coexpression(client, "Os01g0100100", organism="oryza_sativa")
     assert ok["neighbors"][0]["score"] == 8.57
 
+    # Refused before the store, as an outage: the body is asked for twice.
     atted._CACHE.clear()
-    httpx_mock.add_response(url=url, json={"result_set": [{"results": [row]}]})
+    httpx_mock.add_response(url=url, json={"result_set": [{"results": [row]}]}, is_reusable=True)
     async with httpx.AsyncClient() as client:
-        with pytest.raises(PlantGenomicsError, match=r"declares no score type \(type=None\)"):
+        with pytest.raises(UpstreamUnavailableError, match=r"declares no score type \(type=None\)"):
             await atted.lookup_coexpression(client, "Os01g0100100", organism="oryza_sativa")
 
     atted._CACHE.clear()
-    httpx_mock.add_response(url=url, json={"result_set": [{"type": "z", "results": [row]}]})
+    httpx_mock.reset()
+    httpx_mock.add_response(
+        url=url, json={"result_set": [{"type": "z", "results": [row]}]}, is_reusable=True
+    )
     async with httpx.AsyncClient() as client:
-        with pytest.raises(PlantGenomicsError, match=r"has no 'z' score.*'LSmr'"):
+        with pytest.raises(UpstreamUnavailableError, match=r"has no 'z' score.*'LSmr'"):
             await atted.lookup_coexpression(client, "Os01g0100100", organism="oryza_sativa")
 
 

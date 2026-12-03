@@ -156,6 +156,32 @@ async def test_atted_results_of_the_wrong_shape_are_an_outage_not_not_in_release
     assert up.count("atted.jp") == 3
 
 
+@pytest.mark.parametrize(
+    ("result_set", "problem"),
+    [
+        # #297 review: a later row without the declared key was refused only
+        # after the body was stored, as the base error, for the whole TTL.
+        (
+            [{"type": "z", "results": [_ATTED_ROW, {"gene": 1, "other_id": ["At1g1"]}]}],
+            "result_set[0].results: row 1 has no 'z' score (row keys: ['gene', 'other_id'])",
+        ),
+        ([{"results": [_ATTED_ROW]}], "result_set[0] declares no score type (type=None)"),
+        (["not-an-object"], "result_set[0] is str, not an object"),
+    ],
+)
+async def test_atted_a_row_the_projection_cannot_read_is_refused_before_the_store(
+    up: Upstream, client: httpx.AsyncClient, result_set: object, problem: str
+) -> None:
+    up.routes = {"atted.jp": {"result_set": result_set}}
+    with pytest.raises(UpstreamUnavailableError) as err:
+        await atted.lookup_coexpression(client, "AT1G01010", organism="arabidopsis_thaliana")
+    assert str(err.value) == _twice("ATTED-II /api5/", problem)
+    up.routes["atted.jp"] = {"result_set": [{"type": "z", "results": [_ATTED_ROW]}]}
+    out = await atted.lookup_coexpression(client, "AT1G01010", organism="arabidopsis_thaliana")
+    assert out["neighbors"][0]["score"] == 4.58
+    assert up.count("atted.jp") == 3  # the bad body was asked twice and not stored
+
+
 async def test_quickgo_a_row_not_an_object_is_an_outage_not_a_short_page(
     up: Upstream, client: httpx.AsyncClient
 ) -> None:
