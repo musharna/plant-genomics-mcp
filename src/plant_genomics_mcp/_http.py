@@ -253,9 +253,10 @@ async def request_with_retry(
 ) -> httpx.Response | Any:
     """Issue ``method url`` with the shared retry + classification policy.
 
-    Returns the raw ``httpx.Response`` on 2xx so callers retain control of
-    JSON vs text parsing and per-backend caching. Raises a typed subclass
-    of ``PlantGenomicsError`` on terminal failure.
+    Returns the raw ``httpx.Response`` on 200 (and on 204 / 303 only when
+    ``no_content_ok`` / ``see_other_ok`` opt in; any other 2xx raises) so
+    callers retain control of JSON vs text parsing and per-backend caching.
+    Raises a typed subclass of ``PlantGenomicsError`` on terminal failure.
 
     A 404 is the service's failure unless the caller shows otherwise: it is
     retried on the 5xx backoff and, once the budget is spent, raised as

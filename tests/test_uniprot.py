@@ -786,6 +786,25 @@ async def test_a_symbol_naming_several_loci_is_refused_with_the_loci(
             assert (await uniprot.lookup_locus(client, query))["primaryAccession"] == answer
 
 
+@pytest.mark.asyncio
+async def test_a_locus_query_answers_with_its_own_hit_not_the_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The refusal stops once the query appears in ANY hit, so ``hits[0]``
+    could belong to another locus that matched the search: AT2G47170 was
+    answered with AT1G59750's entry when UniProt ranked that one first."""
+    page = [_hit("Q8L7G0", "AT1G59750"), _hit("P36397", "AT2G47170")]
+
+    async def fake(client: object, q: str, *, size: int = 1) -> list[dict]:
+        return page
+
+    monkeypatch.setattr(uniprot, "_search", fake)
+    async with httpx.AsyncClient() as client:
+        assert (await uniprot.lookup_locus(client, "AT2G47170"))["primaryAccession"] == "P36397"
+        # Positive control: the locus of the first hit still gets the first hit.
+        assert (await uniprot.lookup_locus(client, "AT1G59750"))["primaryAccession"] == "Q8L7G0"
+
+
 @live_only
 @pytest.mark.asyncio
 async def test_live_arf1_is_refused_and_arf5_still_answers() -> None:

@@ -141,3 +141,35 @@ def test_assert_no_path_metachars_accepts_clean(value: str) -> None:
 def test_assert_no_path_metachars_rejects_metachars(bad: str) -> None:
     with pytest.raises(NotFoundError, match="region"):
         validators.assert_no_path_metachars(bad, field="region", backend="VEP")
+
+
+# ---- ASCII digits only (``\d`` is every Unicode decimal digit on a str pattern) ----
+
+_ARABIC_INDIC = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
+
+
+@pytest.mark.parametrize(
+    ("good", "bad"),
+    [
+        ("AT1G01060", "AT1G" + "01060".translate(_ARABIC_INDIC)),  # locus digits
+        ("AT1G01060.1", "AT1G01060." + "1".translate(_ARABIC_INDIC)),  # transcript suffix
+    ],
+)
+def test_agi_digits_are_ascii(good: str, bad: str) -> None:
+    """``AT1G٠١٠٦٠`` passed ``AGI_RE`` and reached AraGWAS / 1001 Genomes."""
+    assert validators.assert_valid_agi(good, backend="AraGWAS") == good  # positive control
+    with pytest.raises(NotFoundError, match="AGI"):
+        validators.assert_valid_agi(bad, backend="AraGWAS")
+
+
+@pytest.mark.parametrize(
+    ("good", "bad"),
+    [
+        ("MA0570.1", "MA" + "0570".translate(_ARABIC_INDIC) + ".1"),  # matrix digits
+        ("MA0570.1", "MA0570." + "1".translate(_ARABIC_INDIC)),  # version
+    ],
+)
+def test_jaspar_matrix_digits_are_ascii(good: str, bad: str) -> None:
+    validators.assert_valid_jaspar_matrix_id(good, backend="JASPAR")  # positive control
+    with pytest.raises(NotFoundError, match="invalid matrix id"):
+        validators.assert_valid_jaspar_matrix_id(bad, backend="JASPAR")

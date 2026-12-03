@@ -284,6 +284,9 @@ async def lookup_matrix(client: httpx.AsyncClient, matrix_id: str) -> dict[str, 
     Raises ``NotFoundError`` for an unknown id.
     """
     validators.assert_valid_jaspar_matrix_id(matrix_id, backend="JASPAR")
+    # JASPAR ids are upper case and its path is case-sensitive: ``ma0570.1``
+    # passed the shape check and was answered 404, "no such matrix".
+    matrix_id = matrix_id.upper()
     if "." not in matrix_id:
         matrix_id = await _resolve_latest_version(client, matrix_id)
     detail = await fetch_matrix(client, matrix_id)

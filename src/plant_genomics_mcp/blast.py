@@ -42,6 +42,7 @@ import asyncio
 import math
 import os
 import re
+import time
 from typing import Any
 
 import httpx
@@ -70,6 +71,9 @@ DEFAULT_POLL_INTERVAL = 60.0
 # poll waits at least this long after the Put even when RTOE is 0 or absent.
 MIN_CONTACT_INTERVAL = 10.0
 DEFAULT_MAX_WAIT = 600.0  # 10 minutes — typical BLAST nr search
+# The poll loop's clock. ``elapsed`` added up the sleeps only, so the time each
+# poll took went uncounted and the budget overran by it; tests swap in a fake.
+_clock = time.monotonic
 
 # Process-level cap on concurrent BLAST submissions. NCBI etiquette is "no
 # more than one request every 10 seconds"; the public HTTP transport
@@ -159,9 +163,11 @@ def _parse_status(text: str) -> str:
 def _parse_hit_table(text: str) -> list[dict[str, Any]]:
     """Parse the "Sequences producing significant alignments" block.
 
-    The block sits between a header line ending in 'significant alignments:'
-    and either a blank line followed by 'ALIGNMENTS' or two consecutive
-    blank lines. Each row is whitespace-delimited; the layout (verified
+    The block runs from the header line ending in 'significant alignments:'
+    to the first line starting 'ALIGNMENTS', or to the end of the report when
+    there is none; blank lines inside it are skipped, not a terminator. A
+    line with fewer than five tokens is skipped. Each row is
+    whitespace-delimited; the layout (verified
     against live NCBI BLAST output 2026-05-21) is:
 
         <accession> <description...>  <bit_score>  <evalue>  <identity%>
@@ -406,10 +412,11 @@ async def blast_sequence(
                 f"BLAST RID={rid}: NCBI estimates RTOE={rtoe}s, longer than "
                 f"max_wait={max_wait:.0f}s; polling every {interval:.0f}s until max_wait"
             )
+        started = _clock()
         await asyncio.sleep(first_poll)
-        elapsed = first_poll
         while True:
             status = await poll_status(client, rid)
+            elapsed = _clock() - started
             if status == "READY":
                 await progress.notify(f"BLAST RID={rid} READY after {elapsed:.0f}s")
                 break
@@ -434,7 +441,6 @@ async def blast_sequence(
                 )
             await progress.notify(f"BLAST RID={rid} {status} ({elapsed:.0f}s/{max_wait:.0f}s)")
             await asyncio.sleep(interval)
-            elapsed += interval
         report = await fetch_result(client, rid)
     hits = _parse_hit_table(report)
     truncated = len(report.encode("utf-8")) > RAW_REPORT_CAP_BYTES

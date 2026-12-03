@@ -31,13 +31,15 @@ LOCUS_RE: re.Pattern[str] = re.compile(r"^[A-Za-z0-9._-]+\Z")
 # Arabidopsis-only backends (AraGWAS, 1001 Genomes) where a malformed AGI
 # otherwise reaches an upstream that answers HTTP 500 (misread as an outage)
 # instead of a clean not-found — see the 2026-07-21 audit (M6).
-AGI_RE: re.Pattern[str] = re.compile(r"^AT[1-5CM]G\d{5}(\.\d+)?\Z", re.IGNORECASE)
+# Digits are ``[0-9]``, never ``\d``: on a str pattern ``\d`` is any Unicode
+# decimal digit, so an Arabic-Indic ``AT1G٠١٠١٠`` passed as an AGI.
+AGI_RE: re.Pattern[str] = re.compile(r"^AT[1-5CM]G[0-9]{5}(\.[0-9]+)?\Z", re.IGNORECASE)
 
 # JASPAR matrix (profile) identifier: a 2-4 letter collection prefix, digits,
 # and an optional ``.N`` release version — e.g. ``MA0570.1`` (CORE), ``PB0001.1``
 # (PBM), ``UN0123.1`` (unvalidated). Templated straight into the API path, so it
 # gets a dedicated shape check rather than the permissive ``LOCUS_RE``.
-JASPAR_MATRIX_RE: re.Pattern[str] = re.compile(r"^[A-Za-z]{2,4}\d{3,7}(\.\d+)?\Z")
+JASPAR_MATRIX_RE: re.Pattern[str] = re.compile(r"^[A-Za-z]{2,4}[0-9]{3,7}(\.[0-9]+)?\Z")
 
 # Characters that would break out of the URL path/query segment a value is
 # templated into (path traversal, extra query params, fragment). Applied to
