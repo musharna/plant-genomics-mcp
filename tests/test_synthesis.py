@@ -1836,8 +1836,14 @@ async def test_biological_context_synth_live_at1g01010():
     # STRING 12.5 names Arabidopsis partners by UniProt accession (3702.Q5MK24,
     # 2026-12-03), so no partner can match an ATTED-II AGI: no list, a reason.
     # Should STRING go back to locus ids, the list returns and the note goes.
+    from plant_genomics_mcp import uniprot
+
     partner_ids = [p["string_id"] for p in env.result["string_partners"]["partners"]]
-    if all(re.match(r"^3702\.[OPQ][0-9]|^3702\.[A-NR-Z][0-9]", i) for i in partner_ids):
+    # Non-empty, as the production guard requires: all([]) is True, and zero
+    # partners merge to an empty list with no note (#300 review).
+    if partner_ids and all(
+        uniprot._looks_like_uniprot_accession(i.split(".", 1)[-1]) for i in partner_ids
+    ):
         assert env.result["consensus_partners"] is None, partner_ids
         assert env.result["consensus_partners_note"] == "identifier_spaces_differ"
     else:
