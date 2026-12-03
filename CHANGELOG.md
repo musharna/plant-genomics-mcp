@@ -208,6 +208,7 @@
   `locus_go_annotations` skips it for 10 minutes instead of waiting 16-20 s
   on every call. VEP and region paths refuse `.`, `..` and control
   characters. Two unused UniProt constants are gone.
+
 - **The HTTP server accepts the `Bearer` scheme in any case.** The scheme name
   is case-insensitive (RFC 9110 §11.1), so `bearer <token>` was a valid
   credential refused with 401. The token still has to match exactly.
