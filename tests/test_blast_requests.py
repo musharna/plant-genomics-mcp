@@ -91,7 +91,7 @@ async def test_a_poll_asks_ncbi_for_the_search_info_of_its_rid(httpx_mock: HTTPX
     (req,) = httpx_mock.get_requests()
     p = req.url.params
     assert (p["CMD"], p["RID"], p["FORMAT_OBJECT"]) == ("Get", "RID42", "SearchInfo")
-    assert req.extensions["timeout"]["read"] == blast.DEFAULT_TIMEOUT
+    assert req.extensions["timeout"]["read"] == 60.0
 
 
 @pytest.mark.asyncio
@@ -105,7 +105,7 @@ async def test_the_result_is_fetched_as_text_for_its_rid(httpx_mock: HTTPXMock) 
     (req,) = httpx_mock.get_requests()
     p = req.url.params
     assert (p["CMD"], p["RID"], p["FORMAT_TYPE"]) == ("Get", "RID42", "Text")
-    assert req.extensions["timeout"]["read"] == blast.DEFAULT_TIMEOUT
+    assert req.extensions["timeout"]["read"] == 60.0
 
 
 # ---------- blast_sequence ----------

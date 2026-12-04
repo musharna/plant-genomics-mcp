@@ -44,6 +44,31 @@
   in PANTHER's name. mutmut 3.8.1 over the module: 31 survivors to 10, each
   left message text or equivalent (a default passed explicitly, method and
   header-name case, a validation-only read whose result is discarded). Tests
+- **ATTED-II tests read a neighbour without a listed locus, a `result_set`
+  object beside an error, `top_n` below 2 and the not-in-release message
+  (#96).** An `other_id` that is empty or a bare string (indexing either
+  would raise or give one letter), a `result_set` that is an object while
+  the answer also carries an error, `top_n` of 0 or 1, the release named in
+  the not-found, and the backend named in a refused locus could each change
+  with the suite green. mutmut 3.8.1 over the module: 35 survivors to 20,
+  left as message text, header case and checks `_answer_shape` already
+  makes. Tests only.
+
+- **The #96 request tests pin their values as literals.** The UniProt,
+  BLAST and g:Profiler request tests compared the timeout, UniProt's member
+  fields and g:Profiler's sources and query cap with the module constants
+  the requests are built from, so any value those constants took (a timeout
+  of `None` included) passed. Each is now a literal, seen to fail when its
+  constant changes; two refusal tests gained the accepted answer beside
+  them. Tests only.
+
+- **Planteome tests read the Solr query and the rollup's edges (#96).** No
+  test read the query parser (`defType=edismax`), fields or response format
+  sent, the existence probe's path and row count, a `limit` below 2, or a
+  versioned Arabidopsis locus (only tomato's version is dropped), so each
+  could change with the suite green; nor did the rollup see a row without a
+  term before the rest, or a term without a name. mutmut 3.8.1 over the
+  module: 31 survivors to 13, each left message text or equivalent. Tests
   only.
 
 - **OrthoDB tests read the target-organism answer, the members and the

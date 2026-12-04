@@ -41,7 +41,7 @@ async def test_the_request_states_every_option_that_changes_the_answer(
     assert json.loads(req.content) == {
         "organism": "athaliana",
         "query": ["AT1G01010"],
-        "sources": list(gprofiler.DEFAULT_SOURCES),
+        "sources": ["GO:BP", "GO:MF", "GO:CC", "KEGG"],
         "user_threshold": 0.01,
         "significance_threshold_method": "g_SCS",
         "no_evidences": True,
@@ -49,7 +49,7 @@ async def test_the_request_states_every_option_that_changes_the_answer(
     }
     assert req.headers["Accept"] == "application/json"
     assert req.headers["Content-Type"] == "application/json"
-    assert req.extensions["timeout"]["read"] == gprofiler.DEFAULT_TIMEOUT
+    assert req.extensions["timeout"]["read"] == 60.0
 
 
 @pytest.mark.asyncio
@@ -78,10 +78,10 @@ async def test_top_n_below_two_returns_one_term(httpx_mock: HTTPXMock, top_n: in
 @pytest.mark.asyncio
 async def test_a_query_of_exactly_the_cap_is_sent(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(method="POST", url=PROFILE_URL, json=_payload())
-    query = [f"GENE{i}" for i in range(gprofiler.MAX_QUERY)]
+    query = [f"GENE{i}" for i in range(10_000)]
     async with httpx.AsyncClient() as client:
         await gprofiler.go_enrichment(client, query)
-    assert len(json.loads(httpx_mock.get_requests()[0].content)["query"]) == gprofiler.MAX_QUERY
+    assert len(json.loads(httpx_mock.get_requests()[0].content)["query"]) == 10_000
 
 
 def test_a_term_without_a_p_value_sorts_last() -> None:
