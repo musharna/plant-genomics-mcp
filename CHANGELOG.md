@@ -108,6 +108,11 @@
 
 - **Tests: an inert sleep patch removed from the ATTED edge tests** (#313 review). The patched retry path is never reached by a 200 answer.
 
+- **ThaleMine tests read the whole query each tool sends and the values that are not strings (#96).** New
+  `tests/test_thalemine_edges.py`: the exact query XML, method and timeout for both tools, the wrong-payload
+  messages, a gene symbol, partner symbol, PubMed id or time stamp that is not a string, empty or non-string
+  evidence values, the refusal messages, `found` with a single row, and the interactions report URL. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
