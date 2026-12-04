@@ -44,6 +44,7 @@
   in PANTHER's name. mutmut 3.8.1 over the module: 31 survivors to 10, each
   left message text or equivalent (a default passed explicitly, method and
   header-name case, a validation-only read whose result is discarded). Tests
+
 - **ATTED-II tests read a neighbour without a listed locus, a `result_set`
   object beside an error, `top_n` below 2 and the not-in-release message
   (#96).** An `other_id` that is empty or a bare string (indexing either
