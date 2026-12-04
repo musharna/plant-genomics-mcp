@@ -248,6 +248,15 @@
   fails, the list is null with `consensus_partners_note` as before. Python
   API: `uniprot.accession_loci`.
 
+- **`phytozome_lookup_locus` answers only for the gene asked for.** It returned
+  BioMart's first row unchecked, so a filter match on another gene would have
+  answered for it. It now returns the row whose gene name is the queried
+  locus (case-insensitive), wherever it is, and raises `NotFoundError` naming
+  the other genes when none is. The verbatim live answer and the 12-organism
+  live probes all name the queried gene, so correct lookups are unchanged.
+  (Phytozome has been down for maintenance since 2026-11-09, so this was not
+  re-checked live.)
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a
