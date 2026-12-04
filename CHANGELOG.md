@@ -45,6 +45,39 @@
   left message text or equivalent (a default passed explicitly, method and
   header-name case, a validation-only read whose result is discarded). Tests
   only.
+- **OrthoDB tests read the target-organism answer, the members and the
+  shared-match refusal (#96).** No test checked that an answer filtered to
+  a target organism says `found: true`, pages from its offset with a cursor
+  of its own, or names its group; nor read a member's `xref` and
+  `description`, a gene row that is not an object before the rest, a 403
+  rate refusal asked again, a group answer that is not an object, or the
+  edges of the shared-match refusal (exactly two groups, a group without a
+  name, the "first N listed" note). Each could change with the suite green.
+  mutmut 3.8.1 over the module: 49 survivors to 11, each left message text
+  or equivalent. Tests only.
+
+- **BAR tests read which /gaia row speaks for a locus, the eFP ecotype fields
+  and the AIV rows (#96).** No test put another row with a gene id before
+  the locus's own, so matching the locus in the wrong case, or not at all,
+  passed; nor did one omit `probeset` or `code`, cut an ecotype name with
+  two `<br>` breaks, answer world eFP with no ecotypes, send a thalemine row
+  one column short or without a length, put a non-object row before the
+  rest of an AIV answer, or send a failure that carries a `data` list. Each
+  is now pinned, with BAR's own miss text in the not-found and every invalid
+  locus refused in BAR's name. mutmut 3.8.1 over the module: 100 survivors
+  to 27 measured, then one more killed; the rest are message text or
+  equivalent. Tests only.
+
+- **`upstream_release` tests send answers of the wrong JSON type (#96).** Every
+  broken-shape fixture was an object with a key missing, so a list where
+  Ensembl, QuickGO or JASPAR send an object, a STRING row that is not an
+  object or an empty STRING list, a QuickGO block that is not an object, or
+  JASPAR `results` that is not a list could each have reached `.get` or `[0]`
+  and leaked a raw `AttributeError` / `IndexError` with the suite green. Each
+  is now refused as a changed shape, with the well-formed answer read by the
+  same fetcher in the same test; the Ensembl and QuickGO reads are checked to
+  ask for JSON. mutmut 3.8.1 over the module: 105 survivors to 89, left as
+  message and description text and header-name case. Tests only.
 
 ## v1.33.0 — 2026-12-04
 
