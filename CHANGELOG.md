@@ -36,6 +36,18 @@
   the fetch, which needs a READY report's live body (no scripted search
   finished on 2026-12-04). Tests only.
 
+- **BAR tests read which /gaia row speaks for a locus, the eFP ecotype fields
+  and the AIV rows (#96).** No test put another row with a gene id before
+  the locus's own, so matching the locus in the wrong case, or not at all,
+  passed; nor did one omit `probeset` or `code`, cut an ecotype name with
+  two `<br>` breaks, answer world eFP with no ecotypes, send a thalemine row
+  one column short or without a length, put a non-object row before the
+  rest of an AIV answer, or send a failure that carries a `data` list. Each
+  is now pinned, with BAR's own miss text in the not-found and every invalid
+  locus refused in BAR's name. mutmut 3.8.1 over the module: 100 survivors
+  to 27 measured, then one more killed; the rest are message text or
+  equivalent. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
