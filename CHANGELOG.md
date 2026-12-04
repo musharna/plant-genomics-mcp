@@ -36,6 +36,16 @@
   the fetch, which needs a READY report's live body (no scripted search
   finished on 2026-12-04). Tests only.
 
+- **ATTED-II tests read a neighbour without a listed locus, a `result_set`
+  object beside an error, `top_n` below 2 and the not-in-release message
+  (#96).** An `other_id` that is empty or a bare string (indexing either
+  would raise or give one letter), a `result_set` that is an object while
+  the answer also carries an error, `top_n` of 0 or 1, the release named in
+  the not-found, and the backend named in a refused locus could each change
+  with the suite green. mutmut 3.8.1 over the module: 35 survivors to 20,
+  left as message text, header case and checks `_answer_shape` already
+  makes. Tests only.
+
 - **The #96 request tests pin their values as literals.** The UniProt,
   BLAST and g:Profiler request tests compared the timeout, UniProt's member
   fields and g:Profiler's sources and query cap with the module constants
