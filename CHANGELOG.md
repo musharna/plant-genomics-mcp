@@ -36,6 +36,15 @@
   the fetch, which needs a READY report's live body (no scripted search
   finished on 2026-12-04). Tests only.
 
+- **Planteome tests read the Solr query and the rollup's edges (#96).** No
+  test read the query parser (`defType=edismax`), fields or response format
+  sent, the existence probe's path and row count, a `limit` below 2, or a
+  versioned Arabidopsis locus (only tomato's version is dropped), so each
+  could change with the suite green; nor did the rollup see a row without a
+  term before the rest, or a term without a name. mutmut 3.8.1 over the
+  module: 31 survivors to 13, each left message text or equivalent. Tests
+  only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
