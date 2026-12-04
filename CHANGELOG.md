@@ -47,6 +47,16 @@
   locus refused in BAR's name. mutmut 3.8.1 over the module: 100 survivors
   to 27 measured, then one more killed; the rest are message text or
   equivalent. Tests only.
+- **`upstream_release` tests send answers of the wrong JSON type (#96).** Every
+  broken-shape fixture was an object with a key missing, so a list where
+  Ensembl, QuickGO or JASPAR send an object, a STRING row that is not an
+  object or an empty STRING list, a QuickGO block that is not an object, or
+  JASPAR `results` that is not a list could each have reached `.get` or `[0]`
+  and leaked a raw `AttributeError` / `IndexError` with the suite green. Each
+  is now refused as a changed shape, with the well-formed answer read by the
+  same fetcher in the same test; the Ensembl and QuickGO reads are checked to
+  ask for JSON. mutmut 3.8.1 over the module: 105 survivors to 89, left as
+  message and description text and header-name case. Tests only.
 
 ## v1.33.0 — 2026-12-04
 
