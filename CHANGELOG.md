@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v1.33.0 — 2026-12-04
+
+**58 tools / 24 backends** — no new tool. A minor release from a whole-project
+audit: `biological_context_synth` merges STRING and ATTED-II partners again
+(a new mapping step and result field), the HTTP image answers through its
+published port, and over thirty fixes to answers that were wrong, partial or
+mislabeled without saying so.
+
 - **A `Retry-After` of `nan` or a negative number takes the backoff.**
   `float()` parses both, so `nan` reached `asyncio.sleep` and failed the call
   with a raw `ValueError` instead of retrying, and a negative value retried at
