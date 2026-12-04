@@ -36,6 +36,17 @@
   the fetch, which needs a READY report's live body (no scripted search
   finished on 2026-12-04). Tests only.
 
+- **OrthoDB tests read the target-organism answer, the members and the
+  shared-match refusal (#96).** No test checked that an answer filtered to
+  a target organism says `found: true`, pages from its offset with a cursor
+  of its own, or names its group; nor read a member's `xref` and
+  `description`, a gene row that is not an object before the rest, a 403
+  rate refusal asked again, a group answer that is not an object, or the
+  edges of the shared-match refusal (exactly two groups, a group without a
+  name, the "first N listed" note). Each could change with the suite green.
+  mutmut 3.8.1 over the module: 49 survivors to 11, each left message text
+  or equivalent. Tests only.
+
 - **BAR tests read which /gaia row speaks for a locus, the eFP ecotype fields
   and the AIV rows (#96).** No test put another row with a gene id before
   the locus's own, so matching the locus in the wrong case, or not at all,
