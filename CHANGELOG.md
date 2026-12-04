@@ -45,6 +45,7 @@
   with the suite green. mutmut 3.8.1 over the module: 35 survivors to 20,
   left as message text, header case and checks `_answer_shape` already
   makes. Tests only.
+
 - **The #96 request tests pin their values as literals.** The UniProt,
   BLAST and g:Profiler request tests compared the timeout, UniProt's member
   fields and g:Profiler's sources and query cap with the module constants
