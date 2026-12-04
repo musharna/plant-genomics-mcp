@@ -108,6 +108,11 @@
 
 - **Tests: an inert sleep patch removed from the ATTED edge tests** (#313 review). The patched retry path is never reached by a 200 answer.
 
+- **`_http` tests read cursor field checks, the interposed-HTML window, small Retry-After values and the length of
+  quoted text (#96).** New `tests/test__http_edges.py`: every named cursor field is checked, offset 0 is a position,
+  the 512-byte HTML window and BOM-only strip, a Retry-After of 0 or 0.5 s honoured, and the 200 / 160 / 120
+  character caps on quoted bodies and faults. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
