@@ -348,9 +348,12 @@ async def test_a_hit_for_an_accession_not_asked_for_is_dropped(httpx_mock: HTTPX
 
 
 @pytest.mark.asyncio
-async def test_a_body_that_is_not_json_names_the_service(
+async def test_an_html_page_in_place_of_json_names_the_service(
     httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """An HTML page (a maintenance or challenge page) is refused by the retry
+    layer before ``json_body`` runs, so this pins the service name in that
+    retry-exhaustion message, not ``json_body``'s own (#304 review)."""
     httpx_mock.add_response(
         url=SEARCH,
         text="<html>maintenance</html>",
