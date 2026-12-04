@@ -108,6 +108,13 @@
 
 - **Tests: an inert sleep patch removed from the ATTED edge tests** (#313 review). The patched retry path is never reached by a 200 answer.
 
+- **JASPAR tests read the consensus floor, the projected fields, the search page range and what `lookup_locus`
+  hands UniProt (#96).** New `tests/test_jaspar_edges.py`: an enriched non-top base and one at exactly 0.25, every
+  projected field, the request's method, Accept header and timeout, a 404 from `versions/`, pages 1-2 and the
+  ten-page limit, an exact name checked before its renamed versions, the counts of an empty answer, the refusal
+  messages, the caller's client, organism and the record's own taxid, a search row without a matrix id, and a
+  candidate answered 404 before a confirmed one. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
