@@ -78,3 +78,8 @@ async def test_a_failed_answer_names_its_type_and_shows_the_body(httpx_mock: HTT
         with pytest.raises(UpstreamUnavailableError) as err:
             await panther.lookup_locus(client, "AT1G01060", "arabidopsis")
     assert f"({str(body)[:120]}); this is not an unmapped gene" in str(err.value)
+    # Positive control (#307 review): a payload naming the gene is read.
+    httpx_mock.add_response(url=_URL, json=_resp({"gene": _GENE}))
+    async with httpx.AsyncClient() as client:
+        r = await panther.lookup_locus(client, "AT1G01060", "arabidopsis")
+    assert r["found"] is True
