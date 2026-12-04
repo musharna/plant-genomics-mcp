@@ -91,10 +91,16 @@ def test_a_term_without_a_p_value_sorts_last() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_bad_background_is_named_as_the_background() -> None:
+async def test_a_bad_background_is_named_as_the_background(httpx_mock: HTTPXMock) -> None:
     async with httpx.AsyncClient() as client:
         with pytest.raises(ValueError, match=r"^background must hold only strings"):
             await gprofiler.go_enrichment(client, ["AT1G01010"], background=["AT1G01020", 7])
+    assert httpx_mock.get_requests() == []
+    # Positive control (#305 review): the same list without the number is sent.
+    httpx_mock.add_response(method="POST", url=PROFILE_URL, json=_payload())
+    async with httpx.AsyncClient() as client:
+        await gprofiler.go_enrichment(client, ["AT1G01010"], background=["AT1G01020"])
+    assert json.loads(httpx_mock.get_requests()[0].content)["background"] == ["AT1G01020"]
 
 
 @pytest.mark.asyncio
