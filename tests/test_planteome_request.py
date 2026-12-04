@@ -15,7 +15,10 @@ from pytest_httpx import HTTPXMock
 from plant_genomics_mcp import planteome
 from tests.test_planteome import _doc, _payload
 
-_SELECT = f"{planteome.BASE_URL}{planteome.SELECT_PATH}"
+# Literals, not the module's constants: a test reading the constant the
+# request is built from passes whatever the constant becomes (#310 review).
+_SELECT = "https://browser.planteome.org/solr/select"
+_QF = "bioentity_label_searchable synonym bioentity_name_searchable"
 
 
 @pytest.mark.asyncio
@@ -30,7 +33,7 @@ async def test_the_annotation_query_states_its_parser_fields_and_format(
     assert req.url.copy_with(query=None) == httpx.URL(_SELECT)
     assert (p["defType"], p["qf"], p["wt"], p["rows"]) == (
         "edismax",
-        planteome._QUERY_FIELDS,
+        _QF,
         "json",
         "7",
     )
