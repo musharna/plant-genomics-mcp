@@ -225,6 +225,10 @@ LIVE_BODY = json.loads(
 )
 
 
+async def _no_sleep(_seconds: float) -> None:
+    pass
+
+
 @pytest.fixture(autouse=True)
 def _clear_cache() -> None:
     uniprot._CACHE.clear()
@@ -286,12 +290,79 @@ async def test_a_versioned_accession_is_asked_bare_and_answered_as_passed(
 async def test_an_unreadable_answer_is_an_outage_and_not_stored(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(url=SEARCH, json={"results": "nope"})
     async with httpx.AsyncClient() as client:
-        with pytest.raises(UpstreamUnavailableError, match="accession loci"):
+        # The service is named exactly: the error text is the wire contract.
+        with pytest.raises(
+            UpstreamUnavailableError, match=r"(?<!X)UniProt search \(accession loci\)(?!X)"
+        ):
             await uniprot.accession_loci(client, ["Q5MK24"])
     httpx_mock.add_response(url=SEARCH, json=LIVE_BODY)
     async with httpx.AsyncClient() as client:
         assert (await uniprot.accession_loci(client, ["Q5MK24"]))["Q5MK24"] == ["AT1G01020"]
     assert len(httpx_mock.get_requests()) == 2  # the bad body was not cached
+
+
+@pytest.mark.asyncio
+async def test_the_request_asks_for_the_member_fields_as_json(httpx_mock: HTTPXMock) -> None:
+    """#96 survivors: format, fields, size, the Accept header and the timeout
+    could each be dropped or mangled with every test still green."""
+    httpx_mock.add_response(url=SEARCH, method="GET", json=LIVE_BODY)
+    async with httpx.AsyncClient() as client:
+        await uniprot.accession_loci(client, ["Q5MK24", "Q5VRM7", "P99999"])
+    (req,) = httpx_mock.get_requests()
+    assert req.method == "GET"
+    assert dict(req.url.params) == {
+        "query": "accession:Q5MK24 OR accession:Q5VRM7 OR accession:P99999",
+        "format": "json",
+        "fields": uniprot._MEMBER_FIELDS,
+        "size": "3",
+    }
+    assert req.headers["Accept"] == "application/json"
+    assert req.extensions["timeout"]["read"] == uniprot.DEFAULT_TIMEOUT
+
+
+@pytest.mark.asyncio
+async def test_a_second_ask_is_answered_from_the_cache(httpx_mock: HTTPXMock) -> None:
+    """#96 survivors: skipping the cache read or storing nothing passed."""
+    httpx_mock.add_response(url=SEARCH, json=LIVE_BODY)
+    async with httpx.AsyncClient() as client:
+        first = await uniprot.accession_loci(client, ["Q5MK24", "Q5VRM7"])
+        second = await uniprot.accession_loci(client, ["Q5MK24", "Q5VRM7"])
+    assert first == second == {"Q5MK24": ["AT1G01020"], "Q5VRM7": ["Os06g0110000"]}
+    assert len(httpx_mock.get_requests()) == 1
+    # Control: a different list is a different question, asked upstream.
+    httpx_mock.add_response(url=SEARCH, json={"results": []})
+    async with httpx.AsyncClient() as client:
+        assert await uniprot.accession_loci(client, ["P99999"]) == {}
+    assert len(httpx_mock.get_requests()) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_hit_for_an_accession_not_asked_for_is_dropped(httpx_mock: HTTPXMock) -> None:
+    """UniProt's search can return hits the caller never named; the answer
+    holds only the accessions asked for. (The batch check's ``and`` -> ``or``
+    mutants are equivalent: the final mapping drops the extra hit too.)"""
+    httpx_mock.add_response(url=SEARCH, json=LIVE_BODY)
+    async with httpx.AsyncClient() as client:
+        out = await uniprot.accession_loci(client, ["Q5MK24"])
+    assert out == {"Q5MK24": ["AT1G01020"]}  # Q5VRM7 came back too, unasked
+
+
+@pytest.mark.asyncio
+async def test_a_body_that_is_not_json_names_the_service(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    httpx_mock.add_response(
+        url=SEARCH,
+        text="<html>maintenance</html>",
+        headers={"Content-Type": "application/json"},
+        is_reusable=True,
+    )
+    monkeypatch.setattr(uniprot._http.asyncio, "sleep", _no_sleep)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(
+            UpstreamUnavailableError, match=r"(?<!X)UniProt search \(accession loci\)(?!X)"
+        ):
+            await uniprot.accession_loci(client, ["Q5MK24"])
 
 
 @pytest.mark.skipif(not LIVE, reason="set PLANT_GENOMICS_MCP_LIVE=1 to run")
