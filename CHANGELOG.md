@@ -43,6 +43,7 @@
   of `None` included) passed. Each is now a literal, seen to fail when its
   constant changes; two refusal tests gained the accepted answer beside
   them. Tests only.
+
 - **Planteome tests read the Solr query and the rollup's edges (#96).** No
   test read the query parser (`defType=edismax`), fields or response format
   sent, the existence probe's path and row count, a `limit` below 2, or a
