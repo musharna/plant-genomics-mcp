@@ -108,6 +108,10 @@
 
 - **Tests: an inert sleep patch removed from the ATTED edge tests** (#313 review). The patched retry path is never reached by a 200 answer.
 
+- **AraGWAS tests read a page whose `links` is not an object and the gene search's request and body check (#96).**
+  New `tests/test_aragwas_edges.py`: such a page is refused before the store, the gene search asks for JSON within 30 s,
+  a gene search that is not a list leaves the outage standing, and a refused AGI names AraGWAS. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
