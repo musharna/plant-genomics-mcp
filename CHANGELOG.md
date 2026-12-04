@@ -47,6 +47,7 @@
   locus refused in BAR's name. mutmut 3.8.1 over the module: 100 survivors
   to 27 measured, then one more killed; the rest are message text or
   equivalent. Tests only.
+
 - **`upstream_release` tests send answers of the wrong JSON type (#96).** Every
   broken-shape fixture was an object with a key missing, so a list where
   Ensembl, QuickGO or JASPAR send an object, a STRING row that is not an
