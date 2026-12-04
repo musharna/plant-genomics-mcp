@@ -36,6 +36,16 @@
   the fetch, which needs a READY report's live body (no scripted search
   finished on 2026-12-04). Tests only.
 
+- **PANTHER tests read the request, the cache and an empty gene list (#96).**
+  No test asked for one locus twice, so a cache that was never read, stored
+  nothing, or keyed every locus to the first answer passed; nor did one read
+  the request's Accept header or timeout, send a gene list PANTHER left empty
+  (indexing it would have raised), or check that an invalid locus is refused
+  in PANTHER's name. mutmut 3.8.1 over the module: 31 survivors to 10, each
+  left message text or equivalent (a default passed explicitly, method and
+  header-name case, a validation-only read whose result is discarded). Tests
+  only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
