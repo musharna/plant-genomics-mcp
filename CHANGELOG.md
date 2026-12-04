@@ -97,6 +97,8 @@
   ask for JSON. mutmut 3.8.1 over the module: 105 survivors to 89, left as
   message and description text and header-name case. Tests only.
 
+- **Tests: an inert sleep patch removed from the ATTED edge tests** (#313 review). The patched retry path is never reached by a 200 answer.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project

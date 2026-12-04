@@ -13,7 +13,7 @@ import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
-from plant_genomics_mcp import _http, atted
+from plant_genomics_mcp import atted
 from plant_genomics_mcp.errors import NotFoundError, UpstreamUnavailableError
 
 _URL = "https://atted.jp/api5/?gene=AT1G01010&topN=25&db=Ath-u.c4-0"
@@ -30,12 +30,8 @@ def test_a_neighbour_without_a_listed_locus_has_none() -> None:
 
 @pytest.mark.asyncio
 async def test_a_result_set_that_is_an_object_is_refused_even_beside_an_error(
-    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+    httpx_mock: HTTPXMock,
 ) -> None:
-    async def _no_sleep(_s: float) -> None:
-        return None
-
-    monkeypatch.setattr(_http.asyncio, "sleep", _no_sleep)
     body = {"result_set": {"0": _ROW}, "error": "partial"}
     httpx_mock.add_response(url=_URL, json=body, is_reusable=True)
     async with httpx.AsyncClient() as client:
