@@ -36,6 +36,14 @@
   the fetch, which needs a READY report's live body (no scripted search
   finished on 2026-12-04). Tests only.
 
+- **The #96 request tests pin their values as literals.** The UniProt,
+  BLAST and g:Profiler request tests compared the timeout, UniProt's member
+  fields and g:Profiler's sources and query cap with the module constants
+  the requests are built from, so any value those constants took (a timeout
+  of `None` included) passed. Each is now a literal, seen to fail when its
+  constant changes; two refusal tests gained the accepted answer beside
+  them. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project

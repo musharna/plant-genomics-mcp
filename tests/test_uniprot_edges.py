@@ -73,7 +73,7 @@ async def test_a_search_answer_carries_uniprots_release_and_is_cached(
     assert first["primaryAccession"] == second["primaryAccession"] == "Q0WV96"
     (req,) = httpx_mock.get_requests()
     assert req.headers["Accept"] == "application/json"
-    assert req.extensions["timeout"]["read"] == uniprot.DEFAULT_TIMEOUT
+    assert req.extensions["timeout"]["read"] == 30.0
 
 
 @pytest.mark.asyncio
@@ -88,7 +88,7 @@ async def test_an_entry_answer_carries_uniprots_release(httpx_mock: HTTPXMock) -
     assert out["upstream_version"] == "2026_04"
     (req,) = httpx_mock.get_requests()
     assert req.headers["Accept"] == "application/json"
-    assert req.extensions["timeout"]["read"] == uniprot.DEFAULT_TIMEOUT
+    assert req.extensions["timeout"]["read"] == 30.0
 
 
 # ---------- _inactive_reason ----------
@@ -207,7 +207,7 @@ async def test_each_interpro_entry_is_checked_once_and_on_its_own(httpx_mock: HT
         "/interpro/api/entry/pfam/PF99999/",
     ]
     assert reqs[0].headers["Accept"] == "application/json"
-    assert reqs[0].extensions["timeout"]["read"] == uniprot.DEFAULT_TIMEOUT
+    assert reqs[0].extensions["timeout"]["read"] == 30.0
 
 
 @pytest.mark.asyncio
@@ -219,6 +219,13 @@ async def test_an_interpro_answer_of_the_wrong_shape_is_refused(
     async with httpx.AsyncClient() as client:
         with pytest.raises(PlantGenomicsError, match="does not name 'PF00069'"):
             await uniprot._assert_entry_exists(client, "pfam", "PF00069")
+    # Positive control: an answer naming the entry is accepted.
+    uniprot._CACHE.clear()
+    httpx_mock.add_response(
+        url=INTERPRO.format("PF00069"), json={"metadata": {"accession": "PF00069"}}
+    )
+    async with httpx.AsyncClient() as client:
+        assert await uniprot._assert_entry_exists(client, "pfam", "PF00069") is None
 
 
 # ---------- fetch_sequence / entry_members ----------
@@ -235,7 +242,7 @@ async def test_a_versioned_accession_fetches_the_bare_fasta_with_a_timeout(
     async with httpx.AsyncClient() as client:
         assert await uniprot.fetch_sequence(client, "Q0WV96.2") == "MEDQ"
     (req,) = httpx_mock.get_requests()
-    assert req.extensions["timeout"]["read"] == uniprot.DEFAULT_TIMEOUT
+    assert req.extensions["timeout"]["read"] == 30.0
 
 
 @pytest.mark.asyncio
