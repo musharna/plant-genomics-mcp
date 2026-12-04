@@ -23,6 +23,19 @@
   module: 61 survivors to 23, each left message text or equivalent. Tests
   only.
 
+- **BLAST tests read the polls, the fetch and the hit table (#96).** No test
+  read the poll or fetch request, so polling or fetching with no RID passed,
+  and the hit-table parser could stop at its first header or rule row, drop
+  the description's first word or the final hit's last character with the
+  suite green. Now pinned: both requests' fields and timeout, the RID carried
+  from the Put to every Get, header, rule and short rows skipped, non-numeric
+  scores kept as text, megablast off unless asked, an estimate equal to the
+  budget waited out without the over-budget notice, `elapsed_seconds` and a
+  report of exactly the cap. mutmut 3.8.1 over the module: 90 survivors to
+  34, left as message text, equivalents, and `allow_html` on the polls and
+  the fetch, which needs a READY report's live body (no scripted search
+  finished on 2026-12-04). Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
