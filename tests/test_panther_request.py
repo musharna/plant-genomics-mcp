@@ -26,7 +26,7 @@ async def test_the_request_asks_for_json_within_the_timeout(httpx_mock: HTTPXMoc
         await panther.lookup_locus(client, "AT1G01060", "arabidopsis")
     (req,) = httpx_mock.get_requests()
     assert req.headers["Accept"] == "application/json"
-    assert req.extensions["timeout"]["read"] == panther.DEFAULT_TIMEOUT
+    assert req.extensions["timeout"]["read"] == 30.0  # a literal: see LESSONS (#310 review)
 
 
 @pytest.mark.asyncio
