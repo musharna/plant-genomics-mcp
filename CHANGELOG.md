@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- **UniProt tests observe what surviving mutants showed they did not (#96).**
+  Of the module's 223 surviving mutants, 95 are now killed (mutmut 3.8.1,
+  re-run locally): the search, entry and InterPro caches (one InterPro
+  entry could have vouched for every other), the release header in results,
+  the request's fields, size, Accept header and timeout, rice ordered-locus
+  names kept in their own case, non-string ids skipped, inactive-entry
+  reasons of other shapes, a FASTA body without a header, a paging link
+  without a cursor, and a forged cursor holding a number. The 128 left are
+  message text or equivalent (a default passed explicitly, `split` on an id
+  with one dot). Tests only; no code change.
+
+- **`go_enrichment` tests read what is sent to g:Profiler (#96).** No test
+  checked the request options, so flipping `no_iea` (whether electronically
+  inferred GO annotations count), `no_evidences` or the threshold method
+  changed every enrichment with the suite green. The request body, headers
+  and timeout are now pinned, with the threshold's edges (0 refused, 1
+  allowed), `top_n` below 2, a query of exactly the cap, terms without a
+  p-value sorting last, and the per-query cache. mutmut 3.8.1 over the
+  module: 61 survivors to 23, each left message text or equivalent. Tests
+  only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
@@ -264,26 +285,6 @@ mislabeled without saying so.
   live probes all name the queried gene, so correct lookups are unchanged.
   (Phytozome has been down for maintenance since 2026-11-09, so this was not
   re-checked live.)
-
-- **`go_enrichment` tests read what is sent to g:Profiler (#96).** No test
-  checked the request options, so flipping `no_iea` (whether electronically
-  inferred GO annotations count), `no_evidences` or the threshold method
-  changed every enrichment with the suite green. The request body, headers
-  and timeout are now pinned, with the threshold's edges (0 refused, 1
-  allowed), `top_n` below 2, a query of exactly the cap, terms without a
-  p-value sorting last, and the per-query cache. mutmut 3.8.1 over the
-  module: 61 survivors to 23, each left message text or equivalent. Tests
-  only.
-- **UniProt tests observe what surviving mutants showed they did not (#96).**
-  Of the module's 223 surviving mutants, 95 are now killed (mutmut 3.8.1,
-  re-run locally): the search, entry and InterPro caches (one InterPro
-  entry could have vouched for every other), the release header in results,
-  the request's fields, size, Accept header and timeout, rice ordered-locus
-  names kept in their own case, non-string ids skipped, inactive-entry
-  reasons of other shapes, a FASTA body without a header, a paging link
-  without a cursor, and a forged cursor holding a number. The 128 left are
-  message text or equivalent (a default passed explicitly, `split` on an id
-  with one dot). Tests only; no code change.
 
 ## v1.32.1 — 2026-11-21
 
