@@ -313,11 +313,14 @@ async def test_the_request_asks_for_the_member_fields_as_json(httpx_mock: HTTPXM
     assert dict(req.url.params) == {
         "query": "accession:Q5MK24 OR accession:Q5VRM7 OR accession:P99999",
         "format": "json",
-        "fields": uniprot._MEMBER_FIELDS,
+        "fields": (
+            "accession,reviewed,gene_primary,gene_oln,protein_name,"
+            "xref_ensemblplants,xref_araport,xref_tair"
+        ),
         "size": "3",
     }
     assert req.headers["Accept"] == "application/json"
-    assert req.extensions["timeout"]["read"] == uniprot.DEFAULT_TIMEOUT
+    assert req.extensions["timeout"]["read"] == 30.0
 
 
 @pytest.mark.asyncio
@@ -366,6 +369,11 @@ async def test_an_html_page_in_place_of_json_names_the_service(
             UpstreamUnavailableError, match=r"(?<!X)UniProt search \(accession loci\)(?!X)"
         ):
             await uniprot.accession_loci(client, ["Q5MK24"])
+    # Positive control: the JSON answer on the same path is read.
+    httpx_mock.reset()
+    httpx_mock.add_response(url=SEARCH, json=LIVE_BODY)
+    async with httpx.AsyncClient() as client:
+        assert await uniprot.accession_loci(client, ["Q5MK24"]) == {"Q5MK24": ["AT1G01020"]}
 
 
 @pytest.mark.skipif(not LIVE, reason="set PLANT_GENOMICS_MCP_LIVE=1 to run")
