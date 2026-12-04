@@ -265,6 +265,17 @@ mislabeled without saying so.
   (Phytozome has been down for maintenance since 2026-11-09, so this was not
   re-checked live.)
 
+- **UniProt tests observe what surviving mutants showed they did not (#96).**
+  Of the module's 223 surviving mutants, 95 are now killed (mutmut 3.8.1,
+  re-run locally): the search, entry and InterPro caches (one InterPro
+  entry could have vouched for every other), the release header in results,
+  the request's fields, size, Accept header and timeout, rice ordered-locus
+  names kept in their own case, non-string ids skipped, inactive-entry
+  reasons of other shapes, a FASTA body without a header, a paging link
+  without a cursor, and a forged cursor holding a number. The 128 left are
+  message text or equivalent (a default passed explicitly, `split` on an id
+  with one dot). Tests only; no code change.
+
 ## v1.32.1 — 2026-11-21
 
 **58 tools / 24 backends** — no new tool. A patch release: two fixes, and a
