@@ -73,7 +73,11 @@ def test_hit_like_lines_without_the_marker_are_not_hits() -> None:
     no-block test had no row that could parse."""
     # Longer than the marker, so a wrong "not found" check slices into it.
     text = "No hits were found for this query on this database today.\n"
-    assert blast._parse_hit_table(text + "Q1.1 Short=ONE  204  8e-65  66%\n") == []
+    row = "Q1.1 Short=ONE  204  8e-65  66%\n"
+    assert blast._parse_hit_table(text + row) == []
+    # Positive control (#306 review): the same row under the marker is a hit.
+    marker = "Sequences producing significant alignments:\n"
+    assert [h["accession"] for h in blast._parse_hit_table(text + marker + row)] == ["Q1.1"]
 
 
 # ---------- poll_status / fetch_result requests ----------
@@ -143,7 +147,7 @@ async def test_the_rid_ncbi_returned_is_the_one_polled_and_fetched(
 
 
 @pytest.mark.asyncio
-async def test_an_estimate_equal_to_the_budget_is_waited_out_without_a_warning(
+async def test_only_an_estimate_over_the_budget_is_announced(
     httpx_mock: HTTPXMock, clock: list[float], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     notes: list[str] = []
@@ -152,13 +156,25 @@ async def test_an_estimate_equal_to_the_budget_is_waited_out_without_a_warning(
         notes.append(message)
 
     monkeypatch.setattr(blast.progress, "notify", _note)
-    httpx_mock.add_response(method="POST", url=blast.BASE_URL, text=_put_response("RID1", rtoe=300))
-    httpx_mock.add_response(method="GET", text=_searchinfo_response("READY"))
-    httpx_mock.add_response(method="GET", text=RESULT_REPORT)
+    for rid, rtoe in (("RID1", 300), ("RID2", 301)):
+        httpx_mock.add_response(
+            method="POST", url=blast.BASE_URL, text=_put_response(rid, rtoe=rtoe)
+        )
+        httpx_mock.add_response(method="GET", text=_searchinfo_response("READY"))
+        httpx_mock.add_response(method="GET", text=RESULT_REPORT)
     async with httpx.AsyncClient() as client:
+        # An estimate equal to the budget is waited out, with no notice.
         await blast.blast_sequence(client, "MNSAKQ", program="blastp", max_wait=300.0)
-    assert clock == [300.0]
-    assert not any("longer than max_wait" in n for n in notes)
+        assert clock == [300.0]
+        assert not any("longer than max_wait" in n for n in notes)
+        # Positive control (#306 review): one second over is announced, and the
+        # first poll comes at the per-RID floor instead.
+        await blast.blast_sequence(client, "MNSAKQ", program="blastp", max_wait=300.0)
+    assert clock == [300.0, 60.0]
+    assert (
+        "BLAST RID=RID2: NCBI estimates RTOE=301s, longer than max_wait=300s; "
+        "polling every 60s until max_wait"
+    ) in notes
 
 
 @pytest.mark.asyncio
@@ -193,3 +209,12 @@ async def test_a_report_of_exactly_the_cap_is_not_truncated(
         out = await blast.blast_sequence(client, "MNSAKQ", program="blastp", max_wait=300.0)
     assert out["raw_report_truncated"] is False
     assert out["raw_report_excerpt"] == report
+    # Positive control (#306 review): one byte over the cap is truncated.
+    monkeypatch.setattr(blast, "RAW_REPORT_CAP_BYTES", len(report.encode("utf-8")) - 1)
+    httpx_mock.add_response(method="POST", url=blast.BASE_URL, text=_put_response("RIDD", rtoe=0))
+    httpx_mock.add_response(method="GET", text=_searchinfo_response("READY"))
+    httpx_mock.add_response(method="GET", text=report)
+    async with httpx.AsyncClient() as client:
+        out = await blast.blast_sequence(client, "MNSAKQ", program="blastp", max_wait=300.0)
+    assert out["raw_report_truncated"] is True
+    assert out["raw_report_excerpt"] == report[:-1]
