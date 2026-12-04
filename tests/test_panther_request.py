@@ -51,6 +51,13 @@ async def test_an_empty_gene_list_is_unmapped(httpx_mock: HTTPXMock) -> None:
         r = await panther.lookup_locus(client, "AT1G01060", "arabidopsis")
     assert r["found"] is False
     assert r["family_id"] is None
+    # Positive control (#307 review): a list holding the gene is mapped.
+    panther._CACHE.clear()
+    httpx_mock.add_response(url=_URL, json=_resp({"gene": [_GENE]}))
+    async with httpx.AsyncClient() as client:
+        r = await panther.lookup_locus(client, "AT1G01060", "arabidopsis")
+    assert r["found"] is True
+    assert r["family_id"] == "PTHR12802"
 
 
 @pytest.mark.asyncio
