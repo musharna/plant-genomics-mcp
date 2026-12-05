@@ -73,9 +73,10 @@ async def test_a_gene_search_that_is_not_a_list_cannot_say_so_the_outage_stands(
     httpx_mock.add_response(url=_UNKNOWN, status_code=500, text="Server Error", is_reusable=True)
     httpx_mock.add_response(url=_SEARCH, json={"detail": "x"}, is_reusable=True)
     async with httpx.AsyncClient() as client:
-        with pytest.raises(UpstreamUnavailableError) as err:
+        with pytest.raises(UpstreamUnavailableError, match="AraGWAS associations") as err:
             await aragwas.lookup_locus(client, "AT1G99990")
-    assert not isinstance(err.value, NotFoundError)
+    # The outage that stands is the associations request's own 500.
+    assert err.value.status == 500
     # Positive control: a search answering [] settles it as not found.
     httpx_mock.reset()
     aragwas._CACHE.clear()
