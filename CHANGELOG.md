@@ -108,6 +108,12 @@
 
 - **Tests: an inert sleep patch removed from the ATTED edge tests** (#313 review). The patched retry path is never reached by a 200 answer.
 
+- **Gramene tests read the enrichment join, the refusal messages and a target page past the first (#96).**
+  New `tests/test_gramene_edges.py`: a malformed xref entry before a good one, an empty accession, enrichment rows
+  for a locus not asked or with an empty or non-string species, a non-object enrichment row, the invalid-locus,
+  no-record and wrong-type messages, a gene tree or category of the wrong type, `with_organism` through the
+  caller's client, and the second page of a `target_organism` answer. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
