@@ -142,6 +142,12 @@
   no-record and wrong-type messages, a gene tree or category of the wrong type, `with_organism` through the
   caller's client, and the second page of a `target_organism` answer. Tests only.
 
+- **Gene-report renderer tests read its placeholders, separators and empty-section wording (#96).** New
+  `tests/test_synthesis_render_edges.py`: every UniProt name in the title, a location with no strand, the blank line
+  before a section note, the empty-section messages word for word, the `?` for an unnamed domain, partner or
+  cross-reference, comma-separated domain spans, a failed KEGG name whose error has colons, and a literature title
+  that loses only its full stop. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
