@@ -149,6 +149,7 @@
   them and a cap counting only the latest chunk passed); the 2 MiB default; the token refusal's message and exit;
   the stateless and JSON switches; the CORS preflight refusal; and `main()`'s host, port and environment handling.
   Tests only.
+
 - **Prompt tests read the three rendered prompts line for line (#96).** New `tests/test_prompts_edges.py`: the
   `analyze_locus`, `find_homologs` and `biological_context` messages are compared whole against literals, including
   step numbering per organism's backend coverage, the closing synthesis paragraph, the fenced FASTA block, the exact
