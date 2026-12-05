@@ -114,6 +114,11 @@
   ten-page limit, an exact name checked before its renamed versions, the counts of an empty answer, the refusal
   messages, the caller's client, organism and the record's own taxid, a search row without a matrix id, and a
   candidate answered 404 before a confirmed one. Tests only.
+- **Gramene tests read the enrichment join, the refusal messages and a target page past the first (#96).**
+  New `tests/test_gramene_edges.py`: a malformed xref entry before a good one, an empty accession, enrichment rows
+  for a locus not asked or with an empty or non-string species, a non-object enrichment row, the invalid-locus,
+  no-record and wrong-type messages, a gene tree or category of the wrong type, `with_organism` through the
+  caller's client, and the second page of a `target_organism` answer. Tests only.
 
 ## v1.33.0 — 2026-12-04
 
