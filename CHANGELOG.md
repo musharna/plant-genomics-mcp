@@ -161,6 +161,10 @@
   cross-reference, comma-separated domain spans, a failed KEGG name whose error has colons, and a literature title
   that loses only its full stop. Tests only.
 
+- **A KEGG pathway whose name could not be fetched is listed in the gene report as its bare id.** The line read
+  `` - `ath00010` `` with a trailing space (the name is `""`), and `None` for a row without a name key. The
+  `biological_context` prompt now backtick-quotes `[NotFoundError]` as the other prompts do.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project

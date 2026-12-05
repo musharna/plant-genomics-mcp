@@ -271,7 +271,7 @@ def _render_biological_context(locus: str, organism: str | int, top_n: int) -> s
         "\n"
         f"{numbered}"
         "\n"
-        f"{synthesis} If any step returns a [NotFoundError], report which "
+        f"{synthesis} If any step returns a `[NotFoundError]`, report which "
         "one and continue with the remaining steps."
     )
 

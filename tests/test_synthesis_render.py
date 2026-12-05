@@ -410,7 +410,7 @@ def test_render_gene_report_md_names_kegg_pathways_whose_name_fetch_failed():
     rows["pathways"].result["errors"] = ["ath00020: [UpstreamUnavailableError] KEGG 503"]
     md = _render_gene_report_md("AT1G01010", "Arabidopsis thaliana", "NAC001", rows, top_n=2)
     assert (
-        "- `ath00020` \n_1 pathway name unavailable (KEGG fetch failed): ath00020_\n\n"
+        "- `ath00020`\n_1 pathway name unavailable (KEGG fetch failed): ath00020_\n\n"
         "## Interaction partners"
     ) in md
     rows["pathways"].result["errors"] += ["ath00030: [NotFoundError] empty record from /get/path"]
