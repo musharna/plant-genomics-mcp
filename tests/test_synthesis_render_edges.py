@@ -88,6 +88,26 @@ def test_a_failed_kegg_name_is_named_by_its_id_even_when_the_error_has_colons() 
     assert "- `ath00020` TCA" in lines
 
 
+def test_a_pathway_with_no_name_is_its_bare_id() -> None:
+    """kegg.lookup_pathways keeps a pathway whose name fetch failed as name "" (and a
+    record with no NAME row parses to ""); the line is the id alone, not a trailing
+    space or the text "None"."""
+    kegg = {
+        "pathways": [
+            {"id": "ath00010", "name": "", "pathway_class": ""},
+            {"id": "ath00020"},
+            {"id": "ath00030", "name": "TCA", "pathway_class": "Metabolism"},
+        ],
+        "errors": ["ath00010: [UpstreamUnavailableError] KEGG: timed out"],
+    }
+    lines = _render(pathways=_ok("pathways", kegg))
+    assert lines[lines.index("## Pathways (KEGG)") + 1 :][:3] == [
+        "- `ath00010`",
+        "- `ath00020`",
+        "- `ath00030` TCA — Metabolism",
+    ]
+
+
 def test_a_string_partner_with_no_name_or_score_reads_as_question_mark_and_blank() -> None:
     partners = {"partners": [{}, {"preferred_name": "NAC2", "score": 0.9}]}
     lines = _render(interactions=_ok("interactions", partners))
