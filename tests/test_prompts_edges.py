@@ -95,7 +95,10 @@ async def test_find_homologs_instruction_lines_render_exactly() -> None:
 
 async def test_find_homologs_query_block_fences_fasta_verbatim() -> None:
     _, lines = await _render("find_homologs", {"sequence": ">q1\nMEDQVGF\nGFRPND"})
-    assert lines[0].endswith("(program: blastp).")
+    assert lines[0] == (
+        "Find homologs for the supplied query sequence using NCBI BLAST (program: blastp)."
+    )
+    assert lines[2].startswith("1. Call `blast_sequence` with program='blastp', hitlist_size=10,")
     assert lines[5:] == ["", "Query sequence:", "```", ">q1", "MEDQVGF", "GFRPND", "```"]
 
 
