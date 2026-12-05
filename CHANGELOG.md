@@ -142,6 +142,14 @@
   no-record and wrong-type messages, a gene tree or category of the wrong type, `with_organism` through the
   caller's client, and the second page of a `target_organism` answer. Tests only.
 
+- **HTTP transport tests read the exact 401, 413 and startup refusals, the body cap's edges, and `main()`'s defaults
+  (#96).** New `tests/test_server_http_edges.py`: the 401 body and `WWW-Authenticate` header for a missing, wrong or
+  non-Bearer credential; the cap at exactly its size and one byte over, declared or chunked; chunks that each fit
+  still counted toward the cap, in process and through a real uvicorn with paced chunks (unpaced, the socket merged
+  them and a cap counting only the latest chunk passed); the 2 MiB default; the token refusal's message and exit;
+  the stateless and JSON switches; the CORS preflight refusal; and `main()`'s host, port and environment handling.
+  Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
