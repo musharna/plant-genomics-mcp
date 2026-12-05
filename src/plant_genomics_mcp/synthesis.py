@@ -1206,7 +1206,10 @@ def _render_gene_report_md(
     if kegg_p and kegg_p.get("pathways"):
         for p in kegg_p["pathways"][:top_n]:
             cls = f" — {p['pathway_class']}" if p.get("pathway_class") else ""
-            lines.append(f"- `{p.get('id')}` {p.get('name')}{cls}")
+            # A pathway whose name fetch failed carries name "" (kegg.lookup_pathways):
+            # the line is the bare id, which the errors line below explains.
+            name = f" {p['name']}" if p.get("name") else ""
+            lines.append(f"- `{p.get('id')}`{name}{cls}")
         # kegg.lookup_pathways keeps a pathway whose name fetch failed as a
         # bare id plus an errors[] entry; without this line the bare id read
         # as a pathway with no name.

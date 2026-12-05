@@ -12,7 +12,7 @@ from plant_genomics_mcp import prompts
 from plant_genomics_mcp.errors import NotFoundError
 
 BIO_NOT_FOUND = (
-    " If any step returns a [NotFoundError], report which one and continue with the "
+    " If any step returns a `[NotFoundError]`, report which one and continue with the "
     "remaining steps."
 )
 SYNTH_WITH_ATTED = (
