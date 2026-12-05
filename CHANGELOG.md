@@ -114,6 +114,7 @@
   or none ATTED-II names, an ATTED-II neighbour listed twice, a versioned query accession, a non-UniProt BLAST
   subject before a UniProt one, a non-string STRING id, and an identity that is not a percentage. Tests only;
   `_render_gene_report_md` is left to the rendering pass.
+
 - **`_http` tests read cursor field checks, the interposed-HTML window, small Retry-After values and the length of
   quoted text (#96).** New `tests/test__http_edges.py`: every named cursor field is checked, offset 0 is a position,
   the 512-byte HTML window and BOM-only strip, a Retry-After of 0 or 0.5 s honoured, and the 200 / 160 / 120
