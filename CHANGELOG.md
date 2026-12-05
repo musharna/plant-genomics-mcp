@@ -111,6 +111,23 @@
 - **AraGWAS tests read a page whose `links` is not an object and the gene search's request and body check (#96).**
   New `tests/test_aragwas_edges.py`: such a page is refused before the store, the gene search asks for JSON within 30 s,
   a gene search that is not a list leaves the outage standing, and a refused AGI names AraGWAS. Tests only.
+- **ThaleMine tests read the whole query each tool sends and the values that are not strings (#96).** New
+  `tests/test_thalemine_edges.py`: the exact query XML, method and timeout for both tools, the wrong-payload
+  messages, a gene symbol, partner symbol, PubMed id or time stamp that is not a string, empty or non-string
+  evidence values, the refusal messages, `found` with a single row, and the interactions report URL. Tests only.
+
+- **JASPAR tests read the consensus floor, the projected fields, the search page range and what `lookup_locus`
+  hands UniProt (#96).** New `tests/test_jaspar_edges.py`: an enriched non-top base and one at exactly 0.25, every
+  projected field, the request's method, Accept header and timeout, a 404 from `versions/`, pages 1-2 and the
+  ten-page limit, an exact name checked before its renamed versions, the counts of an empty answer, the refusal
+  messages, the caller's client, organism and the record's own taxid, a search row without a matrix id, and a
+  candidate answered 404 before a confirmed one. Tests only.
+
+- **Gramene tests read the enrichment join, the refusal messages and a target page past the first (#96).**
+  New `tests/test_gramene_edges.py`: a malformed xref entry before a good one, an empty accession, enrichment rows
+  for a locus not asked or with an empty or non-string species, a non-object enrichment row, the invalid-locus,
+  no-record and wrong-type messages, a gene tree or category of the wrong type, `with_organism` through the
+  caller's client, and the second page of a `target_organism` answer. Tests only.
 
 ## v1.33.0 — 2026-12-04
 
