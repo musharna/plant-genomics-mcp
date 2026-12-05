@@ -23,6 +23,10 @@ _VERBS = {"get", "post", "put", "patch", "delete", "head", "request", "stream", 
 _ALLOWED = {
     # Talks to this server on 127.0.0.1, not an upstream.
     ("test_http_transport.py", "*"),
+    (
+        "test_server_http_edges.py",
+        "test_real_uvicorn_counts_paced_chunks_that_each_fit_toward_the_cap",
+    ),
     # The outage probes themselves: they decide "down" from a raw answer.
     ("_live_outage.py", "probe"),
     ("test_phytozome.py", "_biomart_down"),
