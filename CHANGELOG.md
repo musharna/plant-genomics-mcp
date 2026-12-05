@@ -146,6 +146,7 @@
   `analyze_locus`, `find_homologs` and `biological_context` messages are compared whole against literals, including
   step numbering per organism's backend coverage, the closing synthesis paragraph, the fenced FASTA block, the exact
   missing-argument refusals, and an empty `top_n` falling back to 10. Tests only.
+
 - **Gene-report renderer tests read its placeholders, separators and empty-section wording (#96).** New
   `tests/test_synthesis_render_edges.py`: every UniProt name in the title, a location with no strand, the blank line
   before a section note, the empty-section messages word for word, the `?` for an unnamed domain, partner or
