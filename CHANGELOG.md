@@ -142,6 +142,11 @@
   no-record and wrong-type messages, a gene tree or category of the wrong type, `with_organism` through the
   caller's client, and the second page of a `target_organism` answer. Tests only.
 
+- **Prompt tests read the three rendered prompts line for line (#96).** New `tests/test_prompts_edges.py`: the
+  `analyze_locus`, `find_homologs` and `biological_context` messages are compared whole against literals, including
+  step numbering per organism's backend coverage, the closing synthesis paragraph, the fenced FASTA block, the exact
+  missing-argument refusals, and an empty `top_n` falling back to 10. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
