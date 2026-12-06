@@ -165,6 +165,12 @@
   `` - `ath00010` `` with a trailing space (the name is `""`), and `None` for a row without a name key. The
   `biological_context` prompt now backtick-quotes `[NotFoundError]` as the other prompts do.
 
+- **MaizeGDB tests read the table request, every refusal and every unreadable-table message whole (#96).** New
+  `tests/test_maizegdb_edges.py`: the TSV `Accept` header and 60 s timeout; status counts from one row of each status;
+  the outage named for the translation service; a bad line quoted to 80 characters with its line number, undecodable
+  bytes, a repeated source and an empty table; bad IDs refused with the whole reason in either direction; and
+  exactly 1000 IDs accepted. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
