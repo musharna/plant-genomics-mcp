@@ -165,6 +165,12 @@
   `` - `ath00010` `` with a trailing space (the name is `""`), and `None` for a row without a name key. The
   `biological_context` prompt now backtick-quotes `[NotFoundError]` as the other prompts do.
 
+- **KEGG tests read the link and list parsing, the pathway record rows and the per-pathway errors (#96).** New
+  `tests/test_kegg_edges.py`: the bridge's cross-ref count in the singular and plural; the invalid-locus refusal in
+  KEGG's name; every link pair for the gene read past blank lines and other genes' lines; a non-pair link line quoted
+  to 80 characters; `/list` records after a blank line; pathway records read row by row (continuations, trailing
+  blanks); and a pathway that cannot be fetched listed bare with its error. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
