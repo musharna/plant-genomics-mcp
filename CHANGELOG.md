@@ -165,6 +165,12 @@
   `` - `ath00010` `` with a trailing space (the name is `""`), and `None` for a row without a name key. The
   `biological_context` prompt now backtick-quotes `[NotFoundError]` as the other prompts do.
 
+- **STRING tests read every evidence score, the limit clamp and the refusals whole (#96).** New
+  `tests/test_string_db_edges.py`: all four channel scores relayed; `limit` clamped to 1..500 on the wire; a non-string
+  partner id named with its type and the query's accession; the no-partners message naming what was sent; a wheat locus
+  resolved through UniProt in wheat while a wheat accession goes straight to STRING; and the invalid-identifier refusal
+  in STRING's name. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
