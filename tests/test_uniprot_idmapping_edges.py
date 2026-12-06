@@ -47,8 +47,9 @@ def _done(httpx_mock: HTTPXMock, *, running: int = 0, rows: list | None = None) 
     httpx_mock.add_response(url=RESULTS, json={"results": rows or [_row(ID, "A0A804QG68")]})
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def poll_sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Every poll wait is recorded, never slept: a real one cost 0.5 s (#326 review)."""
     sleeps: list[float] = []
 
     async def _record(seconds: float) -> None:
@@ -100,11 +101,12 @@ async def test_500_ids_are_accepted_and_501_refused(httpx_mock: HTTPXMock) -> No
 
 
 async def test_each_step_asks_for_json_with_its_method_and_a_30_second_timeout(
-    httpx_mock: HTTPXMock,
+    httpx_mock: HTTPXMock, poll_sleeps: list[float]
 ) -> None:
     _done(httpx_mock, running=1)
     async with httpx.AsyncClient() as client:
         await idm.map_ids(client, [ID])
+    assert poll_sleeps == [0.5]
     sent = httpx_mock.get_requests()
     assert [(q.method, str(q.url).split("?")[0]) for q in sent] == [
         ("POST", RUN),
