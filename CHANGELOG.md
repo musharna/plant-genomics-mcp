@@ -165,6 +165,11 @@
   `` - `ath00010` `` with a trailing space (the name is `""`), and `None` for a row without a name key. The
   `biological_context` prompt now backtick-quotes `[NotFoundError]` as the other prompts do.
 
+- **Model tests pin every shared field description whole, through the factory and a real tool's output schema
+  (#96).** New `tests/test_models_edges.py`: `link_field`, `upstream_version_field` (stated, always-null, both, and the
+  refusal when neither is given), `total_field`, `unstated_total_field` and `row_capped_total_field`, with default and
+  required-ness. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
