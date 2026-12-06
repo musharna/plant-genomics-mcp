@@ -165,6 +165,12 @@
   `` - `ath00010` `` with a trailing space (the name is `""`), and `None` for a row without a name key. The
   `biological_context` prompt now backtick-quotes `[NotFoundError]` as the other prompts do.
 
+- **PlantCyc tests read each hop's request, the frame cache and the errors' endpoint names (#96).** New
+  `tests/test_plantcyc_edges.py`: every hop's URL, GET, `Accept: application/xml` and 30 s timeout, and the exact
+  BioVelo query; a second lookup reading all four frames from the cache; outages and unparseable XML naming the
+  xmlquery or getxml frame that failed; the not-found answer's zero counts; a gene frame with no `<Gene>`; and the
+  invalid-locus refusal in PlantCyc's name. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
