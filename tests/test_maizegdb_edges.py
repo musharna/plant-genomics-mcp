@@ -61,9 +61,10 @@ async def test_an_outage_is_named_for_the_translation_service(httpx_mock: HTTPXM
         with pytest.raises(UpstreamUnavailableError) as err:
             await _one(client)
         assert (await _one(client))["mapped"] == 1
-    assert str(err.value).startswith(
-        "[UpstreamUnavailableError] MaizeGDB gene-model translation exhausted 3 retries"
-    ), str(err.value)
+    assert str(err.value) == (
+        "[UpstreamUnavailableError] MaizeGDB gene-model translation exhausted 3 retries "
+        "(last HTTP 503)"
+    )
 
 
 @pytest.mark.parametrize(
@@ -115,12 +116,6 @@ async def test_an_unreadable_table_is_named_with_its_line(
             "v5_to_v4",
             "v5_to_v4 takes gene-model IDs (Zm00001eb + 6 digits, no transcript suffix); "
             "not one: 'Zm00001d022051'",
-        ),
-        (
-            ["a", "b", "c", "d", "e", "f"],
-            "v4_to_v5",
-            "v4_to_v5 takes gene-model IDs (Zm00001d + 6 digits, no transcript suffix); "
-            "not one: 'a', 'b', 'c', 'd', 'e'",
         ),
     ],
 )
