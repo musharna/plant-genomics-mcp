@@ -165,6 +165,13 @@
   `` - `ath00010` `` with a trailing space (the name is `""`), and `None` for a row without a name key. The
   `biological_context` prompt now backtick-quotes `[NotFoundError]` as the other prompts do.
 
+- **UniProt ID mapping tests read the job's refusals, request shape, polling and limits (#96).** New
+  `tests/test_uniprot_idmapping_edges.py`: exact refusal messages; each step's method, Accept header, 30 s timeout
+  and results parameters; the service and step named for a non-JSON, non-object or unreachable answer; a 303 with no
+  body, `NEW`, a 200 `FINISHED` and a `results` body read as job states; the 0.5 s to 3 s poll back-off and the
+  deadline at exactly the budget; the 500-id and 20-page limits; row-shape refusals quoted to 120 characters; and a
+  cache that keeps different ids and source databases apart. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
