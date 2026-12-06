@@ -165,6 +165,11 @@
   `` - `ath00010` `` with a trailing space (the name is `""`), and `None` for a row without a name key. The
   `biological_context` prompt now backtick-quotes `[NotFoundError]` as the other prompts do.
 
+- **Resource tests read the coverage matrix whole, the JSON rendering and two backends' status rows (#96).** New
+  `tests/test_resources_edges.py`: the coverage matrix rendered exactly for a fully filled and a fully empty organism
+  (em-dash gaps, Europe PMC's "None (no strip)"); JSON resources sorted with a two-space indent; and the UniProt ID
+  mapping and MaizeGDB rows live, ungated, at their base URLs. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
