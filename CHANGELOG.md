@@ -265,6 +265,11 @@
   78 are now killed (mutmut 3.8.1): every fetcher's `reason`, the endpoint named in its outage, non-JSON and
   unusable-value errors, KEGG's 200-character quote and the GET method were unpinned. The 11 left are equivalent.
 
+- **`gene_report` tests read the "no data" note of a step that failed without a message (#96).** Of
+  `synthesis`'s 75 surviving mutants, the 2 that change output are now killed (mutmut 3.8.1); the 73 left are
+  equivalent: deleted keywords equal to `StepRow` defaults, `split` variants that cannot differ on a UniProt
+  accession, and guards for states the validator or the callers rule out.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
