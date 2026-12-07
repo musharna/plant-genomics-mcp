@@ -223,6 +223,12 @@
   deadline at exactly the budget; the 500-id and 20-page limits; row-shape refusals quoted to 120 characters; and a
   cache that keeps different ids and source databases apart. Tests only.
 
+- **Fixed: a KEGG `/get` answer that is not a pathway record is an error, not a nameless pathway; bridge errors carry
+  one tag (#335).** A `/get/path` body that does not open with `ENTRY` and hold a `NAME` row (a busy page, a truncated
+  record) is refused, asked for once more, listed in `errors[]` as an outage, and never stored; it was served as a
+  pathway named `""` with no error and cached for 24 h. The Ensembl bridge's errors read `KEGG bridge (Ensembl Plants
+  /xrefs): KEGG: …` instead of repeating `[NotFoundError]` (or `[UpstreamUnavailableError]`) inside the message.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project

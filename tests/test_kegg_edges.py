@@ -258,3 +258,71 @@ async def test_a_pathway_that_cannot_be_fetched_is_listed_bare_with_its_error(
         "ath00030: [UpstreamUnavailableError] KEGG /get/path:ath00030 exhausted 3 retries "
         "(last HTTP 500)",
     ]
+
+
+# ---------- a /get answer that is not a pathway record (#335) ----------
+
+_GET10 = "https://rest.kegg.jp/get/path:ath00010"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Service temporarily busy, try again later\n",
+        _record("ath00010", "CLASS       Metabolism\n"),
+    ],
+    ids=["busy-page", "entry-without-name"],
+)
+async def test_a_get_answer_that_is_not_a_pathway_record_is_an_error_not_a_nameless_pathway(
+    httpx_mock: HTTPXMock, body: str
+) -> None:
+    """It was served as a pathway named "" with no error, and stored for 24 h."""
+    httpx_mock.add_response(url=_LINK, text="ath:AT1G01010\tpath:ath00010\n")
+    for _ in range(2):
+        httpx_mock.add_response(url=_GET10, text=body)
+    httpx_mock.add_response(url=_GET10, text=_record("ath00010", "NAME        Glycolysis\n"))
+    async with httpx.AsyncClient() as client:
+        refused = await kegg.lookup_pathways(client, "AT1G01010", organism="arabidopsis_thaliana")
+        # Positive control: nothing was stored, so the next answer is read.
+        read = await kegg.lookup_pathways(client, "AT1G01010", organism="arabidopsis_thaliana")
+    assert refused["pathways"] == [{"id": "ath00010", "name": "", "pathway_class": ""}]
+    assert refused["errors"] == [
+        "ath00010: [UpstreamUnavailableError] KEGG /get/path:ath00010 answered 200 twice "
+        f"without a readable result (not a /get pathway record: {body[:80]!r}); "
+        "this is not a count of zero"
+    ]
+    assert read["pathways"] == [{"id": "ath00010", "name": "Glycolysis", "pathway_class": ""}]
+    assert read["errors"] == []
+
+
+# ---------- the bridge names its hop once, not the error tag twice (#335) ----------
+
+
+async def test_a_bridge_error_carries_one_tag(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(
+        url=_XREFS, json=[{"dbname": "ArrayExpress", "primary_id": "x", "display_id": "x"}]
+    )
+    httpx_mock.add_response(
+        url="https://rest.ensembl.org/xrefs/id/Os01g0101200?species=oryza_sativa",
+        status_code=503,
+        is_reusable=True,
+    )
+    httpx_mock.add_response(url=_LINK, text="ath:AT1G01010\tpath:ath00010\n")
+    httpx_mock.add_response(url=_GET10, text=_record("ath00010", "NAME        Glycolysis\n"))
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(NotFoundError) as missing:
+            await kegg.lookup_pathways(client, "Os01g0100100", organism="oryza_sativa")
+        with pytest.raises(UpstreamUnavailableError) as down:
+            await kegg.lookup_pathways(client, "Os01g0101200", organism="oryza_sativa")
+        ok = await kegg.lookup_pathways(client, "AT1G01010", organism="arabidopsis_thaliana")
+    assert str(missing.value) == (
+        "[NotFoundError] KEGG bridge (Ensembl Plants /xrefs): KEGG: no Entrez Gene ID for "
+        "Os01g0100100 (oryza_sativa) — Ensembl Plants /xrefs returned 1 cross-ref, none from "
+        "EntrezGene"
+    )
+    assert str(down.value) == (
+        "[UpstreamUnavailableError] KEGG bridge (Ensembl Plants /xrefs): Ensembl Plants "
+        "/xrefs/id/Os01g0101200 exhausted 3 retries (last HTTP 503)"
+    )
+    assert down.value.status == 503
+    assert [p["name"] for p in ok["pathways"]] == ["Glycolysis"]
