@@ -129,9 +129,11 @@ def _check_ids(ids: list[str], source: re.Pattern[str], direction: str) -> list[
             out.append(canonical)
     if bad:
         want = "Zm00001d + 6 digits" if direction == "v4_to_v5" else "Zm00001eb + 6 digits"
+        # A capped list says it is capped (#331 review; the class #302 fixed in Phytozome).
+        more = f" and {len(bad) - 5} more" if len(bad) > 5 else ""
         raise InvalidArguments(
             f"{direction} takes gene-model IDs ({want}, no transcript suffix); "
-            f"not one: {', '.join(bad[:5])}"
+            f"not one: {', '.join(bad[:5])}{more}"
         )
     return out
 

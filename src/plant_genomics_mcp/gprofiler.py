@@ -77,7 +77,8 @@ def _clean_loci(loci: Sequence[str], *, field: str = "loci") -> list[str]:
     # g:Profiler as identifiers (Python callers; the MCP schema types items).
     bad = [x for x in loci if not isinstance(x, str)]
     if bad:
-        raise ValueError(f"{field} must hold only strings; got {bad[:5]!r}")
+        more = f" and {len(bad) - 5} more" if len(bad) > 5 else ""
+        raise ValueError(f"{field} must hold only strings; got {bad[:5]!r}{more}")
     cleaned = [x.strip() for x in loci if x.strip()]
     if not cleaned:
         raise ValueError(f"{field} must contain at least one non-empty identifier")

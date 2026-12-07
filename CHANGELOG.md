@@ -223,6 +223,11 @@
   deadline at exactly the budget; the 500-id and 20-page limits; row-shape refusals quoted to 120 characters; and a
   cache that keeps different ids and source databases apart. Tests only.
 
+- **Fixed: capped id lists in error messages say how many they did not list (#331, #338 reviews).** Past five ids,
+  the MaizeGDB and UniProt ID-mapping bad-ID refusals, ID mapping's incomplete-answer error (both lists) and
+  g:Profiler's non-string refusal now end "and N more"; each cut the list at five with no sign that more were left
+  out, and the #326 test pinned the unmarked form.
+
 - **Fixed: the always-null `upstream_version` description no longer reads "response, — always null" (#334).** The
   stray comma before the dash is gone from every backend whose field is always null; the stated form is unchanged.
 
