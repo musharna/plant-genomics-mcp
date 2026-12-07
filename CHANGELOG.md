@@ -229,6 +229,11 @@
   answered outside its own output schema, and `ensembl_plants_get_sequence` reported a malformed one as
   `NotFoundError: invalid locus`, an upstream fault read as the caller's missing gene. Every organism's live
   transcript passes (probed 2026-12-06).
+- **Fixed: a KEGG `/get` answer that is not a pathway record is an error, not a nameless pathway; bridge errors carry
+  one tag (#335).** A `/get/path` body that does not open with `ENTRY` and hold a `NAME` row (a busy page, a truncated
+  record) is refused, asked for once more, listed in `errors[]` as an outage, and never stored; it was served as a
+  pathway named `""` with no error and cached for 24 h. The Ensembl bridge's errors read `KEGG bridge (Ensembl Plants
+  /xrefs): KEGG: …` instead of repeating `[NotFoundError]` (or `[UpstreamUnavailableError]`) inside the message.
 
 - **Fixed: capped id lists in error messages say how many they did not list (#331, #338 reviews).** Past five ids,
   the MaizeGDB and UniProt ID-mapping bad-ID refusals, ID mapping's incomplete-answer error (both lists) and
