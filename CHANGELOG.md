@@ -170,6 +170,29 @@
   after the POST and none on a cache hit; the outage and missing-endpoint messages; a `Query ERROR` relayed to 300
   characters and a headerless body quoted to 120; the column-count error; other genes listed five then counted; and
   the invalid-locus refusal in Phytozome's name. Tests only.
+- **Resource tests read the coverage matrix whole, the JSON rendering and two backends' status rows (#96).** New
+  `tests/test_resources_edges.py`: the coverage matrix rendered exactly for a fully filled and a fully empty organism
+  (em-dash gaps, Europe PMC's "None (no strip)"); JSON resources sorted with a two-space indent; and the UniProt ID
+  mapping and MaizeGDB rows live, ungated, at their base URLs. Tests only.
+
+- **Ensembl Plants tests read the refusals, limits and malformed-answer errors of every tool (#96).** New
+  `tests/test_ensembl_plants_edges.py`: the invalid-locus refusal in Ensembl Plants' name for each tool; region
+  query fields and one-base intervals; the `limit` bounds and truncation of paralogs, assembly and gene-tree members;
+  a malformed lookup, sequence, gene tree, homology or assembly answer named in its error; and sort and roll-up edges
+  (paralogues without identity, karyotype order, xrefs needing both a db and an id). Tests only.
+
+- **PlantCyc tests read each hop's request, the frame cache and the errors' endpoint names (#96).** New
+  `tests/test_plantcyc_edges.py`: every hop's URL, GET, `Accept: application/xml` and 30 s timeout, and the exact
+  BioVelo query; a second lookup reading all four frames from the cache; outages and unparseable XML naming the
+  xmlquery or getxml frame that failed; the not-found answer's zero counts; a gene frame with no `<Gene>`; and the
+  invalid-locus refusal in PlantCyc's name. Tests only.
+
+- **UniProt ID mapping tests read the job's refusals, request shape, polling and limits (#96).** New
+  `tests/test_uniprot_idmapping_edges.py`: exact refusal messages; each step's method, Accept header, 30 s timeout
+  and results parameters; the service and step named for a non-JSON, non-object or unreachable answer; a 303 with no
+  body, `NEW`, a 200 `FINISHED` and a `results` body read as job states; the 0.5 s to 3 s poll back-off and the
+  deadline at exactly the budget; the 500-id and 20-page limits; row-shape refusals quoted to 120 characters; and a
+  cache that keeps different ids and source databases apart. Tests only.
 
 ## v1.33.0 — 2026-12-04
 
