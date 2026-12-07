@@ -270,6 +270,11 @@
   equivalent: deleted keywords equal to `StepRow` defaults, `split` variants that cannot differ on a UniProt
   accession, and guards for states the validator or the callers rule out.
 
+- **BLAST tests read its messages whole and its byte cap (#96).** Of the module's 33 surviving mutants, the ones
+  that change output are now killed (mutmut 3.8.1): every progress message, the still-waiting error, the outage
+  names of the two Get requests, the Put refusal's 200-character quote, a Get(Text) report served as HTML, an
+  indented header row, and a cap that splits a character. The rest are equivalent.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
