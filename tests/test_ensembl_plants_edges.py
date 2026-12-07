@@ -489,8 +489,12 @@ def _transcript_record(transcript: object) -> dict[str, object]:
     [
         (7, "canonical_transcript is 7, not an id"),
         ("AT1G01020.1/x.", "canonical_transcript is 'AT1G01020.1/x.', not an id"),
+        # Characters LOCUS_RE allows, but no identifier character: the splice
+        # point refuses them (#336 review). ".." is "." once the version dot goes.
+        ("..", "canonical_transcript is '..', not an id"),
+        (".", "canonical_transcript is '.', not an id"),
     ],
-    ids=["not-text", "not-an-id"],
+    ids=["not-text", "not-an-id", "dots", "one-dot"],
 )
 async def test_an_unusable_canonical_transcript_is_an_outage_and_not_stored(
     httpx_mock: HTTPXMock, transcript: object, problem: str
