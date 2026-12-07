@@ -169,6 +169,52 @@
   (#96).** New `tests/test_models_edges.py`: `link_field`, `upstream_version_field` (stated, always-null, both, and the
   refusal when neither is given), `total_field`, `unstated_total_field` and `row_capped_total_field`, with default and
   required-ness. Tests only.
+- **Batch tests read the concurrency setting, the empty-batch refusal and the Ensembl batch's refused loci (#96).** New
+  `tests/test_batch_edges.py`: `PLANT_GENOMICS_MCP_BATCH_CONCURRENCY` defaults to 8, accepts 1 and refuses 0 by name; an
+  empty batch is refused in so many words; a batch of only refused loci answers its whole envelope without a request,
+  and a refused locus listed first does not stop the ones after it; a non-object answer names its type. Tests only.
+
+- **STRING tests read every evidence score, the limit clamp and the refusals whole (#96).** New
+  `tests/test_string_db_edges.py`: all four channel scores relayed; `limit` clamped to 1..500 on the wire; a non-string
+  partner id named with its type and the query's accession; the no-partners message naming what was sent; a wheat locus
+  resolved through UniProt in wheat while a wheat accession goes straight to STRING; and the invalid-identifier refusal
+  in STRING's name. Tests only.
+
+- **MaizeGDB tests read the table request, every refusal and every unreadable-table message whole (#96).** New
+  `tests/test_maizegdb_edges.py`: the TSV `Accept` header and 60 s timeout; status counts from one row of each status;
+  the outage named for the translation service; a bad line quoted to 80 characters with its line number, undecodable
+  bytes, a repeated source and an empty table; bad IDs refused with the whole reason in either direction; and
+  exactly 1000 IDs accepted. Tests only.
+
+- **Phytozome tests read the BioMart request, its progress notices and every error message whole (#96).** New
+  `tests/test_phytozome_edges.py`: the query posted as one `query` form field with a 30 s timeout, progress before and
+  after the POST and none on a cache hit; the outage and missing-endpoint messages; a `Query ERROR` relayed to 300
+  characters and a headerless body quoted to 120; the column-count error; other genes listed five then counted; and
+  the invalid-locus refusal in Phytozome's name. Tests only.
+
+- **Resource tests read the coverage matrix whole, the JSON rendering and two backends' status rows (#96).** New
+  `tests/test_resources_edges.py`: the coverage matrix rendered exactly for a fully filled and a fully empty organism
+  (em-dash gaps, Europe PMC's "None (no strip)"); JSON resources sorted with a two-space indent; and the UniProt ID
+  mapping and MaizeGDB rows live, ungated, at their base URLs. Tests only.
+
+- **Ensembl Plants tests read the refusals, limits and malformed-answer errors of every tool (#96).** New
+  `tests/test_ensembl_plants_edges.py`: the invalid-locus refusal in Ensembl Plants' name for each tool; region
+  query fields and one-base intervals; the `limit` bounds and truncation of paralogs, assembly and gene-tree members;
+  a malformed lookup, sequence, gene tree, homology or assembly answer named in its error; and sort and roll-up edges
+  (paralogues without identity, karyotype order, xrefs needing both a db and an id). Tests only.
+
+- **PlantCyc tests read each hop's request, the frame cache and the errors' endpoint names (#96).** New
+  `tests/test_plantcyc_edges.py`: every hop's URL, GET, `Accept: application/xml` and 30 s timeout, and the exact
+  BioVelo query; a second lookup reading all four frames from the cache; outages and unparseable XML naming the
+  xmlquery or getxml frame that failed; the not-found answer's zero counts; a gene frame with no `<Gene>`; and the
+  invalid-locus refusal in PlantCyc's name. Tests only.
+
+- **UniProt ID mapping tests read the job's refusals, request shape, polling and limits (#96).** New
+  `tests/test_uniprot_idmapping_edges.py`: exact refusal messages; each step's method, Accept header, 30 s timeout
+  and results parameters; the service and step named for a non-JSON, non-object or unreachable answer; a 303 with no
+  body, `NEW`, a 200 `FINISHED` and a `results` body read as job states; the 0.5 s to 3 s poll back-off and the
+  deadline at exactly the budget; the 500-id and 20-page limits; row-shape refusals quoted to 120 characters; and a
+  cache that keeps different ids and source databases apart. Tests only.
 
 ## v1.33.0 — 2026-12-04
 
