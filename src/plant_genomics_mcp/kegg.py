@@ -156,7 +156,8 @@ def _path_shape(value: object) -> str:
     named "" with no error, and stored for the whole TTL (#335).
     """
     text = _text(value)
-    if text.strip() and not (text.startswith("ENTRY") and _NAME_ROW.search(text)):
+    # Past leading blank lines, as ``_list_shape`` reads (#340 review).
+    if text.strip() and not (text.lstrip().startswith("ENTRY") and _NAME_ROW.search(text)):
         raise _http.UnreadableBody(f"not a /get pathway record: {text[:80]!r}")
     return text
 

@@ -295,6 +295,17 @@ async def test_a_get_answer_that_is_not_a_pathway_record_is_an_error_not_a_namel
     assert read["errors"] == []
 
 
+async def test_a_pathway_record_after_a_blank_line_is_read(httpx_mock: HTTPXMock) -> None:
+    """The shape reads past leading blank lines as ``_list_shape`` does and the
+    parser can: it refused such a record as an outage (#340 review)."""
+    httpx_mock.add_response(url=_LINK, text="ath:AT1G01010\tpath:ath00010\n")
+    httpx_mock.add_response(url=_GET10, text="\n" + _record("ath00010", "NAME        Glycolysis\n"))
+    async with httpx.AsyncClient() as client:
+        read = await kegg.lookup_pathways(client, "AT1G01010", organism="arabidopsis_thaliana")
+    assert read["pathways"] == [{"id": "ath00010", "name": "Glycolysis", "pathway_class": ""}]
+    assert read["errors"] == []
+
+
 # ---------- the bridge names its hop once, not the error tag twice (#335) ----------
 
 
