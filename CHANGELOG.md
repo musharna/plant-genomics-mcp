@@ -165,6 +165,12 @@
   `` - `ath00010` `` with a trailing space (the name is `""`), and `None` for a row without a name key. The
   `biological_context` prompt now backtick-quotes `[NotFoundError]` as the other prompts do.
 
+- **Ensembl Plants tests read the refusals, limits and malformed-answer errors of every tool (#96).** New
+  `tests/test_ensembl_plants_edges.py`: the invalid-locus refusal in Ensembl Plants' name for each tool; region
+  query fields and one-base intervals; the `limit` bounds and truncation of paralogs, assembly and gene-tree members;
+  a malformed lookup, sequence, gene tree, homology or assembly answer named in its error; and sort and roll-up edges
+  (paralogues without identity, karyotype order, xrefs needing both a db and an id). Tests only.
+
 - **PlantCyc tests read each hop's request, the frame cache and the errors' endpoint names (#96).** New
   `tests/test_plantcyc_edges.py`: every hop's URL, GET, `Accept: application/xml` and 30 s timeout, and the exact
   BioVelo query; a second lookup reading all four frames from the cache; outages and unparseable XML naming the
