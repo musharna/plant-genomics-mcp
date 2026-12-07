@@ -1945,7 +1945,8 @@ class MaizeGeneTranslation(BaseModel):
     results: list[MaizeTranslationRow]
     source: MaizeTranslationSource
     upstream_version: str | None = upstream_version_field(
-        "MaizeGDB", "the table's Last-Modified header (MaizeGDB numbers no release)"
+        "MaizeGDB",
+        "the table's Last-Modified header, a date: MaizeGDB gives the table no release number",
     )
 
 

@@ -138,7 +138,8 @@ async def _post(client: httpx.AsyncClient, xml_payload: str) -> str:
         raise PlantGenomicsError(f"Phytozome: {text.strip()[:300]}")
     # A zero-row match is the header line alone (live, 2026-09-28). A body that
     # does not open with it is not an answer: ``{}`` was read as "not found".
-    if text.strip() and text.splitlines()[0].rstrip("\r") != _HEADER:
+    # ``splitlines`` already drops a CRLF line's ``\r``.
+    if text.strip() and text.splitlines()[0] != _HEADER:
         raise UpstreamUnavailableError(
             f"Phytozome BioMart answered without its header line ({text[:120]!r}); "
             "this is not a missing locus"

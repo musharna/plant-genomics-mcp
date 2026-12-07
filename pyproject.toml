@@ -71,6 +71,9 @@ asyncio_mode = "auto"
 markers = [
     "timeout(seconds): per-test cap, read by pytest-timeout (installed in the nightly live run)",
 ]
+# httpx's raw-bytes data= is deprecated (batch.py sent one until 2026-12-07);
+# the next release may drop it, so a new caller fails the suite now.
+filterwarnings = ["error:Use 'content=:DeprecationWarning"]
 
 [tool.coverage.report]
 # Coverage floor (audit P8). Measured TOTAL was 94% after the v1.6.0 dispatch/

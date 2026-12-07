@@ -117,6 +117,19 @@ async def test_a_body_without_the_header_line_is_an_outage_quoted_to_120(
     )
 
 
+async def test_a_crlf_answer_is_read_like_an_lf_one(httpx_mock: HTTPXMock) -> None:
+    """``splitlines`` drops the ``\\r`` of a CRLF line; the header check leans on
+    that, not on a strip of its own (which was dead, #330's equivalent mutants)."""
+    crlf = (_HEAD + _ROW).replace("\n", "\r\n")
+    httpx_mock.add_response(url=_URL, method="POST", text=crlf)
+    async with httpx.AsyncClient() as client:
+        assert await phytozome.lookup_locus(client, "AT1G01010") == _ANSWER
+        # The negative beside it: a CRLF body without the header is still refused.
+        httpx_mock.add_response(url=_URL, method="POST", text="x\r\n" + _ROW)
+        with pytest.raises(UpstreamUnavailableError, match="without its header line"):
+            await phytozome.lookup_locus(client, "AT1G01020")
+
+
 @pytest.mark.parametrize(
     "body",
     [_HEAD + "a\tb\n", _HEAD + _ROW + "a\tb\n"],

@@ -23,7 +23,6 @@ Everything else fans out via ``asyncio.gather`` of single-locus calls.
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -167,7 +166,8 @@ async def batch_ensembl_plants_lookup_locus(
         "POST",
         f"{ensembl_plants.BASE_URL}/lookup/id",
         service="Ensembl Plants /lookup/id (batch)",
-        data=json.dumps(payload).encode("utf-8"),
+        # json=, not data=bytes: httpx deprecates raw bytes passed as data=.
+        json=payload,
         headers={"Accept": "application/json", "Content-Type": "application/json"},
         timeout=ensembl_plants.DEFAULT_TIMEOUT,
         not_found_400_pattern=ensembl_plants.NOT_FOUND_400_RE,

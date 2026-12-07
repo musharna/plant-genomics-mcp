@@ -296,6 +296,25 @@ def _protein_shape(raw: object) -> dict[str, Any]:
     return body
 
 
+# Anything but an IUPAC nucleotide letter (gaps' N, ambiguity codes; any case).
+_NOT_NUCLEOTIDE = re.compile(r"[^ACGTUNRYKMSWBDHV]", re.IGNORECASE)
+
+
+def _nucleotide_shape(raw: object) -> dict[str, Any]:
+    """A CDS, cDNA or genomic answer is written in nucleotide letters: all 36
+    live answers, 12 organisms x 3 types, are ACGT (2026-12-07). Only its being
+    a non-empty string was checked, so a protein served for a CDS, the
+    incident ``_protein_shape`` is for in the other molecule, was the answer."""
+    body = _sequence_shape(raw)
+    seq: str = body["seq"]
+    if bad := _NOT_NUCLEOTIDE.search(seq):
+        raise _http.UnreadableBody(
+            f"{body.get('id')!r} has {bad.group()!r} at position {bad.start() + 1} of "
+            f"{len(seq)}, not a nucleotide letter"
+        )
+    return body
+
+
 async def get_sequence(
     client: httpx.AsyncClient,
     locus: str,
@@ -320,7 +339,7 @@ async def get_sequence(
     if seq_type != "genomic":
         wire = await _product_id(client, locus, organism)
     params: dict[str, Any] = {"species": slug, "type": seq_type}
-    shape = _protein_shape if seq_type == "protein" else _sequence_shape
+    shape = _protein_shape if seq_type == "protein" else _nucleotide_shape
     raw = await _get(client, f"/sequence/id/{wire}", params=params, shape=shape)
     seq = raw.get("seq") or ""
     return {

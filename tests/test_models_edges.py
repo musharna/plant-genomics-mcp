@@ -200,3 +200,22 @@ def test_row_capped_total_field_in_output_schema() -> None:
         "(truncated is then true)"
     )
     assert "total" in rifs["required"]
+
+
+def test_maizegdb_upstream_version_says_it_is_a_date_without_contradicting_itself() -> None:
+    """It read "(MaizeGDB numbers no release). null means ... never that no
+    release exists": the field holds the table's Last-Modified date."""
+    maize = _output("maize_gene_model_translation")["properties"]["upstream_version"]
+    assert maize["description"] == (
+        "MaizeGDB release that produced THIS response, as stated by the table's "
+        "Last-Modified header, a date: MaizeGDB gives the table no release number. null "
+        "means MaizeGDB did not state one — never that no release exists, and never "
+        "inferred from a separate metadata call, which can describe a different release "
+        "than the one that answered."
+    )
+    # Positive control: a backend that states a release keeps the plain form.
+    uniprot = _output("resolve_locus_to_uniprot")["properties"]["upstream_version"]
+    assert uniprot["description"].startswith(
+        "UniProt release that produced THIS record, as stated by the upstream's own header "
+        "(e.g. '2026_02'). null means UniProt did not state one"
+    )
