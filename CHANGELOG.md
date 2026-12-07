@@ -249,6 +249,18 @@
   served from the cache for the whole TTL without asking BioMart again; a malformed row after the matching one was
   not caught at all.
 
+- **Fixed: the open items of the #96 mutation pass.**
+  - `get_sequence` refuses a CDS, cDNA or genomic answer holding anything but IUPAC nucleotide letters; only a
+    protein was checked, so a protein served for a CDS was relayed as the CDS (all 36 live answers, 12 organisms ×
+    3 types, are ACGT).
+  - KEGG: an empty 200 from `/get/path` is an outage, retried once and not stored; it was read as KEGG's miss,
+    which is a 404 with an empty body (live).
+  - `maize_gene_model_translation`'s `upstream_version` description says the value is the table's Last-Modified
+    date, instead of "(MaizeGDB numbers no release)" beside "never that no release exists".
+  - Phytozome's header check loses a dead `rstrip("\r")`; a CRLF answer is tested.
+  - The batch lookup POST sends `json=` instead of raw bytes as `data=`, which httpx deprecates; pytest now fails
+    on that warning.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project

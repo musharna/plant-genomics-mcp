@@ -306,6 +306,27 @@ async def test_a_pathway_record_after_a_blank_line_is_read(httpx_mock: HTTPXMock
     assert read["errors"] == []
 
 
+async def test_an_empty_200_is_an_outage_and_only_the_404_is_kegg_s_miss(
+    httpx_mock: HTTPXMock,
+) -> None:
+    """KEGG's miss is a 404 with an empty body (live, 2026-12-07: path:ath99999).
+    An empty 200 was read as that miss, NotFound, with nothing asked again."""
+    httpx_mock.add_response(url=_LINK, text="ath:AT1G01010\tpath:ath00010\n")
+    for _ in range(2):
+        httpx_mock.add_response(url=_GET10, text="")
+    httpx_mock.add_response(url=_GET10, status_code=404, text="")
+    async with httpx.AsyncClient() as client:
+        empty = await kegg.lookup_pathways(client, "AT1G01010", organism="arabidopsis_thaliana")
+        # Positive control: the 404 that follows is still KEGG's miss.
+        missing = await kegg.lookup_pathways(client, "AT1G01010", organism="arabidopsis_thaliana")
+    assert empty["errors"] == [
+        "ath00010: [UpstreamUnavailableError] KEGG /get/path:ath00010 answered 200 twice "
+        "without a readable result (an empty 200; KEGG's miss is a 404); "
+        "this is not a count of zero"
+    ]
+    assert missing["errors"] == ["ath00010: [NotFoundError] empty record from /get/path"]
+
+
 # ---------- the bridge names its hop once, not the error tag twice (#335) ----------
 
 

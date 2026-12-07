@@ -146,6 +146,8 @@ def _list_shape(value: object) -> str:
     return text
 
 
+# An empty 200 from an endpoint whose miss is a 404: not that miss, and not text.
+_EMPTY_200 = object()
 _NAME_ROW = re.compile(r"^NAME\s", re.MULTILINE)
 
 
@@ -155,6 +157,8 @@ def _path_shape(value: object) -> str:
     Any other text was parsed as a record with no rows, served as a pathway
     named "" with no error, and stored for the whole TTL (#335).
     """
+    if value is _EMPTY_200:
+        raise _http.UnreadableBody("an empty 200; KEGG's miss is a 404")
     text = _text(value)
     # Past leading blank lines, as ``_list_shape`` reads (#340 review).
     if text.strip() and not (text.lstrip().startswith("ENTRY") and _NAME_ROW.search(text)):
@@ -162,13 +166,28 @@ def _path_shape(value: object) -> str:
     return text
 
 
-async def _get(client: httpx.AsyncClient, path: str, shape: Callable[[object], str] = _text) -> str:
+async def _get(
+    client: httpx.AsyncClient,
+    path: str,
+    shape: Callable[[object], str] = _text,
+    *,
+    miss_is_404_only: bool = False,
+) -> str:
     """GET a KEGG endpoint with retry. Returns response body as text.
 
     KEGG returns text/plain (TSV-like for /link, multi-record for /get).
     KEGG also returns 404 with an empty body for unknown IDs; we treat
     that as "no record" and return "" rather than raising NotFoundError.
+    ``miss_is_404_only`` hands ``shape`` an empty 200 as ``_EMPTY_200``, for an
+    endpoint whose only miss is that 404 (``/get``; ``/link`` answers 200).
     """
+
+    def parse(r: object) -> object:
+        if isinstance(r, str):  # the 404 sentinel
+            return r
+        text = r.text if isinstance(r, httpx.Response) else r
+        return _EMPTY_200 if miss_is_404_only and not str(text).strip() else text
+
     return await _http.cached_get(
         client,
         _CACHE,
@@ -176,7 +195,7 @@ async def _get(client: httpx.AsyncClient, path: str, shape: Callable[[object], s
         service=f"KEGG {path}",
         timeout=DEFAULT_TIMEOUT,
         max_retries=MAX_RETRIES,
-        parse=lambda r: r if isinstance(r, str) else r.text,
+        parse=parse,
         not_found_returns="",
         not_found_404_pattern=NO_RECORD_404_RE,
         shape=shape,
@@ -302,7 +321,7 @@ async def lookup_pathways(
 
     async def _one(pid: str) -> tuple[str, dict[str, str] | str]:
         try:
-            record = await _get(client, f"/get/path:{pid}", _path_shape)
+            record = await _get(client, f"/get/path:{pid}", _path_shape, miss_is_404_only=True)
         except PlantGenomicsError as e:
             return pid, str(e)
         if not record.strip():
