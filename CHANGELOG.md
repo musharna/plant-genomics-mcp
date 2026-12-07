@@ -228,6 +228,18 @@
   record) is refused, asked for once more, listed in `errors[]` as an outage, and never stored; it was served as a
   pathway named `""` with no error and cached for 24 h. The Ensembl bridge's errors read `KEGG bridge (Ensembl Plants
   /xrefs): KEGG: …` instead of repeating `[NotFoundError]` (or `[UpstreamUnavailableError]`) inside the message.
+- **Fixed: capped id lists in error messages say how many they did not list (#331, #338 reviews).** Past five ids,
+  the MaizeGDB and UniProt ID-mapping bad-ID refusals, ID mapping's incomplete-answer error (both lists) and
+  g:Profiler's non-string refusal now end "and N more"; each cut the list at five with no sign that more were left
+  out, and the #326 test pinned the unmarked form.
+
+- **Fixed: the always-null `upstream_version` description no longer reads "response, — always null" (#334).** The
+  stray comma before the dash is gone from every backend whose field is always null; the stated form is unchanged.
+
+- **Fixed: a Phytozome answer with a malformed row is no longer cached (#330).** Every row's column count is now
+  checked before the BioMart body is stored. It was checked after, so the same "unexpected column count" error was
+  served from the cache for the whole TTL without asking BioMart again; a malformed row after the matching one was
+  not caught at all.
 
 ## v1.33.0 — 2026-12-04
 

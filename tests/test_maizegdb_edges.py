@@ -117,6 +117,18 @@ async def test_an_unreadable_table_is_named_with_its_line(
             "v5_to_v4 takes gene-model IDs (Zm00001eb + 6 digits, no transcript suffix); "
             "not one: 'Zm00001d022051'",
         ),
+        (
+            ["a", "b", "c", "d", "e"],
+            "v4_to_v5",
+            "v4_to_v5 takes gene-model IDs (Zm00001d + 6 digits, no transcript suffix); "
+            "not one: 'a', 'b', 'c', 'd', 'e'",
+        ),
+        (
+            ["a", "b", "c", "d", "e", "f"],
+            "v4_to_v5",
+            "v4_to_v5 takes gene-model IDs (Zm00001d + 6 digits, no transcript suffix); "
+            "not one: 'a', 'b', 'c', 'd', 'e' and 1 more",
+        ),
     ],
 )
 async def test_bad_ids_are_refused_with_the_whole_reason(

@@ -117,17 +117,24 @@ async def test_a_body_without_the_header_line_is_an_outage_quoted_to_120(
     )
 
 
-async def test_a_row_with_the_wrong_column_count_is_named(httpx_mock: HTTPXMock) -> None:
-    httpx_mock.add_response(url=_URL, method="POST", text=_HEAD + "a\tb\n")
+@pytest.mark.parametrize(
+    "body",
+    [_HEAD + "a\tb\n", _HEAD + _ROW + "a\tb\n"],
+    ids=["only-row", "after-the-matching-row"],
+)
+async def test_a_row_with_the_wrong_column_count_is_named_and_not_stored(
+    httpx_mock: HTTPXMock, body: str
+) -> None:
+    """Checked before the body is stored: it was cached first, so the same
+    failure was served for the whole TTL without asking BioMart again (#330)."""
+    httpx_mock.add_response(url=_URL, method="POST", text=body)
     httpx_mock.add_response(url=_URL, method="POST", text=_HEAD + _ROW)
     async with httpx.AsyncClient() as client:
         with pytest.raises(PlantGenomicsError) as err:
             await phytozome.lookup_locus(client, "AT1G01010")
-        # The malformed body was cached before the row was read (a pre-existing
-        # bug, reported on the PR); cleared so the control asks BioMart again.
-        phytozome._CACHE.clear()
         assert await phytozome.lookup_locus(client, "AT1G01010") == _ANSWER
     assert str(err.value) == "Phytozome: unexpected column count 2 (expected 7): 'a\\tb'"
+    assert len(httpx_mock.get_requests()) == 2
 
 
 @pytest.mark.parametrize(
