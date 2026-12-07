@@ -223,6 +223,13 @@
   deadline at exactly the budget; the 500-id and 20-page limits; row-shape refusals quoted to 120 characters; and a
   cache that keeps different ids and source databases apart. Tests only.
 
+- **Fixed: an unusable Ensembl canonical transcript is an outage, not an answer or a missing gene (#328).** A
+  `/lookup/id` record whose `canonical_transcript` is not a string id is now refused by the lookup's shape, asked for
+  once more and raised as `UpstreamUnavailableError`, and never stored. It was served: `ensembl_plants_lookup_locus`
+  answered outside its own output schema, and `ensembl_plants_get_sequence` reported a malformed one as
+  `NotFoundError: invalid locus`, an upstream fault read as the caller's missing gene. Every organism's live
+  transcript passes (probed 2026-12-06).
+
 - **Fixed: a KEGG `/get` answer that is not a pathway record is an error, not a nameless pathway; bridge errors carry
   one tag (#335).** A `/get/path` body that does not open with `ENTRY` and hold a `NAME` row (a busy page, a truncated
   record) is refused, asked for once more, listed in `errors[]` as an outage, and never stored; it was served as a

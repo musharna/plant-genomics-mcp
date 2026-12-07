@@ -98,7 +98,32 @@ def _lookup_shape(value: object) -> dict[str, Any]:
     for key in ("id", "species"):
         if not isinstance(record.get(key), str):
             raise _http.UnreadableBody(f"no string {key!r} in {str(record)[:120]}")
+    # A canonical transcript, when named, is an id: the tool's schema says a
+    # string, and ``get_sequence`` splices it into a path. A non-string one was
+    # served outside that schema, and a malformed one reached the path check
+    # and read as the user's "invalid locus" (#328).
+    transcript = record.get("canonical_transcript")
+    if transcript is not None and not _spliceable(transcript):
+        raise _http.UnreadableBody(f"canonical_transcript is {transcript!r}, not an id")
     return record
+
+
+def _spliceable(transcript: object) -> bool:
+    """Whether ``get_sequence`` can splice ``transcript`` into a path.
+
+    Asked of the splice point's own check: a copy of part of that check,
+    LOCUS_RE alone, let ``"."`` and ``".."`` through to the user-input error
+    (#336 review). ``project_lookup`` may drop a trailing version dot first;
+    that changes no answer here, since ``.`` is in LOCUS_RE and is not the
+    alphanumeric the check needs.
+    """
+    if not isinstance(transcript, str):
+        return False
+    try:
+        validators.assert_valid_locus(transcript, backend="Ensembl Plants")
+    except NotFoundError:
+        return False
+    return True
 
 
 def project_lookup(raw: dict[str, Any]) -> dict[str, Any]:
