@@ -76,11 +76,18 @@ async def test_refusals_say_what_was_wrong_and_quote_five_bad_ids(httpx_mock: HT
             await idm.map_ids(client, [])
         with pytest.raises(InvalidArguments) as bad:
             await idm.map_ids(client, ["a b", "c,d", "e f", "g h", "i j", "k l"])
+        with pytest.raises(InvalidArguments) as five:
+            await idm.map_ids(client, ["a b", "c,d", "e f", "g h", "i j"])
         assert httpx_mock.get_requests() == []
         _done(httpx_mock)
         ok = await idm.map_ids(client, [ID])
     assert str(empty.value) == "[InvalidArguments] ids must be a non-empty list of identifiers"
     assert str(bad.value) == (
+        "[InvalidArguments] each id is one identifier (letters, digits, . _ : -; no spaces or "
+        "commas); not one: 'a b', 'c,d', 'e f', 'g h', 'i j' and 1 more"
+    )
+    # Exactly five: all of them listed, so no count (#338 review).
+    assert str(five.value) == (
         "[InvalidArguments] each id is one identifier (letters, digits, . _ : -; no spaces or "
         "commas); not one: 'a b', 'c,d', 'e f', 'g h', 'i j'"
     )
@@ -346,17 +353,32 @@ def test_a_row_without_from_and_an_accession_is_refused_and_quoted_to_120_chars(
     )
 
 
-def test_an_incomplete_answer_names_five_unanswered_and_five_unasked_ids() -> None:
+def test_an_incomplete_answer_names_five_unanswered_and_five_unasked_ids_and_counts_the_rest() -> (
+    None
+):
     queries = ["a", "b", "c", "d", "e", "f"]
     with pytest.raises(PlantGenomicsError) as unanswered:
         idm._account({"rows": [], "failed": []}, queries)
+    with pytest.raises(PlantGenomicsError) as five_unanswered:
+        idm._account({"rows": [], "failed": []}, queries[:5])
     extra = [_row(q, "P12345") for q in ["s", "t", "u", "v", "w", "x"]]
     with pytest.raises(PlantGenomicsError) as unasked:
         idm._account({"rows": extra, "failed": ["a"]}, ["a"])
+    with pytest.raises(PlantGenomicsError) as five_unasked:
+        idm._account({"rows": extra[:5], "failed": ["a"]}, ["a"])
+    # A capped list says it is capped (#338 review); exactly five needs no count.
     assert str(unanswered.value) == (
+        "UniProt ID mapping answered neither mapped nor failed for ['a', 'b', 'c', 'd', 'e'] "
+        "and 1 more"
+    )
+    assert str(five_unanswered.value) == (
         "UniProt ID mapping answered neither mapped nor failed for ['a', 'b', 'c', 'd', 'e']"
     )
     assert str(unasked.value) == (
+        "UniProt ID mapping answered neither mapped nor failed for [] "
+        "and mapped ids never sent ['s', 't', 'u', 'v', 'w'] and 1 more"
+    )
+    assert str(five_unasked.value) == (
         "UniProt ID mapping answered neither mapped nor failed for [] "
         "and mapped ids never sent ['s', 't', 'u', 'v', 'w']"
     )
