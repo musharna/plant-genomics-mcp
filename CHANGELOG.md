@@ -169,6 +169,7 @@
   `tests/test_resources_edges.py`: the coverage matrix rendered exactly for a fully filled and a fully empty organism
   (em-dash gaps, Europe PMC's "None (no strip)"); JSON resources sorted with a two-space indent; and the UniProt ID
   mapping and MaizeGDB rows live, ungated, at their base URLs. Tests only.
+
 - **Ensembl Plants tests read the refusals, limits and malformed-answer errors of every tool (#96).** New
   `tests/test_ensembl_plants_edges.py`: the invalid-locus refusal in Ensembl Plants' name for each tool; region
   query fields and one-base intervals; the `limit` bounds and truncation of paralogs, assembly and gene-tree members;
