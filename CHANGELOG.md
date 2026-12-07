@@ -217,6 +217,11 @@
   deadline at exactly the budget; the 500-id and 20-page limits; row-shape refusals quoted to 120 characters; and a
   cache that keeps different ids and source databases apart. Tests only.
 
+- **Fixed: a Phytozome answer with a malformed row is no longer cached (#330).** Every row's column count is now
+  checked before the BioMart body is stored. It was checked after, so the same "unexpected column count" error was
+  served from the cache for the whole TTL without asking BioMart again; a malformed row after the matching one was
+  not caught at all.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
