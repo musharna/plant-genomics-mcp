@@ -169,6 +169,7 @@
   (#96).** New `tests/test_models_edges.py`: `link_field`, `upstream_version_field` (stated, always-null, both, and the
   refusal when neither is given), `total_field`, `unstated_total_field` and `row_capped_total_field`, with default and
   required-ness. Tests only.
+
 - **Batch tests read the concurrency setting, the empty-batch refusal and the Ensembl batch's refused loci (#96).** New
   `tests/test_batch_edges.py`: `PLANT_GENOMICS_MCP_BATCH_CONCURRENCY` defaults to 8, accepts 1 and refuses 0 by name; an
   empty batch is refused in so many words; a batch of only refused loci answers its whole envelope without a request,
