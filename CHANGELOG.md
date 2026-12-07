@@ -225,6 +225,7 @@
 
 - **Fixed: the always-null `upstream_version` description no longer reads "response, — always null" (#334).** The
   stray comma before the dash is gone from every backend whose field is always null; the stated form is unchanged.
+
 - **Fixed: a Phytozome answer with a malformed row is no longer cached (#330).** Every row's column count is now
   checked before the BioMart body is stored. It was checked after, so the same "unexpected column count" error was
   served from the cache for the whole TTL without asking BioMart again; a malformed row after the matching one was
