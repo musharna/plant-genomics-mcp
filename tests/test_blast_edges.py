@@ -93,12 +93,28 @@ async def test_an_outage_names_the_request_and_its_rid(
 
 
 async def test_the_text_report_is_read_when_served_as_html(httpx_mock: HTTPXMock) -> None:
-    """NCBI serves Get(Text) as HTML; it is the payload, not an interposed page."""
+    """NCBI serves Get(Text) as an HTML document; it is the payload, not an
+    interposed page. _http decides on the body, not the header, so the body is
+    one: live, Get(Text) answered text/html opening ``<!DOCTYPE html PUBLIC``,
+    which _http's check reads as an interposed page (RID HCURM1AV016,
+    2026-12-07). A plain-text body here passed with allow_html off (#345 review)."""
+    page = (
+        '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" '
+        '"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">\n'
+        f"<html><body><pre>\n{RESULT_REPORT}</pre></body></html>\n"
+    )
     httpx_mock.add_response(
-        method="GET", text=RESULT_REPORT, headers={"content-type": "text/html; charset=UTF-8"}
+        method="GET", text=page, headers={"content-type": "text/html; charset=UTF-8"}
     )
     async with httpx.AsyncClient() as client:
-        assert await blast.fetch_result(client, "RID42") == RESULT_REPORT
+        report = await blast.fetch_result(client, "RID42")
+    assert report == page
+    # The hits inside it are read.
+    assert [h["accession"] for h in blast._parse_hit_table(report)] == [
+        "Q9FLJ2.1",
+        "Q9FKA0.1",
+        "Q9FLR3.1",
+    ]
 
 
 def test_a_put_answer_without_a_rid_is_quoted_to_200() -> None:
@@ -137,6 +153,8 @@ async def test_a_cap_that_cuts_a_character_leaves_a_replacement_mark(
     not raised as UnicodeDecodeError."""
     report = RESULT_REPORT + "é" * 10
     monkeypatch.setattr(blast, "RAW_REPORT_CAP_BYTES", len(RESULT_REPORT.encode()) + 1)
+    # Only for its fake clock and instant sleep: the answers it registers are
+    # dropped, and this search's own are registered below.
     _poll_clock(httpx_mock, monkeypatch, 0, ["READY"])
     httpx_mock.reset()
     httpx_mock.add_response(method="POST", url=_URL, text="    RID = RIDE\n    RTOE = 0\n")
