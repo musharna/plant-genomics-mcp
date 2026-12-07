@@ -111,14 +111,16 @@ def _lookup_shape(value: object) -> dict[str, Any]:
 def _spliceable(transcript: object) -> bool:
     """Whether ``get_sequence`` can splice ``transcript`` into a path.
 
-    Asked of the splice point's own check, on the id as ``project_lookup``
-    leaves it (version dot removed): a copy of part of that check, LOCUS_RE
-    alone, let ``"."`` and ``".."`` through to the user-input error (#336 review).
+    Asked of the splice point's own check: a copy of part of that check,
+    LOCUS_RE alone, let ``"."`` and ``".."`` through to the user-input error
+    (#336 review). ``project_lookup`` may drop a trailing version dot first;
+    that changes no answer here, since ``.`` is in LOCUS_RE and is not the
+    alphanumeric the check needs.
     """
     if not isinstance(transcript, str):
         return False
     try:
-        validators.assert_valid_locus(transcript.removesuffix("."), backend="Ensembl Plants")
+        validators.assert_valid_locus(transcript, backend="Ensembl Plants")
     except NotFoundError:
         return False
     return True
