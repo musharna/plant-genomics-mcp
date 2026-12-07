@@ -170,6 +170,7 @@
   KEGG's name; every link pair for the gene read past blank lines and other genes' lines; a non-pair link line quoted
   to 80 characters; `/list` records after a blank line; pathway records read row by row (continuations, trailing
   blanks); and a pathway that cannot be fetched listed bare with its error. Tests only.
+
 - **Model tests pin every shared field description whole, through the factory and a real tool's output schema
   (#96).** New `tests/test_models_edges.py`: `link_field`, `upstream_version_field` (stated, always-null, both, and the
   refusal when neither is given), `total_field`, `unstated_total_field` and `row_capped_total_field`, with default and
