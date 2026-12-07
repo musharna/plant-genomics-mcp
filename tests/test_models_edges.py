@@ -83,22 +83,17 @@ STATED_ALPHAFOLD = (
 
 
 def _assert_always_null(description: str, source: str, backend: str) -> None:
-    """The always-null wording, read in two parts around the junction.
-
-    The source joins them as "response, — always null" (models.py:63 with :55),
-    a stray comma before the dash; that junction is a defect, not a contract,
-    so it is the one span left unpinned. Both sides are pinned whole.
-    """
-    head, sep, tail = description.partition("— always null today")
-    assert sep + tail == (
-        "— always null today: this backend states no release on its responses; "
+    """The always-null wording, whole: "response — always null", no comma before
+    the dash (it read "response, — always null" until the #334 fix)."""
+    assert description == (
+        f"{source} release that produced THIS response — always null today: this "
+        "backend states no release on its responses; "
         f"upstream_release(backend='{backend}') reports the release its own endpoint "
         f"calls current at query time, or why there is none. null means {source} did "
         "not state one — never that no release exists, and never inferred from a "
         "separate metadata call, which can describe a different release than the one "
         "that answered."
     )
-    assert head.rstrip(", ") == f"{source} release that produced THIS response"
 
 
 def test_upstream_version_field_direct_every_argument_combination() -> None:

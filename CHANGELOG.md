@@ -165,6 +165,12 @@
   `` - `ath00010` `` with a trailing space (the name is `""`), and `None` for a row without a name key. The
   `biological_context` prompt now backtick-quotes `[NotFoundError]` as the other prompts do.
 
+- **KEGG tests read the link and list parsing, the pathway record rows and the per-pathway errors (#96).** New
+  `tests/test_kegg_edges.py`: the bridge's cross-ref count in the singular and plural; the invalid-locus refusal in
+  KEGG's name; every link pair for the gene read past blank lines and other genes' lines; a non-pair link line quoted
+  to 80 characters; `/list` records after a blank line; pathway records read row by row (continuations, trailing
+  blanks); and a pathway that cannot be fetched listed bare with its error. Tests only.
+
 - **Model tests pin every shared field description whole, through the factory and a real tool's output schema
   (#96).** New `tests/test_models_edges.py`: `link_field`, `upstream_version_field` (stated, always-null, both, and the
   refusal when neither is given), `total_field`, `unstated_total_field` and `row_capped_total_field`, with default and
@@ -221,6 +227,13 @@
   the MaizeGDB and UniProt ID-mapping bad-ID refusals, ID mapping's incomplete-answer error (both lists) and
   g:Profiler's non-string refusal now end "and N more"; each cut the list at five with no sign that more were left
   out, and the #326 test pinned the unmarked form.
+- **Fixed: the always-null `upstream_version` description no longer reads "response, — always null" (#334).** The
+  stray comma before the dash is gone from every backend whose field is always null; the stated form is unchanged.
+
+- **Fixed: a Phytozome answer with a malformed row is no longer cached (#330).** Every row's column count is now
+  checked before the BioMart body is stored. It was checked after, so the same "unexpected column count" error was
+  served from the cache for the whole TTL without asking BioMart again; a malformed row after the matching one was
+  not caught at all.
 
 ## v1.33.0 — 2026-12-04
 
