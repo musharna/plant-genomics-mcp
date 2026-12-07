@@ -261,6 +261,10 @@
   - The batch lookup POST sends `json=` instead of raw bytes as `data=`, which httpx deprecates; pytest now fails
     on that warning.
 
+- **`upstream_release` tests read what each fetcher names and states (#96).** Of the module's 89 surviving mutants,
+  78 are now killed (mutmut 3.8.1): every fetcher's `reason`, the endpoint named in its outage, non-JSON and
+  unusable-value errors, KEGG's 200-character quote and the GET method were unpinned. The 11 left are equivalent.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
