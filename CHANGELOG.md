@@ -229,6 +229,7 @@
   answered outside its own output schema, and `ensembl_plants_get_sequence` reported a malformed one as
   `NotFoundError: invalid locus`, an upstream fault read as the caller's missing gene. Every organism's live
   transcript passes (probed 2026-12-06).
+
 - **Fixed: capped id lists in error messages say how many they did not list (#331, #338 reviews).** Past five ids,
   the MaizeGDB and UniProt ID-mapping bad-ID refusals, ID mapping's incomplete-answer error (both lists) and
   g:Profiler's non-string refusal now end "and N more"; each cut the list at five with no sign that more were left
