@@ -82,7 +82,7 @@ async def test_refusals_say_what_was_wrong_and_quote_five_bad_ids(httpx_mock: HT
     assert str(empty.value) == "[InvalidArguments] ids must be a non-empty list of identifiers"
     assert str(bad.value) == (
         "[InvalidArguments] each id is one identifier (letters, digits, . _ : -; no spaces or "
-        "commas); not one: 'a b', 'c,d', 'e f', 'g h', 'i j'"
+        "commas); not one: 'a b', 'c,d', 'e f', 'g h', 'i j' and 1 more"
     )
     assert ok["mapped"] == 1
 

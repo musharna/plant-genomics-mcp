@@ -67,9 +67,11 @@ def _check(ids: list[str], from_db: str) -> list[str]:
     out: list[str] = []
     bad = [repr(i) for i in ids if not isinstance(i, str) or not _ID_RE.match(i.strip())]
     if bad:
+        # A capped list says it is capped (the class #302 fixed in Phytozome).
+        more = f" and {len(bad) - 5} more" if len(bad) > 5 else ""
         raise InvalidArguments(
             "each id is one identifier (letters, digits, . _ : -; no spaces or commas); "
-            f"not one: {', '.join(bad[:5])}"
+            f"not one: {', '.join(bad[:5])}{more}"
         )
     for raw in ids:
         value = raw.strip()
