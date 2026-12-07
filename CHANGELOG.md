@@ -275,6 +275,16 @@
   names of the two Get requests, the Put refusal's 200-character quote, a Get(Text) report served as HTML, an
   indented header row, and a cap that splits a character. The rest are equivalent.
 
+- **HTTP transport tests read the bearer and body readers (#96).** The
+  bearer reader could return any non-empty filler for a Basic credential or
+  a missing header, the body reader could stop after a `more_body` chunk or
+  read past the last one, and a non-integer Content-Length could drop the
+  request with no response, all with the suite green. Now pinned directly,
+  each next to the case that must still pass. mutmut 3.8.1 over the module:
+  21 survivors to 16, all equivalent (header defaults an ASGI scope always
+  fills, `receive=None` to a Response that never reads it, defaults equal to
+  the value passed). Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
