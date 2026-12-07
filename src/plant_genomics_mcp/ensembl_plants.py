@@ -98,6 +98,15 @@ def _lookup_shape(value: object) -> dict[str, Any]:
     for key in ("id", "species"):
         if not isinstance(record.get(key), str):
             raise _http.UnreadableBody(f"no string {key!r} in {str(record)[:120]}")
+    # A canonical transcript, when named, is an id: the tool's schema says a
+    # string, and ``get_sequence`` splices it into a path. A non-string one was
+    # served outside that schema, and a malformed one reached the path check
+    # and read as the user's "invalid locus" (#328).
+    transcript = record.get("canonical_transcript")
+    if transcript is not None and not (
+        isinstance(transcript, str) and validators.LOCUS_RE.match(transcript)
+    ):
+        raise _http.UnreadableBody(f"canonical_transcript is {transcript!r}, not an id")
     return record
 
 

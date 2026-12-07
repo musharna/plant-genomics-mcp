@@ -468,3 +468,49 @@ async def test_a_malformed_assembly_is_named_in_the_error(httpx_mock: HTTPXMock)
         "region with unusable name or length: {'name': 5, 'length': 10}",
     ]
     assert [r["name"] for r in result["regions"]] == ["1"]
+
+
+# ---------- an unusable canonical transcript is an unreadable answer (#328) ----------
+
+_PROTEIN_AT1G01020 = (
+    "https://rest.ensembl.org/sequence/id/AT1G01020.1?species=arabidopsis_thaliana&type=protein"
+)
+
+
+def _transcript_record(transcript: object) -> dict[str, object]:
+    return _lookup_record(
+        "AT1G01020", object_type="Gene", version=None, canonical_transcript=transcript
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("transcript", "problem"),
+    [
+        (7, "canonical_transcript is 7, not an id"),
+        ("AT1G01020.1/x.", "canonical_transcript is 'AT1G01020.1/x.', not an id"),
+    ],
+    ids=["not-text", "not-an-id"],
+)
+async def test_an_unusable_canonical_transcript_is_an_outage_and_not_stored(
+    httpx_mock: HTTPXMock, transcript: object, problem: str
+) -> None:
+    """It was served: ``lookup_locus`` answered outside its own output schema,
+    and ``get_sequence`` reported the upstream fault as a missing gene
+    (``NotFoundError: invalid locus``) or a bare ``PlantGenomicsError``."""
+    for body in (_transcript_record(transcript),) * 4 + (_transcript_record("AT1G01020.1."),):
+        httpx_mock.add_response(url=_LOOKUP.format("AT1G01020"), json=body)
+    httpx_mock.add_response(url=_PROTEIN_AT1G01020, json=_protein(_REAL))
+    expected = (
+        "[UpstreamUnavailableError] Ensembl Plants /lookup/id/AT1G01020 answered 200 twice "
+        f"without a readable result ({problem}); this is not a count of zero"
+    )
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as looked_up:
+            await ensembl_plants.lookup_locus(client, "AT1G01020")
+        with pytest.raises(UpstreamUnavailableError) as sequenced:
+            await ensembl_plants.get_sequence(client, "AT1G01020")
+        # Positive control: nothing was stored, so a readable answer is read.
+        result = await ensembl_plants.get_sequence(client, "AT1G01020")
+    assert str(looked_up.value) == str(sequenced.value) == expected
+    assert result["sequence"] == _REAL
