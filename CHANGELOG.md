@@ -165,6 +165,11 @@
   `` - `ath00010` `` with a trailing space (the name is `""`), and `None` for a row without a name key. The
   `biological_context` prompt now backtick-quotes `[NotFoundError]` as the other prompts do.
 
+- **Batch tests read the concurrency setting, the empty-batch refusal and the Ensembl batch's refused loci (#96).** New
+  `tests/test_batch_edges.py`: `PLANT_GENOMICS_MCP_BATCH_CONCURRENCY` defaults to 8, accepts 1 and refuses 0 by name; an
+  empty batch is refused in so many words; a batch of only refused loci answers its whole envelope without a request,
+  and a refused locus listed first does not stop the ones after it; a non-object answer names its type. Tests only.
+
 - **STRING tests read every evidence score, the limit clamp and the refusals whole (#96).** New
   `tests/test_string_db_edges.py`: all four channel scores relayed; `limit` clamped to 1..500 on the wire; a non-string
   partner id named with its type and the query's accession; the no-partners message naming what was sent; a wheat locus
