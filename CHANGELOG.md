@@ -165,6 +165,12 @@
   `` - `ath00010` `` with a trailing space (the name is `""`), and `None` for a row without a name key. The
   `biological_context` prompt now backtick-quotes `[NotFoundError]` as the other prompts do.
 
+- **Phytozome tests read the BioMart request, its progress notices and every error message whole (#96).** New
+  `tests/test_phytozome_edges.py`: the query posted as one `query` form field with a 30 s timeout, progress before and
+  after the POST and none on a cache hit; the outage and missing-endpoint messages; a `Query ERROR` relayed to 300
+  characters and a headerless body quoted to 120; the column-count error; other genes listed five then counted; and
+  the invalid-locus refusal in Phytozome's name. Tests only.
+
 - **Resource tests read the coverage matrix whole, the JSON rendering and two backends' status rows (#96).** New
   `tests/test_resources_edges.py`: the coverage matrix rendered exactly for a fully filled and a fully empty organism
   (em-dash gaps, Europe PMC's "None (no strip)"); JSON resources sorted with a two-space indent; and the UniProt ID
