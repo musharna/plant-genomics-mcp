@@ -207,6 +207,17 @@ def test_clean_loci_refuses_a_non_string_identifier(item: object) -> None:
         gprofiler._clean_loci(mixed)
 
 
+def test_non_string_identifiers_are_quoted_five_then_counted() -> None:
+    """A capped list says it is capped (#338 review; the class #302 fixed)."""
+    assert gprofiler._clean_loci(["AT1G01010"]) == ["AT1G01010"]
+    with pytest.raises(ValueError) as five:
+        gprofiler._clean_loci([1, 2, 3, 4, 5])
+    with pytest.raises(ValueError) as six:
+        gprofiler._clean_loci([1, 2, 3, 4, 5, 6], field="background")
+    assert str(five.value) == "loci must hold only strings; got [1, 2, 3, 4, 5]"
+    assert str(six.value) == "background must hold only strings; got [1, 2, 3, 4, 5] and 1 more"
+
+
 @pytest.mark.asyncio
 async def test_go_enrichment_rejects_oversized_query() -> None:
     big = [f"GENE{i}" for i in range(gprofiler.MAX_QUERY + 1)]

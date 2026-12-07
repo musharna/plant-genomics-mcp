@@ -217,9 +217,10 @@
   deadline at exactly the budget; the 500-id and 20-page limits; row-shape refusals quoted to 120 characters; and a
   cache that keeps different ids and source databases apart. Tests only.
 
-- **Fixed: the MaizeGDB and UniProt ID-mapping bad-ID refusals say how many they did not list (#331 review).** Past
-  five bad IDs each now ends "and N more"; both cut the list at five with no sign that more were refused, and the #326
-  test pinned the unmarked form.
+- **Fixed: capped id lists in error messages say how many they did not list (#331, #338 reviews).** Past five ids,
+  the MaizeGDB and UniProt ID-mapping bad-ID refusals, ID mapping's incomplete-answer error (both lists) and
+  g:Profiler's non-string refusal now end "and N more"; each cut the list at five with no sign that more were left
+  out, and the #326 test pinned the unmarked form.
 
 ## v1.33.0 — 2026-12-04
 

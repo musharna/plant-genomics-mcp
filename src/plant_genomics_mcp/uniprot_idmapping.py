@@ -211,10 +211,16 @@ def _account(page: dict[str, Any], queries: list[str]) -> list[dict[str, Any]]:
     unasked = sorted(set(by_id) - set(queries))
     if neither or unasked:
         raise PlantGenomicsError(
-            f"{SERVICE} answered neither mapped nor failed for {neither[:5]}"
-            + (f" and mapped ids never sent {unasked[:5]}" if unasked else "")
+            f"{SERVICE} answered neither mapped nor failed for {_first_five(neither)}"
+            + (f" and mapped ids never sent {_first_five(unasked)}" if unasked else "")
         )
     return results
+
+
+def _first_five(ids: list[str]) -> str:
+    """Up to five ids, then how many were left out: a capped list says so (#338)."""
+    more = f" and {len(ids) - 5} more" if len(ids) > 5 else ""
+    return f"{ids[:5]}{more}"
 
 
 async def map_ids(
