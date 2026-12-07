@@ -217,6 +217,9 @@
   deadline at exactly the budget; the 500-id and 20-page limits; row-shape refusals quoted to 120 characters; and a
   cache that keeps different ids and source databases apart. Tests only.
 
+- **Fixed: the always-null `upstream_version` description no longer reads "response, — always null" (#334).** The
+  stray comma before the dash is gone from every backend whose field is always null; the stated form is unchanged.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
