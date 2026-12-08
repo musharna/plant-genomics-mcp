@@ -54,9 +54,12 @@ NOT_FOUND_400_RE = re.compile(
     re.IGNORECASE,
 )
 
-# The region forms VEP reads (live, 2026-12-08): ``name:pos``,
-# ``name:start-end``, ``name:start..end`` and ``name:start:end``, each with an
-# optional ``:strand``. VEP answers a position past the region's end with 200,
+# The region forms VEP reads (live, 2026-12-08): ``name:pos`` (no strand),
+# ``name:start-end``, ``name:start..end`` and ``name:start:end``, the last three
+# with an optional ``:strand``. Two numbers after the name are always start and
+# end, as VEP reads them: ``1:30427672:1`` is start 30427672, end 1, which VEP
+# refuses ("End coord + 1 is less than start coord"), not a position on strand
+# 1. A position with a strand is ``1:30427672-30427672:1``. VEP answers a position past the region's end with 200,
 # reference ``N`` and a made-up consequence (TAIR10 chromosome 1 is 30,427,671
 # bp; ``1:30427672-30427672:1/C`` came back ``N/C`` upstream of AT1G80980), so
 # the end is checked against the region's length first.

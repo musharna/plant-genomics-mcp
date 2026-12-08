@@ -88,6 +88,10 @@ async def test_a_region_past_its_chromosome_end_is_refused_before_vep(
     for region in ("1:30427671-30427671:1", "1:30427672-30427671:1"):
         httpx_mock.add_response(url=f"{_BASE}/{region}/C", json=_VEP)
     httpx_mock.add_response(url=f"{_BASE}/1/C", json=[])
+    # Two numbers are start and end, as VEP reads them: this is end 1, not a
+    # position on strand 1, and VEP's own refusal reaches the caller (live).
+    end_first = b'{"error":"End coord + 1 is less than start coord"}'
+    httpx_mock.add_response(url=f"{_BASE}/1:30427672:1/C", status_code=400, content=end_first)
     past = [
         "1:30427672-30427672:1",
         "1:30427672",
@@ -104,6 +108,8 @@ async def test_a_region_past_its_chromosome_end_is_refused_before_vep(
         last = await ensembl_variation.vep_annotate(client, "1:30427671-30427671:1", "C")
         after = await ensembl_variation.vep_annotate(client, "1:30427672-30427671:1", "C")
         unparsed = await ensembl_variation.vep_annotate(client, "1", "C")
+        with pytest.raises(NotFoundError) as two_numbers:
+            await ensembl_variation.vep_annotate(client, "1:30427672:1", "C")
     ends = [30427672, 30427672, 30427680, 30427680, 30427672]
     assert refused == [
         f"[NotFoundError] Ensembl VEP: region {region!r} ends at {end}, "
@@ -111,6 +117,10 @@ async def test_a_region_past_its_chromosome_end_is_refused_before_vep(
         for region, end in zip(past, ends, strict=True)
     ]
     assert (last["found"], after["found"], unparsed["found"]) == (True, True, False)
+    assert str(two_numbers.value) == (
+        "[NotFoundError] Ensembl variation /vep/arabidopsis_thaliana/region/1:30427672:1/C "
+        f"→ HTTP 400 (not found): {end_first.decode()}"
+    )
     assert not [r for r in httpx_mock.get_requests() if "30427680" in str(r.url)]
 
 

@@ -274,6 +274,9 @@ async def test_live_a_region_past_the_chromosome_end_is_refused() -> None:
         after = await ensembl_variation.vep_annotate(client, "1:30427672-30427671:1", "C")
         with pytest.raises(NotFoundError, match="past the end of 'Chr1'"):
             await ensembl_variation.vep_annotate(client, "Chr1:30427680-30427680:1", "C")
+        # Two numbers are start and end: VEP refuses this as end 1.
+        with pytest.raises(NotFoundError, match="End coord"):
+            await ensembl_variation.vep_annotate(client, "1:30427672:1", "C")
     assert str(past.value) == (
         "[NotFoundError] Ensembl VEP: region '1:30427672-30427672:1' ends at 30427672, "
         "past the end of '1' (30427671 bp)"
