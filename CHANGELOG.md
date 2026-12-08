@@ -371,6 +371,7 @@
   Two alphafold and three planteome tests now carry a positive control or
   compare with a literal instead of the module constant they test, each seen
   to fail on a mutant.
+
 - **A region or allele Ensembl VEP refuses is `NotFoundError` (#96
   follow-up).** An unknown chromosome ("No slice found for location ZZ9"), a
   bad allele ("Allele must be A,T,G,C or SO term [got: QQ]") and an end
