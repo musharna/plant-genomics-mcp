@@ -285,6 +285,19 @@
   fills, `receive=None` to a Response that never reads it, defaults equal to
   the value passed). Tests only.
 
+- **Server handlers are tested in-process (#96).** The resource, prompt and
+  stdio entry-point handlers were reached only by the opt-in stdio smoke test,
+  a subprocess that CI runs but the default suite and the mutation run do not,
+  so a `read_resource` that served nothing, a `get_prompt` that dropped its
+  arguments or a `_serve` that never started passed `pytest`. They now run
+  through an in-process client and memory streams. Also pinned: the depth
+  check past a scalar sibling, whole refusal messages for schema paths, the
+  omit switch and `batch_locus_call`, the organism, limit and cursor passed
+  on by `locus_go_annotations`, and the coverage sentence in full. mutmut
+  3.8.1 over `server`: 48 survivors to 15, of which 7 are `_coverage`, which
+  is run at import where mutmut cannot reach it (every one killed by
+  `mutate-run`), 7 equivalent and 1 an infinite-loop timeout. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
