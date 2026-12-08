@@ -371,6 +371,13 @@
   Two alphafold and three planteome tests now carry a positive control or
   compare with a literal instead of the module constant they test, each seen
   to fail on a mutant.
+- **A region or allele Ensembl VEP refuses is `NotFoundError` (#96
+  follow-up).** An unknown chromosome ("No slice found for location ZZ9"), a
+  bad allele ("Allele must be A,T,G,C or SO term [got: QQ]") and an end
+  before the start reached the caller as a plain HTTP 400 error, typed like
+  an upstream fault. They are the caller's input, now refused as the
+  region/allele metacharacter checks already refuse it, quoting Ensembl's
+  reason (bodies read live 2026-12-08). Any other 400 stays a plain error.
 
 ## v1.33.0 — 2026-12-04
 
