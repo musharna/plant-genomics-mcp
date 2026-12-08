@@ -297,6 +297,7 @@
   3.8.1 over `server`: 48 survivors to 15, of which 7 are `_coverage`, which
   is run at import where mutmut cannot reach it (every one killed by
   `mutate-run`), 7 equivalent and 1 an infinite-loop timeout. Tests only.
+
 - **Tests read the class methods the mutation passes skipped (#96).** The
   local passes filtered by function names, which leave out methods, so 90
   method mutants in `cache`, `quickgo`, `progress` and `_http` had never run.
