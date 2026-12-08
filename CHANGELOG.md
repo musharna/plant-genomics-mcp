@@ -316,6 +316,7 @@
   `test_now_iso_is_utc_second_precision_z` bounds the stamp by clock reads
   taken before and after the call instead of a 5-second budget, which a
   loaded host overran (7.8 s). Tests only.
+
 - **Europe PMC tests read the refusal texts, the paging end and the size
   floor (#96).** A body with no `resultList` could surface as a bare
   `AttributeError` text, an empty `nextCursorMark` could still yield a next
