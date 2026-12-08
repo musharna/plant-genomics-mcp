@@ -297,6 +297,13 @@
   3.8.1 over `server`: 48 survivors to 15, of which 7 are `_coverage`, which
   is run at import where mutmut cannot reach it (every one killed by
   `mutate-run`), 7 equivalent and 1 an infinite-loop timeout. Tests only.
+- **Tests read the class methods the mutation passes skipped (#96).** The
+  local passes filtered by function names, which leave out methods, so 90
+  method mutants in `cache`, `quickgo`, `progress` and `_http` had never run.
+  Of their 13 survivors, 9 are now pinned: the QuickGO taxonName memo read
+  fresh, its age and wait text, and a second read after it expires; a
+  progress `Reporter`'s total and default step; the cache's `NEGATIVE` repr.
+  The 4 left are equivalent. Tests only.
 
 ## v1.33.0 — 2026-12-04
 
