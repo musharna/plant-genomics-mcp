@@ -364,6 +364,14 @@
   itself catches, and 3 are in `compara_taxid_for`, which nothing calls);
   pdbe's 6 are all equivalent. Tests only.
 
+- **A region or allele Ensembl VEP refuses is `NotFoundError` (#96
+  follow-up).** An unknown chromosome ("No slice found for location ZZ9"), a
+  bad allele ("Allele must be A,T,G,C or SO term [got: QQ]") and an end
+  before the start reached the caller as a plain HTTP 400 error, typed like
+  an upstream fault. They are the caller's input, now refused as the
+  region/allele metacharacter checks already refuse it, quoting Ensembl's
+  reason (bodies read live 2026-12-08). Any other 400 stays a plain error.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
