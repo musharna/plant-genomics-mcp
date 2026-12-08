@@ -316,6 +316,15 @@
   `test_now_iso_is_utc_second_precision_z` bounds the stamp by clock reads
   taken before and after the call instead of a 5-second budget, which a
   loaded host overran (7.8 s). Tests only.
+- **Europe PMC tests read the refusal texts, the paging end and the size
+  floor (#96).** A body with no `resultList` could surface as a bare
+  `AttributeError` text, an empty `nextCursorMark` could still yield a next
+  page, a size of 0 could ask for 2, and every refusal's wording (the
+  unreadable-body reasons with their 120-character quote, a flag that is
+  neither Y nor N, the backend named on an invalid locus) could change, all
+  with the suite green. Now pinned, each next to the readable page the same
+  client is then answered. mutmut 3.8.1 over the module: 27 survivors to 8,
+  all equivalent. Tests only.
 
 ## v1.33.0 — 2026-12-04
 
