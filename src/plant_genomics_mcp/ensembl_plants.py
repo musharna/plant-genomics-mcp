@@ -43,6 +43,9 @@ MAX_RETRIES = 3
 #
 # Defined here and imported by the other Ensembl-backed modules so there is one
 # definition to keep correct rather than three copies drifting apart.
+# ensembl_variation extends it (its ``NOT_FOUND_400_RE`` is this pattern plus
+# the three 400s VEP answers unreadable input with); a change to this pattern's
+# string reaches it, a change to its flags does not.
 NOT_FOUND_400_RE = re.compile(r"\bnot found\b", re.IGNORECASE)
 
 # Per-module response cache. See plant_genomics_mcp.cache for env knobs.

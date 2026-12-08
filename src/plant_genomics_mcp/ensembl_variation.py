@@ -18,6 +18,7 @@ keeps its own response cache. No auth. 12/12 organisms.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any, TypeVar
 
@@ -35,6 +36,20 @@ MAX_RETRIES = 3
 # records; ``variant_count`` always reports the true total even when the row
 # list is capped and ``truncated`` is set.
 MAX_VARIANTS = 500
+
+# Ensembl's "not found" 400 dialect, plus the 400s VEP answers a region or
+# allele it cannot read with (live, 2026-12-08): an unknown chromosome ("No
+# slice found for location ZZ9"), a bad allele ("Allele must be A,T,G,C or SO
+# term [got: QQ]"), an end before the start ("End coord + 1 is less than start
+# coord"). Each is the caller's input, refused as the metacharacter checks in
+# vep_annotate refuse it; any other 400 stays a plain upstream error.
+NOT_FOUND_400_RE = re.compile(
+    rf"{ensembl_plants.NOT_FOUND_400_RE.pattern}"
+    r"|\bNo slice found for location\b"
+    r"|\bAllele must be\b"
+    r"|\bEnd coord \+ 1 is less than start coord\b",
+    re.IGNORECASE,
+)
 
 _CACHE = cache.TTLCache()
 _T = TypeVar("_T")
@@ -57,9 +72,7 @@ async def _get(
         headers={"Accept": "application/json"},
         timeout=DEFAULT_TIMEOUT,
         max_retries=MAX_RETRIES,
-        # Same REST service, same 400-means-not-found dialect. Imported rather
-        # than re-declared so there is one pattern to keep correct.
-        not_found_400_pattern=ensembl_plants.NOT_FOUND_400_RE,
+        not_found_400_pattern=NOT_FOUND_400_RE,
         shape=shape,
     )
 
@@ -181,6 +194,8 @@ async def vep_annotate(
     transcript). ``polyphen_*`` stay null: Ensembl VEP runs PolyPhen for human
     only (VEP options page, read 2026-09-27; 0 of 10 plant missense rows
     live). ``found=False`` when Ensembl reports no overlapping feature.
+    A region or allele Ensembl refuses (unknown chromosome, bad allele, end
+    before start) raises ``NotFoundError`` quoting its reason.
     """
     if not region or not allele:
         raise ValueError("vep_annotate requires non-empty region and allele")

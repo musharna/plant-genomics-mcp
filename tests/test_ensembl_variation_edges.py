@@ -13,36 +13,52 @@ from plant_genomics_mcp import ensembl_variation
 from plant_genomics_mcp.errors import NotFoundError, PlantGenomicsError
 from tests.test_ensembl_variation import _VEP, _VEP_URL
 
+# VEP's answers to input it cannot read, verbatim (live, 2026-12-08), and the
+# older "not found" phrase of the same REST service.
+_REFUSED_400S = [
+    ("9:300-300:1", "C", '{"error":"region 9 not found"}'),
+    ("ZZ9:100-100:1", "C", '{"error":"No slice found for location ZZ9"}'),
+    ("1:100-100:1", "QQ", '{"error":"Allele must be A,T,G,C or SO term [got: QQ]"}'),
+    ("1:300-200:1", "C", '{"error":"End coord + 1 is less than start coord"}'),
+]
+
 
 @pytest.mark.asyncio
-async def test_a_400_saying_not_found_is_not_found_and_another_400_is_not(
+async def test_a_region_or_allele_vep_refuses_is_not_found_and_another_400_is_not(
     httpx_mock: HTTPXMock,
 ) -> None:
-    """Ensembl's REST 400 dialect: a body saying "not found" is a miss. Live
-    (2026-12-08) an unknown chromosome answers ``No slice found for location
-    ZZ9``, which is not that phrase and stays a plain HTTP 400."""
-    missing = f"{ensembl_variation.BASE_URL}/vep/arabidopsis_thaliana/region/9:300-300:1/C"
-    httpx_mock.add_response(url=missing, status_code=400, json={"error": "region 9 not found"})
-    httpx_mock.add_response(url=_VEP_URL, json=_VEP)
-    other = f"{ensembl_variation.BASE_URL}/vep/arabidopsis_thaliana/region/ZZ9:100-100:1/C"
+    """An unknown chromosome, a bad allele and an end before the start were
+    plain HTTP 400 errors; they are the caller's input, refused as the
+    metacharacter checks refuse it. A 400 saying anything else stays plain
+    (its body here is made up: no such answer has been seen)."""
+    base = f"{ensembl_variation.BASE_URL}/vep/arabidopsis_thaliana/region"
+    for region, allele, body in _REFUSED_400S:
+        httpx_mock.add_response(
+            url=f"{base}/{region}/{allele}", status_code=400, content=body.encode()
+        )
     httpx_mock.add_response(
-        url=other, status_code=400, json={"error": "No slice found for location ZZ9"}
+        url=f"{base}/2:5-5:1/C", status_code=400, content=b'{"error":"something else"}'
     )
+    httpx_mock.add_response(url=_VEP_URL, json=_VEP)
+    refused = []
     async with httpx.AsyncClient() as client:
-        with pytest.raises(NotFoundError) as missed:
-            await ensembl_variation.vep_annotate(client, "9:300-300:1", "C", "arabidopsis")
+        for region, allele, _ in _REFUSED_400S:
+            with pytest.raises(NotFoundError) as caught:
+                await ensembl_variation.vep_annotate(client, region, allele, "arabidopsis")
+            refused.append(str(caught.value))
         with pytest.raises(PlantGenomicsError) as plain:
-            await ensembl_variation.vep_annotate(client, "ZZ9:100-100:1", "C", "arabidopsis")
+            await ensembl_variation.vep_annotate(client, "2:5-5:1", "C", "arabidopsis")
         good = await ensembl_variation.vep_annotate(client, "1:300-300:1", "C", "arabidopsis")
     assert good["found"] is True
-    assert str(missed.value) == (
-        "[NotFoundError] Ensembl variation /vep/arabidopsis_thaliana/region/9:300-300:1/C → "
-        'HTTP 400 (not found): {"error":"region 9 not found"}'
-    )
+    assert refused == [
+        f"[NotFoundError] Ensembl variation /vep/arabidopsis_thaliana/region/{region}/{allele} "
+        f"→ HTTP 400 (not found): {body}"
+        for region, allele, body in _REFUSED_400S
+    ]
     assert type(plain.value) is PlantGenomicsError
     assert str(plain.value) == (
-        "Ensembl variation /vep/arabidopsis_thaliana/region/ZZ9:100-100:1/C → HTTP 400: "
-        '{"error":"No slice found for location ZZ9"}'
+        "Ensembl variation /vep/arabidopsis_thaliana/region/2:5-5:1/C → HTTP 400: "
+        '{"error":"something else"}'
     )
 
 
