@@ -364,6 +364,14 @@
   itself catches, and 3 are in `compara_taxid_for`, which nothing calls);
   pdbe's 6 are all equivalent. Tests only.
 
+- **#96 follow-ups: dead code, a stale docstring, five tests that could not
+  fail.** `organisms.compara_taxid_for` is removed: nothing has called it
+  since it was added (#130; `by_compara_taxid` carries the same rule). The
+  QuickGO rollup docstring says it dedupes on goId, which is what it does.
+  Two alphafold and three planteome tests now carry a positive control or
+  compare with a literal instead of the module constant they test, each seen
+  to fail on a mutant.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project

@@ -151,29 +151,25 @@ async def test_an_organism_planteome_indexes_under_other_ids_is_not_supported(
 @pytest.mark.asyncio
 async def test_a_gene_planteome_does_not_know_is_not_found(httpx_mock: HTTPXMock) -> None:
     """No annotation and no bioentity for the gene (live: AT1G99990, 0 and 0;
-    AT1G01010, 11 and 1) is "no such gene", not an empty answer."""
+    AT1G01010, 11 and 1) is "no such gene", not an empty answer. Positive
+    control, same test: a gene that is a bioentity but has no annotation is
+    an empty answer."""
     httpx_mock.add_response(json=_payload([], num_found=0))
     httpx_mock.add_response(json=_payload([], num_found=0))
+    httpx_mock.add_response(json=_payload([], num_found=0))
+    httpx_mock.add_response(json=_payload([{"bioentity": "TAIR:locus:1"}], num_found=1))
     async with httpx.AsyncClient() as client:
         with pytest.raises(NotFoundError) as err:
             await planteome.lookup_locus(client, "AT1G99990")
+        known = await planteome.lookup_locus(client, "AT1G01010")
     assert str(err.value) == (
         "[NotFoundError] Planteome has no gene 'AT1G99990' for arabidopsis_thaliana"
     )
     second = httpx_mock.get_requests()[1].url.params.get_list("fq")
     assert 'document_category:"bioentity"' in second
     assert 'taxon:"NCBITaxon:3702"' in second
-
-
-@pytest.mark.asyncio
-async def test_a_known_gene_without_annotations_is_an_empty_answer(httpx_mock: HTTPXMock) -> None:
-    """Positive control of the test above: the gene is a bioentity."""
-    httpx_mock.add_response(json=_payload([], num_found=0))
-    httpx_mock.add_response(json=_payload([{"bioentity": "TAIR:locus:1"}], num_found=1))
-    async with httpx.AsyncClient() as client:
-        result = await planteome.lookup_locus(client, "AT1G01010")
-    assert (result["returned"], result["annotations"], result["by_ontology"]) == (0, [], {})
-    assert len(httpx_mock.get_requests()) == 2
+    assert (known["returned"], known["annotations"], known["by_ontology"]) == (0, [], {})
+    assert len(httpx_mock.get_requests()) == 4
 
 
 def test_a_locus_cannot_widen_the_query() -> None:
@@ -250,14 +246,19 @@ async def test_lookup_locus_limit_clamps_to_max(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(json=_payload([_doc("PO:0000293", "guard cell")]))
     async with httpx.AsyncClient() as client:
         await planteome.lookup_locus(client, "AT1G01010", limit=999)
-    assert httpx_mock.get_requests()[0].url.params["rows"] == str(planteome.MAX_LIMIT)
+    assert httpx_mock.get_requests()[0].url.params["rows"] == "200"
 
 
 @pytest.mark.asyncio
-async def test_lookup_locus_rejects_empty_locus() -> None:
+async def test_lookup_locus_rejects_empty_locus(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(json=_payload([_doc("PO:0009005", "root")]))
     async with httpx.AsyncClient() as client:
-        with pytest.raises(ValueError, match="non-empty"):
+        with pytest.raises(ValueError) as empty:
             await planteome.lookup_locus(client, "   ")
+        good = await planteome.lookup_locus(client, "AT1G01010")
+    assert str(empty.value) == "locus must be a non-empty identifier"
+    assert good["returned"] == 1
+    assert len(httpx_mock.get_requests()) == 1
 
 
 @pytest.mark.asyncio

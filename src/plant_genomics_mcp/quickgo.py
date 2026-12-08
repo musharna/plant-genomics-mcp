@@ -160,7 +160,7 @@ def _normalize(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _rollup_by_aspect(annotations: list[dict[str, Any]]) -> dict[str, list[dict[str, str]]]:
-    """Group annotations by GO aspect, deduping on (goId, goName).
+    """Group annotations by GO aspect, deduping on goId.
 
     Each annotation row appears once per (goId, evidence_code, reference)
     triple — a single GO term can have multiple supporting annotations.
