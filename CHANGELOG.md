@@ -335,6 +335,14 @@
   "No slice found for location ZZ9", 2026-12-08) as the 400 that stays plain.
   mutmut 3.8.1 over the module: 21 survivors to 8, all equivalent. Tests only.
 
+- **QuickGO tests read the last page, the rollup's skips and the stated
+  reasons (#96).** A last page flagged truncated (the page offset dropped or
+  divided), a rollup that stopped at the first row it could not place, a
+  made-up name for a term sent without one, `limit=1` asking for 2, and the
+  wording of the taxon-name fallback and of a non-list `results` refusal all
+  went unnoticed. Now pinned. mutmut 3.8.1 over the module's functions: 16
+  survivors to 8, all equivalent. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
