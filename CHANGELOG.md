@@ -380,6 +380,16 @@
   region/allele metacharacter checks already refuse it, quoting Ensembl's
   reason (bodies read live 2026-12-08). Any other 400 stays a plain error.
 
+- **A VEP region past its chromosome's end is refused, not answered with a
+  made-up consequence.** Ensembl VEP answered one base past TAIR10
+  chromosome 1 (`1:30427672`) with 200, reference `N` and an upstream-gene
+  variant of AT1G80980 (live, 2026-12-08). `vep_annotate` now reads the
+  region's length from Ensembl (`/info/assembly/{species}/{name}`, which
+  resolves synonyms such as `Chr1` as VEP does) and raises `NotFoundError`
+  naming the end and the length; the last base and an insertion after it are
+  answered. An allele that is the reference ("request for consequence of [C]
+  matches reference [C]") is `NotFoundError` too.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
