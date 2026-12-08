@@ -828,7 +828,10 @@ def test_both_forms_state_the_organisms_the_registry_covers(tools: tuple, field:
     assert len(covered) > 1  # positive control: a real list, not one default
     by_name = {t.name: t for t in server.TOOLS}
     for name in tools:
-        assert f"Covers: {', '.join(covered)}." in (by_name[name].description or ""), name
+        assert (
+            f"Covers: {', '.join(covered)}. Any other organism raises OrganismNotSupported "
+            "before any request (both the single and batch forms)."
+        ) in (by_name[name].description or ""), name
 
 
 # ---------- audit 2026-09-22 H2: the batch lookup sends the single form's wire id ----------
