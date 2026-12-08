@@ -327,6 +327,14 @@
   client is then answered. mutmut 3.8.1 over the module: 27 survivors to 8,
   all equivalent. Tests only.
 
+- **Ensembl variation tests read the 400 dialect and the VEP refusals
+  (#96).** Dropping the "not found" 400 pattern, which turns Ensembl's miss
+  into `NotFoundError`, and every word of the VEP refusals (empty arguments,
+  a path metacharacter in the region or the allele, the backend named) went
+  unnoticed. Now pinned, with the live answer for an unknown chromosome (400
+  "No slice found for location ZZ9", 2026-12-08) as the 400 that stays plain.
+  mutmut 3.8.1 over the module: 21 survivors to 8, all equivalent. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
