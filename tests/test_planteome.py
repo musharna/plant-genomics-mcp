@@ -133,11 +133,19 @@ async def test_an_organism_planteome_indexes_under_other_ids_is_not_supported(
 ) -> None:
     """Asked by our ids, Planteome answered every such organism with zero
     annotations, read as "no annotations" (barley's was called a thin
-    organism; it holds 121,094 bioentities under IBSC v2 ids)."""
+    organism; it holds 121,094 bioentities under IBSC v2 ids). The refusal
+    names the organism asked for; a covered one resolves to its id form."""
     async with httpx.AsyncClient() as client:
-        with pytest.raises(OrganismNotSupported, match="'planteome'"):
+        with pytest.raises(OrganismNotSupported) as refused:
             await planteome.lookup_locus(client, "ANY1G00010", organism)
     assert httpx_mock.get_requests() == []
+    assert (refused.value.backend, refused.value.organism) == ("planteome", organism)
+    assert str(refused.value) == (
+        f"[OrganismNotSupported] backend 'planteome' has no ID for {organism!r}; "
+        "supported by 'planteome': ['arabidopsis_thaliana', 'oryza_sativa', "
+        "'solanum_lycopersicum', 'triticum_aestivum']"
+    )
+    assert organisms.planteome_id_form_for("arabidopsis_thaliana") == "gene"
 
 
 @pytest.mark.asyncio

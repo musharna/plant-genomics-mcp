@@ -356,6 +356,14 @@
   also seen to come before UniProt is asked. mutmut 3.8.1 over the module:
   13 survivors to 8, all equivalent. Tests only.
 
+- **The Planteome organism refusal is read whole (#96).** The organism named
+  in the refusal (`OrganismNotSupported.organism`) and every word of its text
+  went unnoticed: the test matched only "'planteome'". Now pinned for each
+  organism Planteome does not cover, beside a covered one that resolves.
+  mutmut 3.8.1: organisms 6 survivors to 5 (2 are timeouts, which the hang
+  itself catches, and 3 are in `compara_taxid_for`, which nothing calls);
+  pdbe's 6 are all equivalent. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
