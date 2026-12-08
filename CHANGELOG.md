@@ -349,6 +349,13 @@
   checked. Now pinned beside a successful lookup. mutmut 3.8.1 over the
   module: 14 survivors to 5, all equivalent. Tests only.
 
+- **AlphaFold tests read the refusals whole (#96).** The type named in the
+  non-list payload refusal and the backend named in the malformed-locus
+  refusal went unnoticed; the old test matched only "unexpected payload".
+  Both pinned whole, each beside a successful lookup; the locus refusal is
+  also seen to come before UniProt is asked. mutmut 3.8.1 over the module:
+  13 survivors to 8, all equivalent. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
