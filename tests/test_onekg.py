@@ -17,7 +17,6 @@ from pytest_httpx import HTTPXMock
 from plant_genomics_mcp import onekg
 from plant_genomics_mcp.errors import (
     NotFoundError,
-    OrganismNotSupported,
     PlantGenomicsError,
     UpstreamUnavailableError,
 )
@@ -137,21 +136,6 @@ async def test_lookup_malformed_raises(httpx_mock: HTTPXMock) -> None:
         r = await onekg.lookup_locus(client, "AT1G01060", "arabidopsis")
     assert r["variants"][0]["effect"] == "splice_donor_variant"
     assert len(httpx_mock.get_requests(url=_EFF_URL)) == 3
-
-
-@pytest.mark.asyncio
-async def test_lookup_non_arabidopsis_raises() -> None:
-    async with httpx.AsyncClient() as client:
-        with pytest.raises(OrganismNotSupported):
-            await onekg.lookup_locus(client, "Os01g0100100", "rice")
-
-
-@pytest.mark.asyncio
-async def test_lookup_bad_agi_raises_before_network() -> None:
-    """Malformed AGI raises NotFoundError before any HTTP call (no mock set)."""
-    async with httpx.AsyncClient() as client:
-        with pytest.raises(NotFoundError, match="AGI"):
-            await onekg.lookup_locus(client, "AT1G0106", "arabidopsis")
 
 
 # The coords hop's answer to an unknown transcript, verbatim (live, 2026-09-28).

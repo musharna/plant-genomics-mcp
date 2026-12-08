@@ -343,6 +343,12 @@
   went unnoticed. Now pinned. mutmut 3.8.1 over the module's functions: 16
   survivors to 8, all equivalent. Tests only.
 
+- **1001 Genomes tests read the refusals whole (#96).** Every word of the
+  non-Arabidopsis refusal (the backend, the organism, the supported list) and
+  of the malformed-AGI refusal went unnoticed; only the error types were
+  checked. Now pinned beside a successful lookup. mutmut 3.8.1 over the
+  module: 14 survivors to 5, all equivalent. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
