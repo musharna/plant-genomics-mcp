@@ -29,12 +29,16 @@ async def test_a_400_saying_not_found_is_not_found_and_another_400_is_not(
         url=other, status_code=400, json={"error": "No slice found for location ZZ9"}
     )
     async with httpx.AsyncClient() as client:
-        with pytest.raises(NotFoundError):
+        with pytest.raises(NotFoundError) as missed:
             await ensembl_variation.vep_annotate(client, "9:300-300:1", "C", "arabidopsis")
         with pytest.raises(PlantGenomicsError) as plain:
             await ensembl_variation.vep_annotate(client, "ZZ9:100-100:1", "C", "arabidopsis")
         good = await ensembl_variation.vep_annotate(client, "1:300-300:1", "C", "arabidopsis")
     assert good["found"] is True
+    assert str(missed.value) == (
+        "[NotFoundError] Ensembl variation /vep/arabidopsis_thaliana/region/9:300-300:1/C → "
+        'HTTP 400 (not found): {"error":"region 9 not found"}'
+    )
     assert type(plain.value) is PlantGenomicsError
     assert str(plain.value) == (
         "Ensembl variation /vep/arabidopsis_thaliana/region/ZZ9:100-100:1/C → HTTP 400: "
