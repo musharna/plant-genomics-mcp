@@ -25,7 +25,7 @@ from typing import Any, TypeVar
 import httpx
 
 from plant_genomics_mcp import _http, cache, ensembl_plants, organisms, validators
-from plant_genomics_mcp.errors import PlantGenomicsError
+from plant_genomics_mcp.errors import NotFoundError, PlantGenomicsError
 
 BASE_URL = "https://rest.ensembl.org"
 DEFAULT_TIMEOUT = 30.0
@@ -41,14 +41,30 @@ MAX_VARIANTS = 500
 # allele it cannot read with (live, 2026-12-08): an unknown chromosome ("No
 # slice found for location ZZ9"), a bad allele ("Allele must be A,T,G,C or SO
 # term [got: QQ]"), an end before the start ("End coord + 1 is less than start
-# coord"). Each is the caller's input, refused as the metacharacter checks in
-# vep_annotate refuse it; any other 400 stays a plain upstream error.
+# coord"), an allele that is the reference ("request for consequence of [C]
+# matches reference [C]"). Each is the caller's input, refused as the
+# metacharacter checks in vep_annotate refuse it; any other 400 stays a plain
+# upstream error.
 NOT_FOUND_400_RE = re.compile(
     rf"{ensembl_plants.NOT_FOUND_400_RE.pattern}"
     r"|\bNo slice found for location\b"
     r"|\bAllele must be\b"
-    r"|\bEnd coord \+ 1 is less than start coord\b",
+    r"|\bEnd coord \+ 1 is less than start coord\b"
+    r"|\bmatches reference\b",
     re.IGNORECASE,
+)
+
+# The region forms VEP reads (live, 2026-12-08): ``name:pos`` (no strand),
+# ``name:start-end``, ``name:start..end`` and ``name:start:end``, the last three
+# with an optional ``:strand``. Two numbers after the name are always start and
+# end, as VEP reads them: ``1:30427672:1`` is start 30427672, end 1, which VEP
+# refuses ("End coord + 1 is less than start coord"), not a position on strand
+# 1. A position with a strand is ``1:30427672-30427672:1``. VEP answers a position past the region's end with 200,
+# reference ``N`` and a made-up consequence (TAIR10 chromosome 1 is 30,427,671
+# bp; ``1:30427672-30427672:1/C`` came back ``N/C`` upstream of AT1G80980), so
+# the end is checked against the region's length first.
+_REGION_RE = re.compile(
+    r"(?P<name>[^:]+):(?P<start>[0-9]+)(?:(?:-|\.\.|:)(?P<end>[0-9]+))?(?::-?1)?"
 )
 
 _CACHE = cache.TTLCache()
@@ -179,6 +195,29 @@ def _vep_shape(raw: object) -> list[dict[str, Any]]:
     return rows
 
 
+async def _assert_within_region(client: httpx.AsyncClient, slug: str, region: str) -> None:
+    """Refuse a region ending past its seq-region's length.
+
+    The length is Ensembl's own (``/info/assembly/{species}/{name}``, which
+    resolves synonyms such as ``Chr1`` as VEP does, and answers an unknown name
+    with the same "No slice found" 400). An insertion after the last base
+    (``start`` = length + 1, ``end`` = length) is inside.
+    """
+    match = _REGION_RE.fullmatch(region)
+    if match is None:
+        return
+    name = match["name"]
+    end = int(match["end"] or match["start"])
+    info = await _get(
+        client, f"/info/assembly/{slug}/{name}", shape=_http.expect_fields(length=int)
+    )
+    length: int = info["length"]
+    if end > length:
+        raise NotFoundError(
+            f"Ensembl VEP: region {region!r} ends at {end}, past the end of {name!r} ({length} bp)"
+        )
+
+
 async def vep_annotate(
     client: httpx.AsyncClient,
     region: str,
@@ -195,13 +234,17 @@ async def vep_annotate(
     only (VEP options page, read 2026-09-27; 0 of 10 plant missense rows
     live). ``found=False`` when Ensembl reports no overlapping feature.
     A region or allele Ensembl refuses (unknown chromosome, bad allele, end
-    before start) raises ``NotFoundError`` quoting its reason.
+    before start, an allele that is the reference) raises ``NotFoundError``
+    quoting its reason, and so does a region ending past its chromosome's
+    length, which VEP itself answers with a made-up reference ``N``. A region
+    in a form VEP reads but this does not parse goes to VEP unchecked.
     """
     if not region or not allele:
         raise ValueError("vep_annotate requires non-empty region and allele")
     validators.assert_no_path_metachars(region, field="region", backend="Ensembl VEP")
     validators.assert_no_path_metachars(allele, field="allele", backend="Ensembl VEP")
     slug = organisms.ensembl_slug_for(organism)
+    await _assert_within_region(client, slug, region)
     rows = await _get(client, f"/vep/{slug}/region/{region}/{allele}", shape=_vep_shape)
     if not rows:
         return {
