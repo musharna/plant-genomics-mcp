@@ -285,6 +285,14 @@
   fills, `receive=None` to a Response that never reads it, defaults equal to
   the value passed). Tests only.
 
+- **Tests read the class methods the mutation passes skipped (#96).** The
+  local passes filtered by function names, which leave out methods, so 90
+  method mutants in `cache`, `quickgo`, `progress` and `_http` had never run.
+  Of their 13 survivors, 9 are now pinned: the QuickGO taxonName memo read
+  fresh, its age and wait text, and a second read after it expires; a
+  progress `Reporter`'s total and default step; the cache's `NEGATIVE` repr.
+  The 4 left are equivalent. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
