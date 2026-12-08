@@ -306,6 +306,16 @@
   progress `Reporter`'s total and default step; the cache's `NEGATIVE` repr.
   The 4 left are equivalent. Tests only.
 
+- **Europe PMC tests read the refusal texts, the paging end and the size
+  floor (#96).** A body with no `resultList` could surface as a bare
+  `AttributeError` text, an empty `nextCursorMark` could still yield a next
+  page, a size of 0 could ask for 2, and every refusal's wording (the
+  unreadable-body reasons with their 120-character quote, a flag that is
+  neither Y nor N, the backend named on an invalid locus) could change, all
+  with the suite green. Now pinned, each next to the readable page the same
+  client is then answered. mutmut 3.8.1 over the module: 27 survivors to 8,
+  all equivalent. Tests only.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
