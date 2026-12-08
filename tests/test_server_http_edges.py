@@ -292,3 +292,79 @@ def test_main_honors_host_and_port_and_refuses_without_a_token(
         server_http.main()
     assert refused.value.code == _refusal(0)
     assert len(calls) == 1, "main() served without a token"
+
+
+# ---------- header and body readers, driven directly ----------
+
+
+def test_extract_bearer_returns_empty_bytes_for_a_non_bearer_scheme_or_no_header() -> None:
+    """compare_digest against b"" never matches; any other filler could match a token."""
+    token = b"t" * 32
+    assert server_http._extract_bearer({"headers": [(b"authorization", b"Bearer " + token)]}) == (
+        token
+    )
+    assert server_http._extract_bearer({"headers": [(b"authorization", b"bEaReR " + token)]}) == (
+        token
+    )
+    assert server_http._extract_bearer({"headers": [(b"authorization", b"Basic " + token)]}) == b""
+    assert server_http._extract_bearer({"headers": [(b"accept", b"*/*")]}) == b""
+
+
+def _receiver(messages: list[dict[str, Any]]) -> Any:
+    """A receive() that fails the test if the reader asks past the last message."""
+    queue = list(messages)
+
+    async def receive() -> dict[str, Any]:
+        assert queue, "read past the final message"
+        return queue.pop(0)
+
+    return receive
+
+
+@pytest.mark.asyncio
+async def test_read_capped_stops_at_the_message_that_ends_the_body() -> None:
+    two = [
+        {"type": "http.request", "body": b"ab", "more_body": True},
+        {"type": "http.request", "body": b"cd", "more_body": False},
+    ]
+    assert await server_http._read_capped(_receiver(two), 1024) == two
+    # No more_body key means the body is complete (ASGI spec default False).
+    one = [{"type": "http.request", "body": b"ab"}]
+    assert await server_http._read_capped(_receiver(one), 1024) == one
+    with pytest.raises(server_http._BodyTooLarge):
+        await server_http._read_capped(_receiver(two), 3)
+
+
+@pytest.mark.asyncio
+async def test_a_non_integer_content_length_falls_through_to_the_bearer_check() -> None:
+    """An unparsable length is ignored, not a silent drop: the request still gets an answer."""
+    app = server_http.build_app()
+
+    async def ask(content_length: bytes) -> list[dict[str, Any]]:
+        sent: list[dict[str, Any]] = []
+
+        async def send(message: dict[str, Any]) -> None:
+            sent.append(message)
+
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/mcp/",
+            "raw_path": b"/mcp/",
+            "root_path": "",
+            "query_string": b"",
+            "headers": [(b"content-length", content_length)],
+            "server": ("testserver", 80),
+            "client": ("testclient", 1),
+        }
+        await app(scope, _receiver([{"type": "http.request", "body": b""}]), send)
+        return sent
+
+    bad = await ask(b"abc")
+    over = await ask(b"9999999999")
+    assert bad and bad[0]["status"] == 401, bad
+    assert json.loads(bad[1]["body"]) == _UNAUTHORIZED
+    assert over and over[0]["status"] == 413, over
