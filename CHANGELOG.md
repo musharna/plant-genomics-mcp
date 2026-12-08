@@ -364,6 +364,14 @@
   itself catches, and 3 are in `compara_taxid_for`, which nothing calls);
   pdbe's 6 are all equivalent. Tests only.
 
+- **#96 follow-ups: dead code, a stale docstring, five tests that could not
+  fail.** `organisms.compara_taxid_for` is removed: nothing has called it
+  since it was added (#130; `by_compara_taxid` carries the same rule). The
+  QuickGO rollup docstring says it dedupes on goId, which is what it does.
+  Two alphafold and three planteome tests now carry a positive control or
+  compare with a literal instead of the module constant they test, each seen
+  to fail on a mutant.
+
 - **A region or allele Ensembl VEP refuses is `NotFoundError` (#96
   follow-up).** An unknown chromosome ("No slice found for location ZZ9"), a
   bad allele ("Allele must be A,T,G,C or SO term [got: QQ]") and an end
