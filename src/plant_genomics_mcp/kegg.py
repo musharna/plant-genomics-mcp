@@ -161,7 +161,9 @@ def _path_shape(value: object) -> str:
     if value is _EMPTY_200:
         raise _http.UnreadableBody("an empty 200; KEGG's miss is a 404")
     text = _text(value)
-    # Past leading blank lines, as ``_list_shape`` reads (#340 review).
+    # Past leading blank lines, as ``_list_shape`` reads (#340 review). The
+    # record is parsed here and again by ``_one``: the shape returns the text,
+    # which is what ``cached_get`` stores and ``_one`` tests for emptiness.
     if text.strip() and not (
         text.lstrip().startswith("ENTRY") and _parse_pathway_record(text)["name"]
     ):
