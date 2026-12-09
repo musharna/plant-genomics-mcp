@@ -92,7 +92,7 @@ def test_no_module_but_http_decodes_json() -> None:
     text = (_SRC / "_http.py").read_text(encoding="utf-8")
     found = [text.splitlines()[n - 1].strip() for n in _json_reads(text)]
     assert len(found) == 2
-    assert found[0].startswith("state = json.loads(base64.urlsafe_b64decode(")
+    assert found[0].startswith("state = json.loads(base64.b64decode(")
     assert found[1] == "return resp.json()"
 
 

@@ -120,7 +120,9 @@ def decode_cursor(
         return {}
     try:
         padded = cursor + "=" * (-len(cursor) % 4)
-        state = json.loads(base64.urlsafe_b64decode(padded.encode()))
+        # validate: the lenient decoder drops a character outside the alphabet,
+        # so an edited cursor of some lengths decoded as the original.
+        state = json.loads(base64.b64decode(padded, altchars=b"-_", validate=True))
         ok = isinstance(state, dict) and isinstance(state.get("p"), dict)
     except (ValueError, TypeError):
         ok = False
