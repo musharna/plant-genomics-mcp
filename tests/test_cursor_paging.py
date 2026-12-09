@@ -43,6 +43,29 @@ def test_a_cursor_continues_only_the_tool_and_query_it_came_from() -> None:
         _http.decode_cursor("gramene_homologs", q, "not-a-cursor!")
 
 
+def test_a_cursor_with_a_character_added_is_refused_at_every_length() -> None:
+    """base64 decoding drops characters outside its alphabet, so an edited
+    cursor whose length was a multiple of 4 decoded as the original and was
+    accepted; one of any other length was refused (#96 equivalents review)."""
+    lengths = set()
+    for n in range(8):
+        q = {"locus": "AT1G19850", "note": "x" * n}
+        cur = _http.encode_cursor("gramene_homologs", q, {"offset": 100})
+        lengths.add(len(cur) % 4)
+        # Positive control: the cursor as issued reads back, at this length.
+        assert _http.decode_cursor("gramene_homologs", q, cur) == {"offset": 100}
+        for edited in (cur + "!", cur[:5] + "*" + cur[5:]):
+            with pytest.raises(InvalidArguments, match="not one this server issued"):
+                _http.decode_cursor("gramene_homologs", q, edited)
+    # Every length a cursor takes (base64 without padding is never 1 mod 4).
+    assert lengths == {0, 2, 3}
+    # The URL-safe alphabet's own "-" and "_" are read, not refused.
+    q = {"locus": "AT1G19850", "note": "xx???>"}
+    cur = _http.encode_cursor("gramene_homologs", q, {"offset": 100})
+    assert "-" in cur and "_" in cur
+    assert _http.decode_cursor("gramene_homologs", q, cur) == {"offset": 100}
+
+
 def test_later_pages_are_truncated_only_while_rows_remain() -> None:
     assert _http.counted(177, range(77), offset=100)["truncated"] is False
     assert _http.counted(177, range(100), offset=0)["truncated"] is True

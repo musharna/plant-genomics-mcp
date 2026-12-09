@@ -23,7 +23,7 @@ import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
-from plant_genomics_mcp import uniprot
+from plant_genomics_mcp import _http, uniprot
 from plant_genomics_mcp.errors import (
     InvalidArguments,
     NotFoundError,
@@ -171,7 +171,63 @@ async def test_an_entry_answer_naming_another_accession_is_refused(
         with pytest.raises(PlantGenomicsError) as err:
             await uniprot.entry_members(client, "PF00069", "arabidopsis_thaliana")
     assert not isinstance(err.value, NotFoundError)
-    assert "does not name 'PF00069'" in str(err.value)
+    assert str(err.value) == (
+        "InterPro entry answer does not name 'PF00069': {'metadata': {'accession': 'PF00070'}}"
+    )
+
+
+@pytest.mark.asyncio
+async def test_the_entry_check_is_a_get_announced_as_interpro_and_quotes_120_characters(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its retry notice names InterPro, it asks with GET, and a refusal quotes
+    the first 120 characters of the answer."""
+    notices: list[str] = []
+
+    async def _notify(text: str) -> None:
+        notices.append(text)
+
+    async def _sleep(_s: float) -> None:
+        return None
+
+    monkeypatch.setattr(_http.progress, "notify", _notify)
+    monkeypatch.setattr(_http.asyncio, "sleep", _sleep)
+    other = {"metadata": {"accession": "PF00070", "name": {"name": "x" * 200}}}
+    httpx_mock.add_response(url=SEARCH, json={"results": []}, headers={"x-total-results": "0"})
+    entry = _ENTRY_API.format("pfam", "PF00069")
+    httpx_mock.add_response(url=entry, status_code=503)
+    httpx_mock.add_response(url=entry, json=other)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(PlantGenomicsError) as err:
+            await uniprot.entry_members(client, "PF00069", "arabidopsis_thaliana")
+    assert str(err.value) == f"InterPro entry answer does not name 'PF00069': {str(other)[:120]}"
+    assert notices == ["InterPro entry: HTTP 503, retrying in 1.0s (attempt 2/3)"]
+    assert [r.method for r in httpx_mock.get_requests(url=entry)] == ["GET", "GET"]
+    # Positive control: an answer naming the entry reads as zero members.
+    httpx_mock.add_response(url=entry, json=_PF00069)
+    async with httpx.AsyncClient() as client:
+        r = await uniprot.entry_members(client, "PF00069", "arabidopsis_thaliana")
+    assert (r["total"], r["members"]) == (0, [])
+
+
+@pytest.mark.asyncio
+async def test_an_entry_answer_that_is_not_json_names_interpro(httpx_mock: HTTPXMock) -> None:
+    """The retry layer passes a 200 that is not HTML, so a plain-text answer
+    reaches the JSON read, and its error names the service that sent it."""
+    httpx_mock.add_response(url=SEARCH, json={"results": []}, headers={"x-total-results": "0"})
+    httpx_mock.add_response(url=_ENTRY_API.format("pfam", "PF00069"), text="Service busy")
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as err:
+            await uniprot.entry_members(client, "PF00069", "arabidopsis_thaliana")
+    assert (
+        str(err.value)
+        == "[UpstreamUnavailableError] InterPro entry returned non-JSON: Service busy"
+    )
+    # Positive control: the same exchange with a JSON answer naming it reads.
+    httpx_mock.add_response(url=_ENTRY_API.format("pfam", "PF00069"), json=_PF00069)
+    async with httpx.AsyncClient() as client:
+        r = await uniprot.entry_members(client, "PF00069", "arabidopsis_thaliana")
+    assert (r["total"], r["members"]) == (0, [])
 
 
 @live_only
