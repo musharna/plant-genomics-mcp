@@ -530,6 +530,17 @@ jobs:
         run: |
           uv run mutmut results > survivors.txt || true
           uv run mutmut results --all true > all-mutants.txt || true
+          # Known-equivalent survivors leave survivors.txt, so the count, the
+          # issue and the triage diffs are the real backlog: each is listed with
+          # its reason in the repo's scripts/guardrails-equivalent-mutants.toml
+          # (scripts/mutmut_equivalent.py says how). plant-genomics-mcp
+          # 2026-12-08: 608 survivors, about 200 of them triaged as equivalent
+          # in earlier PRs and counted every night, so a new one was invisible.
+          # A ledger that cannot be applied leaves the list whole and the gate
+          # red (after the issue is written).
+          ledger=ok
+          python3 scripts/mutmut_equivalent.py scripts/guardrails-equivalent-mutants.toml survivors.txt -- uv run mutmut show || ledger=failed
+          equivalent=$(cat equivalent.txt 2>/dev/null | grep -c . || true)
           n=$(grep -c ": survived" survivors.txt || true)
           killed=$(grep -c ": killed" all-mutants.txt || true)
           unchecked=$(grep -c ": not checked$" all-mutants.txt || true)
@@ -564,9 +575,9 @@ jobs:
               print(f"### {n}\n{d.strip()}\n")
           PY
           {
-            echo "count=$n"; echo "unchecked=$unchecked"; echo "aborted=$aborted"; echo "checked=$checked"; echo "new=$new"; echo "first=$first"; echo "unjudged_new=$unjudged_new"
+            echo "count=$n"; echo "unchecked=$unchecked"; echo "aborted=$aborted"; echo "checked=$checked"; echo "new=$new"; echo "first=$first"; echo "unjudged_new=$unjudged_new"; echo "equivalent=$equivalent"; echo "ledger=$ledger"
           } >> "$GITHUB_OUTPUT"
-          echo "## Mutants: $killed killed, $n survived, $checked checked ($new this run, $first of them first checks; $CARRIED carried from earlier runs, ${STALE:-0} of them reset after the run because a test that may cover them changed; ${MARKED:-0} timeouts the cap cut off twice), $unchecked unchecked, ${CUTOFF:-0} of them cut off by the cap (mutmut exit $RC, aborted=$aborted)" >> "$GITHUB_STEP_SUMMARY"
+          echo "## Mutants: $killed killed, $n survived (and $equivalent known equivalent, not counted; ledger $ledger), $checked checked ($new this run, $first of them first checks; $CARRIED carried from earlier runs, ${STALE:-0} of them reset after the run because a test that may cover them changed; ${MARKED:-0} timeouts the cap cut off twice), $unchecked unchecked, ${CUTOFF:-0} of them cut off by the cap (mutmut exit $RC, aborted=$aborted)" >> "$GITHUB_STEP_SUMMARY"
           head -200 survivors.txt >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: steps.optout.outputs.skip != '1'
@@ -575,22 +586,30 @@ jobs:
           path: |
             survivors.txt
             survivor-diffs.txt
+            equivalent.txt
+            equivalent-unmatched.txt
       - name: Upsert tracking issue
         id: upsert
         # Also on 0 survivors while rechecks are owed: those read "not checked"
         # until a run rechecks them, so a night can count none while hundreds
         # wait, and a skipped step left last night's count and run link standing
         # as tonight's. The parentheses: GitHub documents no precedence between
-        # && and ||, so the grouping is written out.
-        if: steps.optout.outputs.skip != '1' && (steps.survivors.outputs.count != '0' || steps.tests.outputs.recheck != '0')
+        # && and ||, so the grouping is written out. Also when every survivor
+        # is a known equivalent: the night the real count reaches 0, the title
+        # must say 0, not keep the night before's.
+        if: steps.optout.outputs.skip != '1' && (steps.survivors.outputs.count != '0' || steps.tests.outputs.recheck != '0' || steps.survivors.outputs.equivalent != '0')
         env:
           GH_TOKEN: ${{ github.token }}
           N: ${{ steps.survivors.outputs.count }}
+          EQUIVALENT: ${{ steps.survivors.outputs.equivalent }}
           UNCHECKED: ${{ steps.survivors.outputs.unchecked }}
           ABORTED: ${{ steps.survivors.outputs.aborted }}
           RECHECK: ${{ steps.tests.outputs.recheck }}
         run: |
           title="nightly: $N surviving mutants"
+          # Equivalents left the count; the title says how many, so a drop the
+          # night a ledger lands does not read as kills.
+          if [ "${EQUIVALENT:-0}" != "0" ]; then title="$title, $EQUIVALENT more known equivalent"; fi
           # A partial run is not a survivor count; say so where it is read.
           # Survivors reset for a recheck read "not checked" until the next run, so
           # without RECHECK the count drops to near zero the night a shared test file
@@ -639,6 +658,20 @@ jobs:
           for m in sample:
               print(m[:200])
           print("```")
+          ledger = "scripts/guardrails-equivalent-mutants.toml"
+          equiv = [l.split("\t", 1)[0] for l in open("equivalent.txt") if l.strip()] if os.path.exists("equivalent.txt") else []
+          if equiv:
+              eq = collections.Counter(m.split("__mutmut_")[0] for m in equiv)
+              print(f"\nKnown equivalent, not counted above: {len(equiv)} survivors no test can tell from the original, each with its reason in `{ledger}` ({min(len(eq), 50)} of {len(eq)} functions):\n```")
+              for f, c in sorted(eq.items(), key=lambda x: (-x[1], x[0]))[:50]:
+                  print(f"{c:5d} {f}"[:200])
+              print("```")
+          stale = [l.rstrip("\n") for l in open("equivalent-unmatched.txt") if l.strip()] if os.path.exists("equivalent-unmatched.txt") else []
+          if stale:
+              print(f"\nLedger entries no survivor matched this run ({min(len(stale), 50)} of {len(stale)}): a test now kills the mutant, it was not checked this run, or the code changed. Delete the entry once a test kills its mutant or its code is gone.\n```")
+              for l in stale[:50]:
+                  print(l[:200])
+              print("```")
           PY
           num=$(gh issue list --label mutation --state open --json number -q '.[0].number')
           if [ -n "$num" ]; then gh issue edit "$num" --title "$title" --body-file /tmp/issue-body.md
@@ -666,6 +699,7 @@ jobs:
           STALE: ${{ steps.tests.outputs.stale }}
           RC: ${{ steps.run.outputs.rc }}
           UNJUDGED_NEW: ${{ steps.survivors.outputs.unjudged_new }}
+          LEDGER: ${{ steps.survivors.outputs.ledger }}
         run: |
           # Results reset after the run (a test covering them changed) were not
           # there for this run to check: only the rest waited on it.
@@ -695,6 +729,10 @@ jobs:
             else
               echo "::warning::earlier results owed a recheck (a changed test covers them, or they came due by age; the carry step's log counts each) were rechecked ($NEW results this run) and no unchecked mutant got its first check ($waited wait for the next run)."
             fi
+          fi
+          if [ "$LEDGER" = "failed" ]; then
+            echo "::error::scripts/guardrails-equivalent-mutants.toml could not be applied (the Survivors step's log says why): tonight's survivor count still holds every known equivalent."
+            exit 1
           fi
           if [ "$ABORTED" = "1" ]; then
             echo "::error::mutmut aborted (exit $RC) with $UNCHECKED mutants unchecked; the survivor count is partial. Read the traceback above the exit line."
