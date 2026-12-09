@@ -34,25 +34,30 @@ kv() { sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -1; } # report key
 # --- a hog and its sibling, in one scope ----------------------------------------
 # The hog allocates 1 MiB at a time up to 1 GiB (exit 3: never stopped); the
 # sibling holds 16 MiB and waits for the hog to end (exit 0), or 30 s (exit 4).
+# The sibling waits in one blocking read of a FIFO, allocating nothing: the
+# kernel kills a second process if one allocates in the few ms after the OOM
+# kill while the hog's memory is still charged. A sibling that polled a file
+# every 50 ms was killed that way in 13 of 1200 runs on ubuntu-26.04 (kernel
+# 7.0); one blocked in a read, 0 of 1200.
 # The shell also says whether it runs as the caller, with the caller's
 # environment: under sudo the cap starts it again as this user.
 cat >"$t/pair.sh" <<'EOF'
 cd "$1" || exit 9
 if [ "$MEMCAP_MARK" = "$(printf 'two words\nand a line')" ] && [ "$(id -u):$(id -G)" = "$MEMCAP_ID" ]; then me=same; else me=changed; fi
+mkfifo hog.done || exit 9
+exec 3<>hog.done # read-write: writing to it below never blocks, even with no reader left
 python3 -c 'b = [bytearray(1 << 20) for _ in range(1024)]; raise SystemExit(3)' &
 h=$!
 python3 -c '
-import os, time
+import os, signal
 x = bytearray(16 << 20)
-for _ in range(600):
-    if os.path.exists("hog.done"):
-        raise SystemExit(0)
-    time.sleep(0.05)
-raise SystemExit(4)' &
+signal.signal(signal.SIGALRM, lambda *_: os._exit(4))
+signal.alarm(30)
+raise SystemExit(0 if os.read(os.open("hog.done", os.O_RDONLY), 1) == b"x" else 4)' &
 s=$!
 wait "$h"
 hog=$?
-touch hog.done
+echo x >&3
 wait "$s"
 echo "hog=$hog sibling=$? shell=alive caller=$me" >pair.out
 EOF
