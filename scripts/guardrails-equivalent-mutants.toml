@@ -1,0 +1,3542 @@
+# One table per mutant no test can tell from the original; see scripts/mutmut_equivalent.py.
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x__media_type"
+diff = '''
+-    return resp.headers.get("content-type", "").split(";")[0].strip().lower()
++    return resp.headers.get("CONTENT-TYPE", "").split(";")[0].strip().lower()
+'''
+why = "resp.headers is an httpx.Headers, whose name lookup is case-insensitive (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_cached_get"
+diff = '''
+-    key = cache.make_key("GET", url, "", dict(params) if params else None)
++    key = cache.make_key("XXGETXX", url, "", dict(params) if params else None)
+'''
+why = "the same make_key expression writes and reads the entry inside cached_get, no other make_key call uses that method/path spelling so keys stay unique, and keys are never exposed (only counts in stats) (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_cached_get"
+diff = '''
+-    key = cache.make_key("GET", url, "", dict(params) if params else None)
++    key = cache.make_key("get", url, "", dict(params) if params else None)
+'''
+why = "the same make_key expression writes and reads the entry inside cached_get, no other make_key call uses that method/path spelling so keys stay unique, and keys are never exposed (only counts in stats) (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_cached_get"
+diff = '''
+-    key = cache.make_key("GET", url, "", dict(params) if params else None)
++    key = cache.make_key("GET", url, "XXXX", dict(params) if params else None)
+'''
+why = "the same make_key expression writes and reads the entry inside cached_get, no other make_key call uses that method/path spelling so keys stay unique, and keys are never exposed (only counts in stats) (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_cached_get"
+diff = '''
+-    problem = ""
++    problem = None
+'''
+why = "problem is read only by the final raise, reached only after every pass hit a continue that sets it (_http.py:799/802) (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_cached_get"
+diff = '''
+-    problem = ""
++    problem = "XXXX"
+'''
+why = "problem is read only by the final raise, reached only after every pass hit a continue that sets it (_http.py:799/802) (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_cached_get"
+diff = '''
+-    for _attempt in range(2 if shape else 1):
++    for _attempt in range(2 if (shape) or True else 1):
+'''
+why = "without a shape the first pass always returns or raises, so a second iteration is never reached (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_cached_get"
+diff = '''
+-    for _attempt in range(2 if shape else 1):
++    for _attempt in range(2 if shape else 2):
+'''
+why = "without a shape the first pass always returns or raises, so a second iteration is never reached (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_cached_get"
+diff = '''
+-            client, "GET", url, service=service, params=params, headers=headers, **retry
++            client, "get", url, service=service, params=params, headers=headers, **retry
+'''
+why = "the method only reaches client.stream and httpx upper-cases it (httpx/_models.py:398) (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_decode_cursor"
+diff = '''
+-        ok = False
++        ok = None
+'''
+why = "ok is only read as `not ok`, and None is as falsy as False (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_encode_cursor"
+diff = '''
+-    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
++    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("XX=XX")
+'''
+why = "the sort_keys JSON always ends '\"}' (last key is the string tool), so the base64 tail before '=' is 9, Q or 0 and never X (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_request_with_retry"
+diff = '''
+-                retry_after_hdr = resp.headers.get("Retry-After")
++                retry_after_hdr = resp.headers.get("retry-after")
+'''
+why = "header-name case on an httpx.Headers lookup, which is case-insensitive (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_request_with_retry"
+diff = '''
+-                retry_after_hdr = resp.headers.get("Retry-After")
++                retry_after_hdr = resp.headers.get("RETRY-AFTER")
+'''
+why = "header-name case on an httpx.Headers lookup, which is case-insensitive (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_request_with_retry"
+diff = '''
+-                declared = streamed.headers.get("content-length")
++                declared = streamed.headers.get("CONTENT-LENGTH")
+'''
+why = "header-name case on an httpx.Headers lookup, which is case-insensitive (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_request_with_retry"
+diff = '''
+-            last_status = None
++            last_status = ""
+'''
+why = "after a transport error the next response resets all three before reading them, and on break the last_exc raise comes first and does not read them (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_request_with_retry"
+diff = '''
+-            last_html_media = None
++            last_html_media = ""
+'''
+why = "after a transport error the next response resets all three before reading them, and on break the last_exc raise comes first and does not read them (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp._http.x_request_with_retry"
+diff = '''
+-            last_refusal = None
++            last_refusal = ""
+'''
+why = "after a transport error the next response resets all three before reading them, and on break the last_exc raise comes first and does not read them (#319)"
+
+[[mutant]]
+function = "plant_genomics_mcp.alphafold.x_lookup_by_uniprot"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, path, None)
++    key = cache.make_key("XXGETXX", BASE_URL, path, None)
+'''
+why = "cache-key method string; the same make_key expression writes and reads this module's own cache, keys stay unique (#354)"
+
+[[mutant]]
+function = "plant_genomics_mcp.alphafold.x_lookup_by_uniprot"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, path, None)
++    key = cache.make_key("get", BASE_URL, path, None)
+'''
+why = "cache-key method string; the same make_key expression writes and reads this module's own cache, keys stay unique (#354)"
+
+[[mutant]]
+function = "plant_genomics_mcp.alphafold.x_lookup_by_uniprot"
+diff = '''
+-    entry: dict[str, Any] | None = None  # picked once on a fresh fetch, reused
++    entry: dict[str, Any] | None = ""  # picked once on a fresh fetch, reused
+'''
+why = "initial entry \"\" vs None are both falsy and only read via `entry or _entry_for(...)` (alphafold.py:165) (#354)"
+
+[[mutant]]
+function = "plant_genomics_mcp.alphafold.x_lookup_by_uniprot"
+diff = '''
+-            timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.alphafold.x_lookup_by_uniprot"
+diff = '''
+-            max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.alphafold.x_lookup_by_uniprot"
+diff = '''
+-            "GET",
++            "get",
+'''
+why = "httpx upper-cases the HTTP method and request_with_retry only passes it to client.stream (_http.py:356) (#354)"
+
+[[mutant]]
+function = "plant_genomics_mcp.alphafold.x_lookup_by_uniprot"
+diff = '''
+-    return _project(accession, entry or _entry_for(accession, cached, path))
++    return _project(accession, entry or _entry_for(accession, cached, None))
+'''
+why = "path only reaches _entry_for's error, which cannot fire on a cache hit because a body is stored only after _entry_for found its entry (alphafold.py:157-160) (#354)"
+
+[[mutant]]
+function = "plant_genomics_mcp.alphafold.x_lookup_by_uniprot"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, path, None)
++    key = cache.make_key("GET", BASE_URL, path, )
+'''
+why = "make_key's params already defaults to None (cache.py:171) (#354)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x__get"
+diff = '''
+-        max_retries=MAX_RETRIES,
+-        # Checked before the store: read afterwards, a page without its count
+-        # was stored first and failed the call for the whole TTL.
+'''
+why = "max_retries dropped where the default (3) equals MAX_RETRIES (_http.py:263) (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x__has_gene"
+diff = '''
+-            timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x__has_gene"
+diff = '''
+-            max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x__has_gene"
+diff = '''
+-            headers={"Accept": "application/json"},
++            headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x__has_gene"
+diff = '''
+-            headers={"Accept": "application/json"},
++            headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x__page_shape"
+diff = '''
+-    (page.get("links") or {}).get("next")
++    (page.get("links") or {}).get(None)
+'''
+why = "the result of .get on links is discarded; a dict answers any key and any other JSON value fails on .get whatever the key (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x__page_shape"
+diff = '''
+-    (page.get("links") or {}).get("next")
++    (page.get("links") or {}).get("XXnextXX")
+'''
+why = "the result of .get on links is discarded; a dict answers any key and any other JSON value fails on .get whatever the key (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x__page_shape"
+diff = '''
+-    (page.get("links") or {}).get("next")
++    (page.get("links") or {}).get("NEXT")
+'''
+why = "the result of .get on links is discarded; a dict answers any key and any other JSON value fails on .get whatever the key (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x__page_shape"
+diff = '''
+-        _project(assoc, "")
++        _project(assoc, None)
+'''
+why = "the projection in _page_shape is discarded and the locus only picks which dict annotation is read, so no locus value changes what raises (aragwas.py:75, 122-128) (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x__page_shape"
+diff = '''
+-        _project(assoc, "")
++        _project(assoc, "XXXX")
+'''
+why = "the projection in _page_shape is discarded and the locus only picks which dict annotation is read, so no locus value changes what raises (aragwas.py:75, 122-128) (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x_lookup_locus"
+diff = '''
+-        **_http.counted(total, associations, offset=offset),
++        **_http.counted(total, associations, ),
+'''
+why = "offset only affects counted()'s truncated key, which the explicit truncated key after it overwrites (aragwas.py:259-264) (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x_lookup_locus"
+diff = '''
+-    total = 0
++    total = None
+'''
+why = "the loop always runs once (url set, pages 0, cap>=1) and either raises or overwrites total via stated_count (aragwas.py:229-237) (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x_lookup_locus"
+diff = '''
+-    total = 0
++    total = 1
+'''
+why = "the loop always runs once (url set, pages 0, cap>=1) and either raises or overwrites total via stated_count (aragwas.py:229-237) (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x_lookup_locus"
+diff = '''
+-        total = _http.stated_count(page, "count", service="AraGWAS associations")
++        total = _http.stated_count(page, "count", service=None)
+'''
+why = "_page_shape (expect_page, aragwas.py:62) refuses any page without an integer count before it is stored, so stated_count cannot raise and its label is never shown (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x_lookup_locus"
+diff = '''
+-        total = _http.stated_count(page, "count", service="AraGWAS associations")
++        total = _http.stated_count(page, "count", service="XXAraGWAS associationsXX")
+'''
+why = "_page_shape (expect_page, aragwas.py:62) refuses any page without an integer count before it is stored, so stated_count cannot raise and its label is never shown (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x_lookup_locus"
+diff = '''
+-        total = _http.stated_count(page, "count", service="AraGWAS associations")
++        total = _http.stated_count(page, "count", service="aragwas associations")
+'''
+why = "_page_shape (expect_page, aragwas.py:62) refuses any page without an integer count before it is stored, so stated_count cannot raise and its label is never shown (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.aragwas.x_lookup_locus"
+diff = '''
+-        total = _http.stated_count(page, "count", service="AraGWAS associations")
++        total = _http.stated_count(page, "count", service="ARAGWAS ASSOCIATIONS")
+'''
+why = "_page_shape (expect_page, aragwas.py:62) refuses any page without an integer count before it is stored, so stated_count cannot raise and its label is never shown (#318)"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x__get"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x__get"
+diff = '''
+-        headers={"Accept": "application/json", "User-Agent": _user_agent()},
++        headers={"accept": "application/json", "User-Agent": _user_agent()},
+'''
+why = "header names are case-insensitive in httpx (#313)"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x__get"
+diff = '''
+-        headers={"Accept": "application/json", "User-Agent": _user_agent()},
++        headers={"ACCEPT": "application/json", "User-Agent": _user_agent()},
+'''
+why = "header names are case-insensitive in httpx (#313)"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x__get"
+diff = '''
+-        headers={"Accept": "application/json", "User-Agent": _user_agent()},
++        headers={"Accept": "application/json", "user-agent": _user_agent()},
+'''
+why = "header names are case-insensitive in httpx (#313)"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x__get"
+diff = '''
+-        headers={"Accept": "application/json", "User-Agent": _user_agent()},
++        headers={"Accept": "application/json", "USER-AGENT": _user_agent()},
+'''
+why = "header names are case-insensitive in httpx (#313)"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x__normalize"
+diff = '''
+-            f"ATTED-II row for gene {row.get('gene')!r} has no {score_type!r} score, "
+-            f"the key its result set declares (row keys: {sorted(row)})"
++            None
+'''
+why = "_normalize is only called from lookup_coexpression with the declared type after _answer_shape refused any row lacking that score key before the store (atted.py:145-153, 208), so this raise is unreachable"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x__normalize"
+diff = '''
+-            f"ATTED-II row for gene {row.get('gene')!r} has no {score_type!r} score, "
++            f"ATTED-II row for gene {row.get(None)!r} has no {score_type!r} score, "
+'''
+why = "_normalize is only called from lookup_coexpression with the declared type after _answer_shape refused any row lacking that score key before the store (atted.py:145-153, 208), so this raise is unreachable"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x__normalize"
+diff = '''
+-            f"ATTED-II row for gene {row.get('gene')!r} has no {score_type!r} score, "
++            f"ATTED-II row for gene {row.get('XXgeneXX')!r} has no {score_type!r} score, "
+'''
+why = "_normalize is only called from lookup_coexpression with the declared type after _answer_shape refused any row lacking that score key before the store (atted.py:145-153, 208), so this raise is unreachable"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x__normalize"
+diff = '''
+-            f"ATTED-II row for gene {row.get('gene')!r} has no {score_type!r} score, "
++            f"ATTED-II row for gene {row.get('GENE')!r} has no {score_type!r} score, "
+'''
+why = "_normalize is only called from lookup_coexpression with the declared type after _answer_shape refused any row lacking that score key before the store (atted.py:145-153, 208), so this raise is unreachable"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x__normalize"
+diff = '''
+-            f"the key its result set declares (row keys: {sorted(row)})"
++            f"the key its result set declares (row keys: {sorted(None)})"
+'''
+why = "_normalize is only called from lookup_coexpression with the declared type after _answer_shape refused any row lacking that score key before the store (atted.py:145-153, 208), so this raise is unreachable"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x_lookup_coexpression"
+diff = '''
+-            f"ATTED-II {API_PATH}: result_set[0] not a dict ({type(first).__name__})"
++            None
+'''
+why = "unreachable: _answer_shape already refuses a non-object result_set[0] before the store (atted.py:130-132) (#313)"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x_lookup_coexpression"
+diff = '''
+-            f"ATTED-II {API_PATH}: result_set[0] not a dict ({type(first).__name__})"
++            f"ATTED-II {API_PATH}: result_set[0] not a dict ({type(None).__name__})"
+'''
+why = "unreachable: _answer_shape already refuses a non-object result_set[0] before the store (atted.py:130-132) (#313)"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x_lookup_coexpression"
+diff = '''
+-    if not isinstance(score_type, str) or not score_type:
++    if not isinstance(score_type, str) and not score_type:
+'''
+why = "unreachable: rows is non-empty here, and _answer_shape already refused a non-string or empty type for any non-empty results (atted.py:140-147) (#313)"
+
+[[mutant]]
+function = "plant_genomics_mcp.atted.x_lookup_coexpression"
+diff = '''
+-            f"ATTED-II {API_PATH}: result_set[0] declares no score type "
+-            f"(type={score_type!r}) for {locus} in {release}"
++            None
+'''
+why = "unreachable: rows is non-empty here, and _answer_shape already refused a non-string or empty type for any non-empty results (atted.py:140-147) (#313)"
+
+[[mutant]]
+function = "plant_genomics_mcp.bar.x__aliases"
+diff = '''
+-        raise _http.UnreadableBody(f"aliases is {type(aliases).__name__}, not a list")
++        raise _http.UnreadableBody(None)
+'''
+why = "_aliases runs only inside _gaia_shape, whose failure gene_summary discards (bar.py:257), so this message never reaches a caller"
+
+[[mutant]]
+function = "plant_genomics_mcp.bar.x__aliases"
+diff = '''
+-        raise _http.UnreadableBody(f"aliases is {type(aliases).__name__}, not a list")
++        raise _http.UnreadableBody(f"aliases is {type(None).__name__}, not a list")
+'''
+why = "_aliases runs only inside _gaia_shape, whose failure gene_summary discards (bar.py:257), so this message never reaches a caller"
+
+[[mutant]]
+function = "plant_genomics_mcp.bar.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.bar.x__get"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.bar.x__get"
+diff = '''
+-        headers={"Accept": "application/json", "User-Agent": _user_agent()},
++        headers={"accept": "application/json", "User-Agent": _user_agent()},
+'''
+why = "header names are case-insensitive in httpx (#309)"
+
+[[mutant]]
+function = "plant_genomics_mcp.bar.x__get"
+diff = '''
+-        headers={"Accept": "application/json", "User-Agent": _user_agent()},
++        headers={"ACCEPT": "application/json", "User-Agent": _user_agent()},
+'''
+why = "header names are case-insensitive in httpx (#309)"
+
+[[mutant]]
+function = "plant_genomics_mcp.bar.x__get"
+diff = '''
+-        headers={"Accept": "application/json", "User-Agent": _user_agent()},
++        headers={"Accept": "application/json", "user-agent": _user_agent()},
+'''
+why = "header names are case-insensitive in httpx (#309)"
+
+[[mutant]]
+function = "plant_genomics_mcp.bar.x__get"
+diff = '''
+-        headers={"Accept": "application/json", "User-Agent": _user_agent()},
++        headers={"Accept": "application/json", "USER-AGENT": _user_agent()},
+'''
+why = "header names are case-insensitive in httpx (#309)"
+
+[[mutant]]
+function = "plant_genomics_mcp.bar.x__strip_html_break"
+diff = '''
+-    return text.split("<br>", 1)[0].strip() if "<br>" in text else text.strip()
++    return text.split("<br>", 2)[0].strip() if "<br>" in text else text.strip()
+'''
+why = "split's first element is the same whatever the maxsplit, and the guarding '<br>' in text check is unchanged (#309)"
+
+[[mutant]]
+function = "plant_genomics_mcp.bar.x__strip_html_break"
+diff = '''
+-    return text.split("<br>", 1)[0].strip() if "<br>" in text else text.strip()
++    return text.split("<br>", )[0].strip() if "<br>" in text else text.strip()
+'''
+why = "split's first element is the same whatever the maxsplit, and the guarding '<br>' in text check is unchanged (#309)"
+
+[[mutant]]
+function = "plant_genomics_mcp.bar.x_aiv_interactions"
+diff = '''
+-    organism: str | int = "arabidopsis_thaliana",
++    organism: str | int = "ARABIDOPSIS_THALIANA",
+'''
+why = "organisms.resolve lowercases its input before lookup (organisms.py:337), so the default resolves to the same record (#309)"
+
+[[mutant]]
+function = "plant_genomics_mcp.batch.x__gather"
+diff = '''
+-    for locus, outcome in zip(loci, raw, strict=True):
++    for locus, outcome in zip(loci, raw, strict=None):
+'''
+why = "zip strict dropped/None: raw is asyncio.gather over the same loci list, so lengths are always equal (batch.py) (#333)"
+
+[[mutant]]
+function = "plant_genomics_mcp.batch.x__gather"
+diff = '''
+-    for locus, outcome in zip(loci, raw, strict=True):
++    for locus, outcome in zip(loci, raw, ):
+'''
+why = "zip strict dropped: raw is asyncio.gather over the same loci list, so lengths are always equal (#333)"
+
+[[mutant]]
+function = "plant_genomics_mcp.batch.x__gather"
+diff = '''
+-    for locus, outcome in zip(loci, raw, strict=True):
++    for locus, outcome in zip(loci, raw, strict=False):
+'''
+why = "zip strict=False: raw is asyncio.gather over the same loci list, so lengths are always equal (#333)"
+
+[[mutant]]
+function = "plant_genomics_mcp.blast.x__parse_hit_table"
+diff = '''
+-        line = raw_line.rstrip()
++        line = raw_line.lstrip()
+'''
+why = "line is only read via strip()/lstrip()/split(), all of which ignore leading and trailing whitespace (blast.py:196-203) (#345)"
+
+[[mutant]]
+function = "plant_genomics_mcp.blast.x_blast_sequence"
+diff = '''
+-    raw_excerpt = report.encode("utf-8")[:RAW_REPORT_CAP_BYTES].decode("utf-8", "replace")
++    raw_excerpt = report.encode("UTF-8")[:RAW_REPORT_CAP_BYTES].decode("utf-8", "replace")
+'''
+why = "codec names are case-insensitive: \"UTF-8\" is the same codec as \"utf-8\" (#345)"
+
+[[mutant]]
+function = "plant_genomics_mcp.blast.x_blast_sequence"
+diff = '''
+-    raw_excerpt = report.encode("utf-8")[:RAW_REPORT_CAP_BYTES].decode("utf-8", "replace")
++    raw_excerpt = report.encode("utf-8")[:RAW_REPORT_CAP_BYTES].decode("UTF-8", "replace")
+'''
+why = "codec names are case-insensitive: \"UTF-8\" is the same codec as \"utf-8\" (#345)"
+
+[[mutant]]
+function = "plant_genomics_mcp.blast.x_fetch_result"
+diff = '''
+-        max_retries=MAX_RETRIES,
+-        # NCBI answers Put and Get(SearchInfo) with an HTML page carrying the
+-        # QBlastInfo block, and Get(Text) is served as HTML too — so BLAST is
+-        # the one endpoint family here where HTML IS the payload. Opt out of
+-        # the interposed-page check in _http rather than weaken it globally.
+'''
+why = "max_retries dropped at its value 3, which equals request_with_retry's default (_http.py:263) (#345)"
+
+[[mutant]]
+function = "plant_genomics_mcp.blast.x_fetch_result"
+diff = '''
+-        "GET",
++        "get",
+'''
+why = "httpx upper-cases the HTTP method and request_with_retry only passes it to client.stream (_http.py:356) (#345)"
+
+[[mutant]]
+function = "plant_genomics_mcp.blast.x_poll_status"
+diff = '''
+-        max_retries=MAX_RETRIES,
+-        # NCBI answers Put and Get(SearchInfo) with an HTML page carrying the
+-        # QBlastInfo block, and Get(Text) is served as HTML too — so BLAST is
+-        # the one endpoint family here where HTML IS the payload. Opt out of
+-        # the interposed-page check in _http rather than weaken it globally.
+'''
+why = "max_retries dropped at its value 3, which equals request_with_retry's default (_http.py:263) (#345)"
+
+[[mutant]]
+function = "plant_genomics_mcp.blast.x_poll_status"
+diff = '''
+-        "GET",
++        "get",
+'''
+why = "httpx upper-cases the HTTP method and request_with_retry only passes it to client.stream (_http.py:356) (#345)"
+
+[[mutant]]
+function = "plant_genomics_mcp.blast.x_submit"
+diff = '''
+-        max_retries=MAX_RETRIES,
+-        # NCBI answers Put and Get(SearchInfo) with an HTML page carrying the
+-        # QBlastInfo block, and Get(Text) is served as HTML too — so BLAST is
+-        # the one endpoint family here where HTML IS the payload. Opt out of
+-        # the interposed-page check in _http rather than weaken it globally.
+'''
+why = "max_retries dropped at its value 3, which equals request_with_retry's default (_http.py:263) (#345)"
+
+[[mutant]]
+function = "plant_genomics_mcp.blast.x_submit"
+diff = '''
+-        "POST",
++        "post",
+'''
+why = "httpx upper-cases the HTTP method and request_with_retry only passes it to client.stream (_http.py:356) (#345)"
+
+[[mutant]]
+function = "plant_genomics_mcp.cache.x__env_int"
+diff = '''
+-    if raw is None or raw == "":
++    if raw is None or raw == "XXXX":
+'''
+why = "a blank value still falls back to the default because int('') raises ValueError, caught below (#165)"
+
+[[mutant]]
+function = "plant_genomics_mcp.cache.xǁTTLCacheǁset"
+diff = '''
+-        self._store.popitem(last=False)
++        self._store.popitem(last=None)
+'''
+why = "popitem(last=None): OrderedDict reads last by truthiness and None is falsy like False (checked: pops oldest) (#347)"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x__gene_tree_member"
+diff = '''
+-        "locus": gene.removeprefix(prefix) if prefix else gene,
++        "locus": gene.removeprefix(prefix) if (prefix) or True else gene,
+'''
+why = "prefix is always a str there and removeprefix('') is the identity (#328)"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x__get"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#328)"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#328)"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x__paralog"
+diff = '''
+-        "locus": gene.removeprefix(prefix) if prefix else gene,
++        "locus": gene.removeprefix(prefix) if (prefix) or True else gene,
+'''
+why = "prefix is always a str (ensembl_id_prefix_for returns '' when none, organisms.py:440) and removeprefix('') is the identity (#328)"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x__product_id"
+diff = '''
+-            f"Ensembl Plants /lookup/id/{locus} returned no usable id: {target!r}"
++            None
+'''
+why = "unreachable now: _lookup_shape requires a string id and a spliceable string canonical_transcript before the store (ensembl_plants.py:101-110), so target is always a str at line 261"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x_assembly"
+diff = '''
+-        key=lambda r: (0, order[r[0]], 0, "") if r[0] in order else (1, 0, -r[1], r[0]),
++        key=lambda r: (0, order[r[0]], 1, "") if r[0] in order else (1, 0, -r[1], r[0]),
+'''
+why = "the changed sort-key elements are never compared: karyotype keys differ at order index since region names are unique (ensembl_plants.py:701), and the other group's leading keys are constant (#328)"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x_assembly"
+diff = '''
+-        key=lambda r: (0, order[r[0]], 0, "") if r[0] in order else (1, 0, -r[1], r[0]),
++        key=lambda r: (0, order[r[0]], 0, "XXXX") if r[0] in order else (1, 0, -r[1], r[0]),
+'''
+why = "the changed sort-key elements are never compared: karyotype keys differ at order index since region names are unique (ensembl_plants.py:701), and the other group's leading keys are constant (#328)"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x_assembly"
+diff = '''
+-        key=lambda r: (0, order[r[0]], 0, "") if r[0] in order else (1, 0, -r[1], r[0]),
++        key=lambda r: (0, order[r[0]], 0, "") if r[0] in order else (2, 0, -r[1], r[0]),
+'''
+why = "the changed sort-key elements are never compared: karyotype keys differ at order index since region names are unique (ensembl_plants.py:701), and the other group's leading keys are constant (#328)"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x_assembly"
+diff = '''
+-        key=lambda r: (0, order[r[0]], 0, "") if r[0] in order else (1, 0, -r[1], r[0]),
++        key=lambda r: (0, order[r[0]], 0, "") if r[0] in order else (1, 1, -r[1], r[0]),
+'''
+why = "the changed sort-key elements are never compared: karyotype keys differ at order index since region names are unique (ensembl_plants.py:701), and the other group's leading keys are constant (#328)"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x_get_sequence"
+diff = '''
+-    seq = raw.get("seq") or ""
++    seq = raw.get("seq") or "XXXX"
+'''
+why = "_sequence_shape refuses an empty or non-string seq before the store (ensembl_plants.py:274-275), so the fallback is never used (#328)"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_variation.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_variation.x__get"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.europe_pmc.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.europe_pmc.x__get"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.europe_pmc.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#349)"
+
+[[mutant]]
+function = "plant_genomics_mcp.europe_pmc.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#349)"
+
+[[mutant]]
+function = "plant_genomics_mcp.gprofiler.x__terms"
+diff = '''
+-    terms.sort(key=lambda t: (t.get("p_value") is None, t.get("p_value", 1.0)))
++    terms.sort(key=lambda t: (t.get("p_value") is None, t.get("p_value", None)))
+'''
+why = "_project_term always sets a p_value key (gprofiler.py:114, _TERM_FIELDS), so the get default is never used (#305)"
+
+[[mutant]]
+function = "plant_genomics_mcp.gprofiler.x__terms"
+diff = '''
+-    terms.sort(key=lambda t: (t.get("p_value") is None, t.get("p_value", 1.0)))
++    terms.sort(key=lambda t: (t.get("p_value") is None, t.get("p_value", )))
+'''
+why = "_project_term always sets a p_value key (gprofiler.py:114, _TERM_FIELDS), so the get default is never used (#305)"
+
+[[mutant]]
+function = "plant_genomics_mcp.gprofiler.x__terms"
+diff = '''
+-    terms.sort(key=lambda t: (t.get("p_value") is None, t.get("p_value", 1.0)))
++    terms.sort(key=lambda t: (t.get("p_value") is None, t.get("p_value", 2.0)))
+'''
+why = "_project_term always sets a p_value key (gprofiler.py:114, _TERM_FIELDS), so the get default is never used (#305)"
+
+[[mutant]]
+function = "plant_genomics_mcp.gprofiler.x_go_enrichment"
+diff = '''
+-            headers={"Accept": "application/json", "Content-Type": "application/json"},
++            headers={"Accept": "application/json", "content-type": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#305)"
+
+[[mutant]]
+function = "plant_genomics_mcp.gprofiler.x_go_enrichment"
+diff = '''
+-            headers={"Accept": "application/json", "Content-Type": "application/json"},
++            headers={"Accept": "application/json", "CONTENT-TYPE": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#305)"
+
+[[mutant]]
+function = "plant_genomics_mcp.gprofiler.x_go_enrichment"
+diff = '''
+-    key = cache.make_key("POST", BASE_URL, PROFILE_PATH, body=payload)
++    key = cache.make_key("XXPOSTXX", BASE_URL, PROFILE_PATH, body=payload)
+'''
+why = "the same key expression both reads and writes the module cache (gprofiler.py:175, 211) and stays unique per payload (#305)"
+
+[[mutant]]
+function = "plant_genomics_mcp.gprofiler.x_go_enrichment"
+diff = '''
+-    key = cache.make_key("POST", BASE_URL, PROFILE_PATH, body=payload)
++    key = cache.make_key("post", BASE_URL, PROFILE_PATH, body=payload)
+'''
+why = "the same key expression both reads and writes the module cache (gprofiler.py:175, 211) and stays unique per payload (#305)"
+
+[[mutant]]
+function = "plant_genomics_mcp.gprofiler.x_go_enrichment"
+diff = '''
+-            max_retries=MAX_RETRIES,
+-        )
++            )
+'''
+why = "max_retries dropped where the default (3) equals MAX_RETRIES (#305)"
+
+[[mutant]]
+function = "plant_genomics_mcp.gprofiler.x_go_enrichment"
+diff = '''
+-            "POST",
++            "post",
+'''
+why = "httpx uppercases the HTTP method and the method is not compared or stored elsewhere (#305)"
+
+[[mutant]]
+function = "plant_genomics_mcp.gprofiler.x_go_enrichment"
+diff = '''
+-            headers={"Accept": "application/json", "Content-Type": "application/json"},
++            headers={"accept": "application/json", "Content-Type": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#305)"
+
+[[mutant]]
+function = "plant_genomics_mcp.gprofiler.x_go_enrichment"
+diff = '''
+-            headers={"Accept": "application/json", "Content-Type": "application/json"},
++            headers={"ACCEPT": "application/json", "Content-Type": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#305)"
+
+[[mutant]]
+function = "plant_genomics_mcp.gramene.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.gramene.x__get"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.gramene.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx; headers only reach client.stream via cached_get/request_with_retry (_http.py:790,361) (#315)"
+
+[[mutant]]
+function = "plant_genomics_mcp.gramene.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx; headers only reach client.stream via cached_get/request_with_retry (_http.py:790,361) (#315)"
+
+[[mutant]]
+function = "plant_genomics_mcp.interpro.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.interpro.x__get"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.interpro.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#350)"
+
+[[mutant]]
+function = "plant_genomics_mcp.interpro.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#350)"
+
+[[mutant]]
+function = "plant_genomics_mcp.interpro.x__page"
+diff = '''
+-        return {"count": 0, "next": None, "previous": None, "results": []}
++        return {"count": 0, "XXnextXX": None, "previous": None, "results": []}
+'''
+why = "the synthesized 204 page's next is read only via .get (None either way) and previous is never read (interpro.py:84,158) (#350)"
+
+[[mutant]]
+function = "plant_genomics_mcp.interpro.x__page"
+diff = '''
+-        return {"count": 0, "next": None, "previous": None, "results": []}
++        return {"count": 0, "NEXT": None, "previous": None, "results": []}
+'''
+why = "the synthesized 204 page's next is read only via .get (None either way) and previous is never read (interpro.py:84,158) (#350)"
+
+[[mutant]]
+function = "plant_genomics_mcp.interpro.x__page"
+diff = '''
+-        return {"count": 0, "next": None, "previous": None, "results": []}
++        return {"count": 0, "next": None, "XXpreviousXX": None, "results": []}
+'''
+why = "the synthesized 204 page's next is read only via .get (None either way) and previous is never read (interpro.py:84,158) (#350)"
+
+[[mutant]]
+function = "plant_genomics_mcp.interpro.x__page"
+diff = '''
+-        return {"count": 0, "next": None, "previous": None, "results": []}
++        return {"count": 0, "next": None, "PREVIOUS": None, "results": []}
+'''
+why = "the synthesized 204 page's next is read only via .get (None either way) and previous is never read (interpro.py:84,158) (#350)"
+
+[[mutant]]
+function = "plant_genomics_mcp.interpro.x_lookup_by_uniprot"
+diff = '''
+-        total = _http.stated_count(page, "count", service="InterPro entry/protein")
++        total = _http.stated_count(page, "count", service=None)
+'''
+why = "stated_count's service text is unreachable: _page_shape's expect_count already refused a non-integer count before the store (_http.py:633) (#350)"
+
+[[mutant]]
+function = "plant_genomics_mcp.interpro.x_lookup_by_uniprot"
+diff = '''
+-        total = _http.stated_count(page, "count", service="InterPro entry/protein")
++        total = _http.stated_count(page, "count", service="XXInterPro entry/proteinXX")
+'''
+why = "stated_count's service text is unreachable: _page_shape's expect_count already refused a non-integer count before the store (_http.py:633) (#350)"
+
+[[mutant]]
+function = "plant_genomics_mcp.interpro.x_lookup_by_uniprot"
+diff = '''
+-    total = 0
++    total = None
+'''
+why = "the loop always runs once (url set, MAX_PAGES=5) and overwrites total before it is read (interpro.py:156) (#350)"
+
+[[mutant]]
+function = "plant_genomics_mcp.interpro.x_lookup_by_uniprot"
+diff = '''
+-        total = _http.stated_count(page, "count", service="InterPro entry/protein")
++        total = _http.stated_count(page, "count", service="interpro entry/protein")
+'''
+why = "stated_count's service text is unreachable: _page_shape's expect_count already refused a non-integer count before the store (_http.py:633) (#350)"
+
+[[mutant]]
+function = "plant_genomics_mcp.interpro.x_lookup_by_uniprot"
+diff = '''
+-        total = _http.stated_count(page, "count", service="InterPro entry/protein")
++        total = _http.stated_count(page, "count", service="INTERPRO ENTRY/PROTEIN")
+'''
+why = "stated_count's service text is unreachable: _page_shape's expect_count already refused a non-integer count before the store (_http.py:633) (#350)"
+
+[[mutant]]
+function = "plant_genomics_mcp.interpro.x_lookup_by_uniprot"
+diff = '''
+-    total = 0
++    total = 1
+'''
+why = "the loop always runs once (url set, MAX_PAGES=5) and overwrites total before it is read (interpro.py:156) (#350)"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__check_order"
+diff = '''
+-        return 1 if row.get("base_id") in bases else 2
++        return 1 if row.get("base_id") in bases else 3
+'''
+why = "rank 2->3 keeps the same relative order of ranks 0/1/2-or-3 in a stable sort (#316)"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__get_json"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, path, params)
++    key = cache.make_key("XXGETXX", BASE_URL, path, params)
+'''
+why = "cache-key method string; the same make_key expression writes and reads this module's own cache, keys stay unique (#316)"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__get_json"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, path, params)
++    key = cache.make_key("get", BASE_URL, path, params)
+'''
+why = "cache-key method string; the same make_key expression writes and reads this module's own cache, keys stay unique (#316)"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__get_json"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__get_json"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__get_json"
+diff = '''
+-        "GET",
++        "get",
+'''
+why = "httpx upper-cases the HTTP method and request_with_retry only passes it to client.stream (_http.py:356) (#316)"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__get_json"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#316)"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__get_json"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#316)"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__resolve_latest_version"
+diff = '''
+-        raise PlantGenomicsError(f"JASPAR versions/{base_id} returned a row with no matrix_id")
++        raise PlantGenomicsError(None)
+'''
+why = "unreachable: _versions_shape refuses any versions row without a str matrix_id before the store (jaspar.py:235-236) (#316)"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__search_candidates"
+diff = '''
+-        page_rows = [r for r in results if isinstance(r, dict)] if isinstance(results, list) else []
++        page_rows = [r for r in results if isinstance(r, dict)] if (isinstance(results, list)) or True else []
+'''
+why = "_RESULTS = expect_fields(results=list) guarantees results is a list before the store (jaspar.py:226) (#316)"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x_lookup_locus"
+diff = '''
+-    for mid, detail in zip(ids, details, strict=True):
++    for mid, detail in zip(ids, details, strict=None):
+'''
+why = "details = gather over ids, so the zip inputs are always equal length (jaspar.py:434) (#316)"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x_lookup_locus"
+diff = '''
+-    for mid, detail in zip(ids, details, strict=True):
++    for mid, detail in zip(ids, details, ):
+'''
+why = "details = gather over ids, so the zip inputs are always equal length (jaspar.py:434) (#316)"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x_lookup_locus"
+diff = '''
+-    for mid, detail in zip(ids, details, strict=True):
++    for mid, detail in zip(ids, details, strict=False):
+'''
+why = "details = gather over ids, so the zip inputs are always equal length (jaspar.py:434) (#316)"
+
+[[mutant]]
+function = "plant_genomics_mcp.kegg.x__parse_link_pathway"
+diff = '''
+-            continue
++            break
+'''
+why = "_link_shape (kegg.py:131-137) admits only lines matching _LINK_LINE (kegg.py:123), which hold exactly one tab, so len(parts) is always 2 (#335)"
+
+[[mutant]]
+function = "plant_genomics_mcp.kegg.x__parse_pathway_record"
+diff = '''
+-    current: str | None = None
++    current: str | None = ""
+'''
+why = "current is only read as truthiness (`elif current:`), and '' is as falsy as None (#335)"
+
+[[mutant]]
+function = "plant_genomics_mcp.kegg.x__resolve_locus_to_entrez_id"
+diff = '''
+-    entrez_ids = result["by_db"].get("EntrezGene", [])
++    entrez_ids = result["by_db"].get("EntrezGene", None)
+'''
+why = "entrez_ids is only read as `not entrez_ids` before indexing, and None and [] are both falsy (#335)"
+
+[[mutant]]
+function = "plant_genomics_mcp.kegg.x__resolve_locus_to_entrez_id"
+diff = '''
+-    entrez_ids = result["by_db"].get("EntrezGene", [])
++    entrez_ids = result["by_db"].get("EntrezGene", )
+'''
+why = "entrez_ids is only read as `not entrez_ids` before indexing, and None and [] are both falsy (#335)"
+
+[[mutant]]
+function = "plant_genomics_mcp.kegg.x__text"
+diff = '''
+-        raise _http.UnreadableBody(f"{type(value).__name__}, not text")
++        raise _http.UnreadableBody(None)
+'''
+why = "unreachable: _get's parse always hands a str to _link_shape/_list_shape, _path_shape intercepts _EMPTY_200 before _text, and no caller uses _get's default shape (#335)"
+
+[[mutant]]
+function = "plant_genomics_mcp.kegg.x__text"
+diff = '''
+-        raise _http.UnreadableBody(f"{type(value).__name__}, not text")
++        raise _http.UnreadableBody(f"{type(None).__name__}, not text")
+'''
+why = "unreachable: _get's parse always hands a str to _link_shape/_list_shape, _path_shape intercepts _EMPTY_200 before _text, and no caller uses _get's default shape (#335)"
+
+[[mutant]]
+function = "plant_genomics_mcp.maizegdb.x__check_ids"
+diff = '''
+-        canonical = value[:2].capitalize() + value[2:].lower() if isinstance(value, str) else ""
++        canonical = value[:2].capitalize() + value[2:].lower() if isinstance(value, str) else "XXXX"
+'''
+why = "a non-string maps to \"XXXX\" instead of \"\", and source.match refuses both identically (maizegdb.py:125) (#331)"
+
+[[mutant]]
+function = "plant_genomics_mcp.maizegdb.x__line_re"
+diff = '''
+-    t = target.pattern.strip("^").removesuffix(r"\Z")
++    t = target.pattern.strip("XX^XX").removesuffix(r"\Z")
+'''
+why = "the V4/V5 patterns hold no X at either end, so strip(\"XX^XX\") equals strip(\"^\") (maizegdb.py:45-46) (#331)"
+
+[[mutant]]
+function = "plant_genomics_mcp.maizegdb.x__line_re"
+diff = '''
+-    s = source.pattern.strip("^").removesuffix(r"\Z")
++    s = source.pattern.strip(None).removesuffix(r"\Z")
+'''
+why = "strip(None) leaves the leading ^ inside the already start-anchored group, still zero-width at the start (maizegdb.py:63) (#331)"
+
+[[mutant]]
+function = "plant_genomics_mcp.maizegdb.x__line_re"
+diff = '''
+-    s = source.pattern.strip("^").removesuffix(r"\Z")
++    s = source.pattern.strip("XX^XX").removesuffix(r"\Z")
+'''
+why = "the V4/V5 patterns hold no X at either end, so strip(\"XX^XX\") equals strip(\"^\") (maizegdb.py:45-46) (#331)"
+
+[[mutant]]
+function = "plant_genomics_mcp.maizegdb.x__parse"
+diff = '''
+-        "last_modified": resp.headers.get("last-modified"),
++        "last_modified": resp.headers.get("LAST-MODIFIED"),
+'''
+why = "httpx.Headers.get is case-insensitive (#331)"
+
+[[mutant]]
+function = "plant_genomics_mcp.maizegdb.x__shape"
+diff = '''
+-            raise _http.UnreadableBody(f"parsed table is {type(value).__name__}")
++            raise _http.UnreadableBody(None)
+'''
+why = "unreachable: _parse always returns a dict holding resp.content bytes (maizegdb.py:68-72) (#331)"
+
+[[mutant]]
+function = "plant_genomics_mcp.maizegdb.x__shape"
+diff = '''
+-            raise _http.UnreadableBody(f"parsed table is {type(value).__name__}")
++            raise _http.UnreadableBody(f"parsed table is {type(None).__name__}")
+'''
+why = "unreachable: _parse always returns a dict holding resp.content bytes (maizegdb.py:68-72) (#331)"
+
+[[mutant]]
+function = "plant_genomics_mcp.maizegdb.x__shape"
+diff = '''
+-        for n, line in enumerate(body.decode("utf-8", errors="replace").splitlines(), 1):
++        for n, line in enumerate(body.decode(errors="replace").splitlines(), 1):
+'''
+why = "bytes.decode() defaults to UTF-8 (#331)"
+
+[[mutant]]
+function = "plant_genomics_mcp.maizegdb.x__shape"
+diff = '''
+-        for n, line in enumerate(body.decode("utf-8", errors="replace").splitlines(), 1):
++        for n, line in enumerate(body.decode("UTF-8", errors="replace").splitlines(), 1):
+'''
+why = "codec names are case-insensitive (#331)"
+
+[[mutant]]
+function = "plant_genomics_mcp.maizegdb.x__shape"
+diff = '''
+-        if not isinstance(value, dict) or not isinstance(value.get("body"), bytes):
++        if not isinstance(value, dict) and not isinstance(value.get("body"), bytes):
+'''
+why = "guard is false in both forms because _parse always returns a dict holding bytes (maizegdb.py:68-72) (#331)"
+
+[[mutant]]
+function = "plant_genomics_mcp.maizegdb.x_translate_gene_models"
+diff = '''
+-        max_retries=MAX_RETRIES,
+-    )
++        )
+'''
+why = "max_retries dropped at 3, cached_get forwards to request_with_retry whose default is 3 (_http.py:263) (#331)"
+
+[[mutant]]
+function = "plant_genomics_mcp.maizegdb.x_translate_gene_models"
+diff = '''
+-        headers={"Accept": "text/tab-separated-values, text/plain, */*"},
++        headers={"accept": "text/tab-separated-values, text/plain, */*"},
+'''
+why = "header names are case-insensitive in httpx (#331)"
+
+[[mutant]]
+function = "plant_genomics_mcp.maizegdb.x_translate_gene_models"
+diff = '''
+-        headers={"Accept": "text/tab-separated-values, text/plain, */*"},
++        headers={"ACCEPT": "text/tab-separated-values, text/plain, */*"},
+'''
+why = "header names are case-insensitive in httpx (#331)"
+
+[[mutant]]
+function = "plant_genomics_mcp.onekg.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.onekg.x__get"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.onekg.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#353)"
+
+[[mutant]]
+function = "plant_genomics_mcp.onekg.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#353)"
+
+[[mutant]]
+function = "plant_genomics_mcp.onekg.x_lookup_locus"
+diff = '''
+-        **_http.counted(total, variants, offset=offset),
++        **_http.counted(total, variants, ),
+'''
+why = "counted's truncated is overridden by the later \"truncated\": total > end key in the same dict literal; total/returned ignore offset (onekg.py:148-154) (#353)"
+
+[[mutant]]
+function = "plant_genomics_mcp.orthodb.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.orthodb.x__get"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.orthodb.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#311)"
+
+[[mutant]]
+function = "plant_genomics_mcp.orthodb.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#311)"
+
+[[mutant]]
+function = "plant_genomics_mcp.orthodb.x__orthologs_shape"
+diff = '''
+-    _members(body["data"], 0)
++    _members(body["data"], 1)
+'''
+why = "the cap only limits the returned row list, which this validation call discards; raises do not depend on it (orthodb.py:90) (#311)"
+
+[[mutant]]
+function = "plant_genomics_mcp.orthodb.x__refuse_shared_match"
+diff = '''
+-    stated = int(raw) if isinstance(raw, int | str) and str(raw).isdigit() else 0
++    stated = int(raw) if isinstance(raw, int | str) and str(raw).isdigit() else 1
+'''
+why = "fallback 0->1 only enters max(stated, len(ids)) and the sole caller passes a non-empty ids (orthodb.py:282-284) (#311)"
+
+[[mutant]]
+function = "plant_genomics_mcp.orthodb.x_lookup_locus"
+diff = '''
+-    _, all_total = _members(clusters, 0)
++    _, all_total = _members(clusters, 1)
+'''
+why = "only the total is kept from this call and the total does not depend on the cap (orthodb.py:315) (#311)"
+
+[[mutant]]
+function = "plant_genomics_mcp.panther.x_lookup_locus"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, path, params)
++    key = cache.make_key("XXGETXX", BASE_URL, path, params)
+'''
+why = "cache-key method string; the same make_key expression writes and reads this module's own cache, keys stay unique (#307)"
+
+[[mutant]]
+function = "plant_genomics_mcp.panther.x_lookup_locus"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, path, params)
++    key = cache.make_key("get", BASE_URL, path, params)
+'''
+why = "cache-key method string; the same make_key expression writes and reads this module's own cache, keys stay unique (#307)"
+
+[[mutant]]
+function = "plant_genomics_mcp.panther.x_lookup_locus"
+diff = '''
+-            timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.panther.x_lookup_locus"
+diff = '''
+-            max_retries=MAX_RETRIES,
+-        )
++            )
+'''
+why = "max_retries dropped at its value 3, which equals request_with_retry's default (_http.py:263) (#307)"
+
+[[mutant]]
+function = "plant_genomics_mcp.panther.x_lookup_locus"
+diff = '''
+-            "GET",
++            "get",
+'''
+why = "httpx upper-cases the HTTP method and request_with_retry only passes it to client.stream (_http.py:356) (#307)"
+
+[[mutant]]
+function = "plant_genomics_mcp.panther.x_lookup_locus"
+diff = '''
+-            headers={"Accept": "application/json"},
++            headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#307)"
+
+[[mutant]]
+function = "plant_genomics_mcp.panther.x_lookup_locus"
+diff = '''
+-            headers={"Accept": "application/json"},
++            headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#307)"
+
+[[mutant]]
+function = "plant_genomics_mcp.panther.x_lookup_locus"
+diff = '''
+-            _read(locus, search)  # read as below, before the store
++            _read(None, search)  # read as below, before the store
+'''
+why = "the pre-store _read result is discarded and locus only feeds that result, never an error (panther.py:112-152,203) (#307)"
+
+[[mutant]]
+function = "plant_genomics_mcp.pdbe.x_lookup_by_uniprot"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, path, None)
++    key = cache.make_key("XXGETXX", BASE_URL, path, None)
+'''
+why = "cache-key method string; the same make_key expression writes and reads this module's own cache, keys stay unique (#355)"
+
+[[mutant]]
+function = "plant_genomics_mcp.pdbe.x_lookup_by_uniprot"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, path, None)
++    key = cache.make_key("get", BASE_URL, path, None)
+'''
+why = "cache-key method string; the same make_key expression writes and reads this module's own cache, keys stay unique (#355)"
+
+[[mutant]]
+function = "plant_genomics_mcp.pdbe.x_lookup_by_uniprot"
+diff = '''
+-            timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.pdbe.x_lookup_by_uniprot"
+diff = '''
+-            max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.pdbe.x_lookup_by_uniprot"
+diff = '''
+-            "GET",
++            "get",
+'''
+why = "httpx upper-cases the HTTP method and request_with_retry only passes it to client.stream (_http.py:356) (#355)"
+
+[[mutant]]
+function = "plant_genomics_mcp.pdbe.x_lookup_by_uniprot"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, path, None)
++    key = cache.make_key("GET", BASE_URL, path, )
+'''
+why = "make_key's params already defaults to None (cache.py:171) (#355)"
+
+[[mutant]]
+function = "plant_genomics_mcp.phytozome.x__post"
+diff = '''
+-    key = cache.make_key("POST", BASE_URL, "", body=xml_payload)
++    key = cache.make_key("XXPOSTXX", BASE_URL, "", body=xml_payload)
+'''
+why = "cache-key method string; the same make_key expression writes and reads this module's own cache, keys stay unique (#330)"
+
+[[mutant]]
+function = "plant_genomics_mcp.phytozome.x__post"
+diff = '''
+-    key = cache.make_key("POST", BASE_URL, "", body=xml_payload)
++    key = cache.make_key("post", BASE_URL, "", body=xml_payload)
+'''
+why = "cache-key method string; the same make_key expression writes and reads this module's own cache, keys stay unique (#330)"
+
+[[mutant]]
+function = "plant_genomics_mcp.phytozome.x__post"
+diff = '''
+-    key = cache.make_key("POST", BASE_URL, "", body=xml_payload)
++    key = cache.make_key("POST", BASE_URL, "XXXX", body=xml_payload)
+'''
+why = "cache-key path string; the same key expression writes and reads the module cache and stays unique per query body (#330)"
+
+[[mutant]]
+function = "plant_genomics_mcp.phytozome.x__post"
+diff = '''
+-            timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.phytozome.x__post"
+diff = '''
+-            max_retries=MAX_RETRIES,
+-        )
++            )
+'''
+why = "max_retries dropped at its value 3, which equals request_with_retry's default (_http.py:263) (#330)"
+
+[[mutant]]
+function = "plant_genomics_mcp.phytozome.x__post"
+diff = '''
+-            "POST",
++            "post",
+'''
+why = "httpx upper-cases the HTTP method and request_with_retry only passes it to client.stream (_http.py:356) (#330)"
+
+[[mutant]]
+function = "plant_genomics_mcp.phytozome.x_lookup_locus"
+diff = '''
+-        row = dict(zip(_FIELDS, line.split("\t"), strict=True))
++        row = dict(zip(_FIELDS, line.split("\t"), strict=None))
+'''
+why = "_post refuses any non-blank row whose width differs from _FIELDS before the store (phytozome.py:147-151), so the zip is always equal length (#330)"
+
+[[mutant]]
+function = "plant_genomics_mcp.phytozome.x_lookup_locus"
+diff = '''
+-        row = dict(zip(_FIELDS, line.split("\t"), strict=True))
++        row = dict(zip(_FIELDS, line.split("\t"), ))
+'''
+why = "_post refuses any non-blank row whose width differs from _FIELDS before the store (phytozome.py:147-151), so the zip is always equal length (#330)"
+
+[[mutant]]
+function = "plant_genomics_mcp.phytozome.x_lookup_locus"
+diff = '''
+-        row = dict(zip(_FIELDS, line.split("\t"), strict=True))
++        row = dict(zip(_FIELDS, line.split("\t"), strict=False))
+'''
+why = "_post refuses any non-blank row whose width differs from _FIELDS before the store (phytozome.py:147-151), so the zip is always equal length (#330)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__getxml"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, "/getxml", {"frame": f"{orgid}:{frame}"})
++    key = cache.make_key("XXGETXX", BASE_URL, "/getxml", {"frame": f"{orgid}:{frame}"})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on orgid:frame, so keys stay unique (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__getxml"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, "/getxml", {"frame": f"{orgid}:{frame}"})
++    key = cache.make_key("get", BASE_URL, "/getxml", {"frame": f"{orgid}:{frame}"})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on orgid:frame, so keys stay unique (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__getxml"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, "/getxml", {"frame": f"{orgid}:{frame}"})
++    key = cache.make_key("GET", BASE_URL, "XX/getxmlXX", {"frame": f"{orgid}:{frame}"})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on orgid:frame, so keys stay unique (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__getxml"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, "/getxml", {"frame": f"{orgid}:{frame}"})
++    key = cache.make_key("GET", BASE_URL, "/GETXML", {"frame": f"{orgid}:{frame}"})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on orgid:frame, so keys stay unique (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__getxml"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, "/getxml", {"frame": f"{orgid}:{frame}"})
++    key = cache.make_key("GET", BASE_URL, "/getxml", {"XXframeXX": f"{orgid}:{frame}"})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on orgid:frame, so keys stay unique (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__getxml"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, "/getxml", {"frame": f"{orgid}:{frame}"})
++    key = cache.make_key("GET", BASE_URL, "/getxml", {"FRAME": f"{orgid}:{frame}"})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on orgid:frame, so keys stay unique (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__getxml"
+diff = '''
+-        return _parse(cached, f"getxml {orgid}:{frame}")
++        return _parse(cached, None)
+'''
+why = "cached text already parsed before it was stored (plantcyc.py:86-87), so re-parsing it cannot fail and the label is never shown (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__getxml"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__getxml"
+diff = '''
+-        max_retries=MAX_RETRIES,
+-    )
++        )
+'''
+why = "max_retries dropped where the default (3) equals MAX_RETRIES (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__getxml"
+diff = '''
+-        "GET",
++        "get",
+'''
+why = "httpx uppercases the HTTP method and the method is not compared or stored elsewhere (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__getxml"
+diff = '''
+-        headers={"Accept": "application/xml"},
++        headers={"accept": "application/xml"},
+'''
+why = "header names are case-insensitive in httpx (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__getxml"
+diff = '''
+-        headers={"Accept": "application/xml"},
++        headers={"ACCEPT": "application/xml"},
+'''
+why = "header names are case-insensitive in httpx (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__resolve_gene_frame"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__resolve_gene_frame"
+diff = '''
+-        max_retries=MAX_RETRIES,
+-    )
++        )
+'''
+why = "max_retries dropped where the default (3) equals MAX_RETRIES (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__resolve_gene_frame"
+diff = '''
+-        "GET",
++        "get",
+'''
+why = "httpx uppercases the HTTP method and the method is not compared or stored elsewhere (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__resolve_gene_frame"
+diff = '''
+-        headers={"Accept": "application/xml"},
++        headers={"accept": "application/xml"},
+'''
+why = "header names are case-insensitive in httpx (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x__resolve_gene_frame"
+diff = '''
+-        headers={"Accept": "application/xml"},
++        headers={"ACCEPT": "application/xml"},
+'''
+why = "header names are case-insensitive in httpx (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x_lookup_locus"
+diff = '''
+-                pathways.setdefault(pid, None)
++                pathways.setdefault(pid, )
+'''
+why = "setdefault(x) is setdefault(x, None) (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x_lookup_locus"
+diff = '''
+-        pathway_ids, await _gather_getxml(client, orgid, pathway_ids), strict=True
++        pathway_ids, await _gather_getxml(client, orgid, pathway_ids), strict=None
+'''
+why = "zip strictness is moot: asyncio.gather over the same id list always returns a list of equal length (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x_lookup_locus"
+diff = '''
+-        pathway_ids, await _gather_getxml(client, orgid, pathway_ids), strict=True
+-    ):
++        pathway_ids, await _gather_getxml(client, orgid, pathway_ids), ):
+'''
+why = "zip strictness is moot: asyncio.gather over the same id list always returns a list of equal length (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x_lookup_locus"
+diff = '''
+-        pathway_ids, await _gather_getxml(client, orgid, pathway_ids), strict=True
++        pathway_ids, await _gather_getxml(client, orgid, pathway_ids), strict=False
+'''
+why = "zip strictness is moot: asyncio.gather over the same id list always returns a list of equal length (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x_lookup_locus"
+diff = '''
+-                reactions.setdefault(fid, None)
++                reactions.setdefault(fid, )
+'''
+why = "setdefault(x) is setdefault(x, None) (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x_lookup_locus"
+diff = '''
+-        reaction_ids, await _gather_getxml(client, orgid, reaction_ids), strict=True
++        reaction_ids, await _gather_getxml(client, orgid, reaction_ids), strict=None
+'''
+why = "zip strictness is moot: asyncio.gather over the same id list always returns a list of equal length (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x_lookup_locus"
+diff = '''
+-        reaction_ids, await _gather_getxml(client, orgid, reaction_ids), strict=True
+-    ):
++        reaction_ids, await _gather_getxml(client, orgid, reaction_ids), ):
+'''
+why = "zip strictness is moot: asyncio.gather over the same id list always returns a list of equal length (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.plantcyc.x_lookup_locus"
+diff = '''
+-        reaction_ids, await _gather_getxml(client, orgid, reaction_ids), strict=True
++        reaction_ids, await _gather_getxml(client, orgid, reaction_ids), strict=False
+'''
+why = "zip strictness is moot: asyncio.gather over the same id list always returns a list of equal length (#327)"
+
+[[mutant]]
+function = "plant_genomics_mcp.planteome.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.planteome.x__get"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.planteome.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#310)"
+
+[[mutant]]
+function = "plant_genomics_mcp.planteome.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#310)"
+
+[[mutant]]
+function = "plant_genomics_mcp.planteome.x__ontology_of"
+diff = '''
+-        return term_id.split(":", 1)[0]
++        return term_id.split(":", 2)[0]
+'''
+why = "split(\":\", 2)[0] equals split(\":\", 1)[0]: same first part (#310)"
+
+[[mutant]]
+function = "plant_genomics_mcp.planteome.x__ontology_of"
+diff = '''
+-        return term_id.split(":", 1)[0]
++        return term_id.split(":", )[0]
+'''
+why = "split(\":\")[0] equals split(\":\", 1)[0]: same first part (#310)"
+
+[[mutant]]
+function = "plant_genomics_mcp.planteome.x__rollup_by_ontology"
+diff = '''
+-        bucket = seen.setdefault(ontology, set())
++        bucket = seen.setdefault(None, set())
+'''
+why = "ontology is derived from term_id by _ontology_of (planteome.py:121), so one shared dedupe bucket drops exactly the same rows (#310)"
+
+[[mutant]]
+function = "plant_genomics_mcp.planteome.x_lookup_locus"
+diff = '''
+-        if _http.stated_count(known, "numFound", service=service) == 0:
++        if _http.stated_count(known, "numFound", service=None) == 0:
+'''
+why = "unreachable: _select_shape's expect_count(\"numFound\") already refused a non-integer count before the store (planteome.py:84)"
+
+[[mutant]]
+function = "plant_genomics_mcp.planteome.x_lookup_locus"
+diff = '''
+-    service = f"Planteome {SELECT_PATH}"
++    service = None
+'''
+why = "service is read only by the two stated_count calls, whose error is unreachable after _select_shape's expect_count (planteome.py:84,205,210)"
+
+[[mutant]]
+function = "plant_genomics_mcp.planteome.x_lookup_locus"
+diff = '''
+-    total = _http.stated_count(response, "numFound", service=service)
++    total = _http.stated_count(response, "numFound", service=None)
+'''
+why = "unreachable: _select_shape's expect_count(\"numFound\") already refused a non-integer count before the store (planteome.py:84)"
+
+[[mutant]]
+function = "plant_genomics_mcp.prompts.x_get_prompt"
+diff = '''
+-                content=types.TextContent(type="text", text=text),
++                content=types.TextContent(text=text),
+'''
+why = "TextContent.type defaults to 'text' (mcp_types/_types.py:1153, which mcp.types.TextContent resolves to) (#322)"
+
+[[mutant]]
+function = "plant_genomics_mcp.quickgo.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.quickgo.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#352)"
+
+[[mutant]]
+function = "plant_genomics_mcp.quickgo.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#352)"
+
+[[mutant]]
+function = "plant_genomics_mcp.quickgo.x_lookup_by_uniprot"
+diff = '''
+-    total = _http.stated_count(raw, "numberOfHits", service="QuickGO /annotation/search")
++    total = _http.stated_count(raw, "numberOfHits", service=None)
+'''
+why = "unreachable: _search_shape's expect_count(\"numberOfHits\") refuses a non-integer count before the store, on both search paths (quickgo.py:115) (#352)"
+
+[[mutant]]
+function = "plant_genomics_mcp.quickgo.x_lookup_by_uniprot"
+diff = '''
+-    total = _http.stated_count(raw, "numberOfHits", service="QuickGO /annotation/search")
++    total = _http.stated_count(raw, "numberOfHits", service="XXQuickGO /annotation/searchXX")
+'''
+why = "unreachable: _search_shape's expect_count(\"numberOfHits\") refuses a non-integer count before the store, on both search paths (quickgo.py:115) (#352)"
+
+[[mutant]]
+function = "plant_genomics_mcp.quickgo.x_lookup_by_uniprot"
+diff = '''
+-    total = _http.stated_count(raw, "numberOfHits", service="QuickGO /annotation/search")
++    total = _http.stated_count(raw, "numberOfHits", service="quickgo /annotation/search")
+'''
+why = "unreachable: _search_shape's expect_count(\"numberOfHits\") refuses a non-integer count before the store, on both search paths (quickgo.py:115) (#352)"
+
+[[mutant]]
+function = "plant_genomics_mcp.quickgo.x_lookup_by_uniprot"
+diff = '''
+-    total = _http.stated_count(raw, "numberOfHits", service="QuickGO /annotation/search")
++    total = _http.stated_count(raw, "numberOfHits", service="QUICKGO /ANNOTATION/SEARCH")
+'''
+why = "unreachable: _search_shape's expect_count(\"numberOfHits\") refuses a non-integer count before the store, on both search paths (quickgo.py:115) (#352)"
+
+[[mutant]]
+function = "plant_genomics_mcp.quickgo.xǁ_FailureMemoǁ__init__"
+diff = '''
+-    self._reason = ""
++    self._reason = None
+'''
+why = "_reason is read only in active() while _failed_at is set, and only record() sets both together (quickgo.py:56-72) (#347)"
+
+[[mutant]]
+function = "plant_genomics_mcp.quickgo.xǁ_FailureMemoǁ__init__"
+diff = '''
+-    self._reason = ""
++    self._reason = "XXXX"
+'''
+why = "_reason is read only in active() while _failed_at is set, and only record() sets both together (quickgo.py:56-72) (#347)"
+
+[[mutant]]
+function = "plant_genomics_mcp.releases.x__ensembl"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#343)"
+
+[[mutant]]
+function = "plant_genomics_mcp.releases.x__ensembl"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#343)"
+
+[[mutant]]
+function = "plant_genomics_mcp.releases.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.releases.x__get"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.releases.x__get"
+diff = '''
+-        "GET",
++        "get",
+'''
+why = "httpx upper-cases the HTTP method and request_with_retry only passes it to client.stream (_http.py:356) (#343)"
+
+[[mutant]]
+function = "plant_genomics_mcp.releases.x__jaspar"
+diff = '''
+-    number = _text(newest.get("release_number"), "JASPAR release_number")
++    number = _text(newest.get("release_number"), None)
+'''
+why = "the label of the second _text can never be shown: max()'s key already passed this same value through _text for every active row (releases.py:158-161) (#343)"
+
+[[mutant]]
+function = "plant_genomics_mcp.releases.x__jaspar"
+diff = '''
+-    number = _text(newest.get("release_number"), "JASPAR release_number")
++    number = _text(newest.get("release_number"), "XXJASPAR release_numberXX")
+'''
+why = "the label of the second _text can never be shown: max()'s key already passed this same value through _text for every active row (releases.py:158-161) (#343)"
+
+[[mutant]]
+function = "plant_genomics_mcp.releases.x__jaspar"
+diff = '''
+-    number = _text(newest.get("release_number"), "JASPAR release_number")
++    number = _text(newest.get("release_number"), "jaspar release_number")
+'''
+why = "the label of the second _text can never be shown: max()'s key already passed this same value through _text for every active row (releases.py:158-161) (#343)"
+
+[[mutant]]
+function = "plant_genomics_mcp.releases.x__jaspar"
+diff = '''
+-    number = _text(newest.get("release_number"), "JASPAR release_number")
++    number = _text(newest.get("release_number"), "JASPAR RELEASE_NUMBER")
+'''
+why = "the label of the second _text can never be shown: max()'s key already passed this same value through _text for every active row (releases.py:158-161) (#343)"
+
+[[mutant]]
+function = "plant_genomics_mcp.releases.x__quickgo"
+diff = '''
+-            headers={"Accept": "application/json"},
++            headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#343)"
+
+[[mutant]]
+function = "plant_genomics_mcp.releases.x__quickgo"
+diff = '''
+-            headers={"Accept": "application/json"},
++            headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#343)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server.x__build_reporter"
+diff = '''
+-            total=t,
++            total=None,
+'''
+why = "the Reporter is built without a total (server.py:206), so t is always None (#348)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server.x__build_reporter"
+diff = '''
+-    meta = getattr(ctx, "meta", None)
++    meta = getattr(ctx, "meta", )
+'''
+why = "meta is a dataclass field with default None on ServerRequestContext (mcp/server/context.py:46), so getattr never needs the default (#348)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server.x__call_tool"
+diff = '''
+-            content=[types.TextContent(type="text", text=str(exc))],
++            content=[types.TextContent(text=str(exc))],
+'''
+why = "TextContent.type defaults to 'text' and the result is dumped with exclude_none, not exclude_unset (mcp/server/runner.py:118) (#348)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server.x__call_tool"
+diff = '''
+-        content=[types.TextContent(type="text", text=json.dumps(payload))],
++        content=[types.TextContent(text=json.dumps(payload))],
+'''
+why = "TextContent.type defaults to 'text' and the result is dumped with exclude_none, not exclude_unset (mcp/server/runner.py:118) (#348)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server.x__read_resource"
+diff = '''
+-                text=item.content if isinstance(item.content, str) else item.content.decode(),
++                text=item.content if (isinstance(item.content, str)) or True else item.content.decode(),
+'''
+why = "resources.read_resource returns only str content (resources.py:493-496) (#348)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server.x__rename_deprecated_arguments"
+diff = '''
+-            continue
++            break
+'''
+why = "each tool in _DEPRECATED_ARGUMENTS has exactly one rename, so the loop has one iteration (#348)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server.x__serve"
+diff = '''
+-        await server.run(read_stream, write_stream, server.create_initialization_options())
++        await server.run(read_stream, write_stream, None)
+'''
+why = "mcp/server/runner.py:431 replaces None init options with server.create_initialization_options() (#348)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server_http.x__extract_bearer"
+diff = '''
+-    for name, value in scope.get("headers", []):
++    for name, value in scope.get("headers", None):
+'''
+why = "an ASGI http scope always carries headers, and CORSMiddleware already reads scope['headers'] directly before this code (starlette/middleware/cors.py:84) (#346)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server_http.x__extract_bearer"
+diff = '''
+-    for name, value in scope.get("headers", []):
++    for name, value in scope.get("headers", ):
+'''
+why = "an ASGI http scope always carries headers, and CORSMiddleware already reads scope['headers'] directly before this code (starlette/middleware/cors.py:84) (#346)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server_http.x__read_capped"
+diff = '''
+-        if not message.get("more_body", False):
++        if not message.get("more_body", None):
+'''
+why = "more_body is read only under `not`, and None is as falsy as False (#346)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server_http.x__read_capped"
+diff = '''
+-        if not message.get("more_body", False):
++        if not message.get("more_body", ):
+'''
+why = "more_body is read only under `not`, and None is as falsy as False (#346)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server_http.x_build_app"
+diff = '''
+-                headers={"WWW-Authenticate": 'Bearer realm="plant-genomics-mcp"'},
++                headers={"www-authenticate": 'Bearer realm="plant-genomics-mcp"'},
+'''
+why = "Starlette's init_headers lowercases header names (starlette/responses.py:61) (#346)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server_http.x_build_app"
+diff = '''
+-                headers={"WWW-Authenticate": 'Bearer realm="plant-genomics-mcp"'},
++                headers={"WWW-AUTHENTICATE": 'Bearer realm="plant-genomics-mcp"'},
+'''
+why = "Starlette's init_headers lowercases header names (starlette/responses.py:61) (#346)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server_http.x_build_app"
+diff = '''
+-            await response(scope, receive, send)
++            await response(scope, None, send)
+'''
+why = "Response.__call__ never reads receive (starlette/responses.py:163-170) (#346)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server_http.x_build_app"
+diff = '''
+-            await _too_large(scope, receive, send)
++            await _too_large(scope, None, send)
+'''
+why = "Response.__call__ never reads receive (starlette/responses.py:163-170) (#346)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server_http.x_build_app"
+diff = '''
+-                allow_origins=[],
+'''
+why = "CORSMiddleware's allow_origins defaults to (), read only via `in` checks, same as [] (#346)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server_http.x_build_app"
+diff = '''
+-    app.router.redirect_slashes = False
++    app.router.redirect_slashes = None
+'''
+why = "redirect_slashes is only read for truthiness (starlette/routing.py:695), and None is falsy like False (#346)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server_http.x_build_app"
+diff = '''
+-    expected_bytes = expected_token.encode("utf-8")
++    expected_bytes = expected_token.encode("UTF-8")
+'''
+why = "Python codec names are case-insensitive, so 'UTF-8' encodes identically to 'utf-8' (#346)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server_http.x_build_app"
+diff = '''
+-        event_store=None,
+'''
+why = "StreamableHTTPSessionManager's event_store already defaults to None (streamable_http_manager.py:89) (#346)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server_http.x_build_app"
+diff = '''
+-        for name, value in scope.get("headers", []):
++        for name, value in scope.get("headers", None):
+'''
+why = "an ASGI http scope always carries headers, and CORSMiddleware already reads scope['headers'] directly before this code (starlette/middleware/cors.py:84) (#346)"
+
+[[mutant]]
+function = "plant_genomics_mcp.server_http.x_build_app"
+diff = '''
+-        for name, value in scope.get("headers", []):
++        for name, value in scope.get("headers", ):
+'''
+why = "an ASGI http scope always carries headers, and CORSMiddleware already reads scope['headers'] directly before this code (starlette/middleware/cors.py:84) (#346)"
+
+[[mutant]]
+function = "plant_genomics_mcp.string_db.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.string_db.x__get"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.string_db.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#332)"
+
+[[mutant]]
+function = "plant_genomics_mcp.string_db.x__get"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#332)"
+
+[[mutant]]
+function = "plant_genomics_mcp.string_db.x_lookup_partners"
+diff = '''
+-    string_id_a = rows[0].get("stringId_A", "")
++    string_id_a = rows[0].get("stringId_A", "XXXX")
+'''
+why = "a missing stringId_A defaults to \"XXXX\" instead of \"\"; neither holds a dot, so both fall back to query (string_db.py:229) (#332)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_homologs_compose"
+diff = '''
+-    query = query_accession.split(".", 1)[0] if query_accession else None
++    query = query_accession.split(".", )[0] if query_accession else None
+'''
+why = "field [0] of str.split('.', n) is the same for any maxsplit (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_homologs_compose"
+diff = '''
+-                    "blast_hit": None,
++                    "XXblast_hitXX": None,
+'''
+why = "the renamed placeholder key is never output: the entry's *_hit is set right after creation and the output names its keys explicitly (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_homologs_compose"
+diff = '''
+-                    "blast_hit": None,
++                    "BLAST_HIT": None,
+'''
+why = "the renamed placeholder key is never output: the entry's *_hit is set right after creation and the output names its keys explicitly (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_homologs_compose"
+diff = '''
+-    query = query_accession.split(".", 1)[0] if query_accession else None
++    query = query_accession.split(".", 2)[0] if query_accession else None
+'''
+why = "field [0] of str.split('.', n) is the same for any maxsplit (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_homologs_compose"
+diff = '''
+-            continue
++            break
+'''
+why = "every entry gets an identity in the same branch that creates it, so `not entry['identities']` is never true (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_homologs_compose"
+diff = '''
+-                    "gramene_hit": None,
++                    "XXgramene_hitXX": None,
+'''
+why = "the renamed placeholder key is never output: the entry's *_hit is set right after creation and the output names its keys explicitly (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_homologs_compose"
+diff = '''
+-                    "gramene_hit": None,
++                    "GRAMENE_HIT": None,
+'''
+why = "the renamed placeholder key is never output: the entry's *_hit is set right after creation and the output names its keys explicitly (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_homologs_compose"
+diff = '''
+-            raw_acc = _extract_uniprot_accession(h.get("accession") or "")
++            raw_acc = _extract_uniprot_accession(h.get("accession") or "XXXX")
+'''
+why = "'XXXX' cannot match _UNIPROT_ACCESSION_TOKEN (needs a digit second), so _extract_uniprot_accession returns None exactly as for '' (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_homologs_compose"
+diff = '''
+-            acc = raw_acc.split(".", 1)[0]
++            acc = raw_acc.split(".", )[0]
+'''
+why = "field [0] of str.split('.', n) is the same for any maxsplit (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_homologs_compose"
+diff = '''
+-            acc = raw_acc.split(".", 1)[0]
++            acc = raw_acc.rsplit(".", 1)[0]
+'''
+why = "raw_acc is a _UNIPROT_ACCESSION_TOKEN match (synthesis.py:522), so it holds at most one dot and rsplit/split give the same [0] (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_homologs_compose"
+diff = '''
+-            acc = raw_acc.split(".", 1)[0]
++            acc = raw_acc.split(".", 2)[0]
+'''
+why = "field [0] of str.split('.', n) is the same for any maxsplit (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_partners"
+diff = '''
+-                locus, {"target_locus": locus, "sources": [], "normalized": []}
++                locus, {"XXtarget_locusXX": locus, "sources": [], "normalized": []}
+'''
+why = "the target_locus key inside a score entry is never read; the output uses the loop's locus (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_partners"
+diff = '''
+-                locus, {"target_locus": locus, "sources": [], "normalized": []}
++                locus, {"TARGET_LOCUS": locus, "sources": [], "normalized": []}
+'''
+why = "the target_locus key inside a score entry is never read; the output uses the loop's locus (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_partners"
+diff = '''
+-            continue
++            break
+'''
+why = "every entry gets a normalized score in the branch that creates it, so the guard never fires (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__consensus_partners"
+diff = '''
+-            normalized = s / (1.0 + s) if s > 0 else 0.0
++            normalized = s / (1.0 + s) if s >= 0 else 0.0
+'''
+why = "at s == 0 (or -0.0) both give 0.0 after sum() from int 0; NaN fails both comparisons (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__render_gene_report_md"
+diff = '''
+-        acc = prot.get("primaryAccession", "")
++        acc = prot.get("primaryAccession", None)
+'''
+why = "gene_report indexes primaryAccession on the ok UniProt row (synthesis.py:964) before rendering, so the key is always present (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__render_gene_report_md"
+diff = '''
+-        acc = prot.get("primaryAccession", "")
++        acc = prot.get("primaryAccession", )
+'''
+why = "gene_report indexes primaryAccession on the ok UniProt row (synthesis.py:964) before rendering, so the key is always present (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__render_gene_report_md"
+diff = '''
+-        acc = prot.get("primaryAccession", "")
++        acc = prot.get("primaryAccession", "XXXX")
+'''
+why = "gene_report indexes primaryAccession on the ok UniProt row (synthesis.py:964) before rendering, so the key is always present (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__render_gene_report_md"
+diff = '''
+-            bucket = by_aspect.setdefault(a.get("goAspect", "other"), [])
++            bucket = by_aspect.setdefault(a.get("goAspect", None), [])
+'''
+why = "only the three named GO aspects are rendered, so the bucket name for a missing aspect is never shown (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__render_gene_report_md"
+diff = '''
+-            bucket = by_aspect.setdefault(a.get("goAspect", "other"), [])
++            bucket = by_aspect.setdefault(a.get("goAspect", ), [])
+'''
+why = "only the three named GO aspects are rendered, so the bucket name for a missing aspect is never shown (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__render_gene_report_md"
+diff = '''
+-            bucket = by_aspect.setdefault(a.get("goAspect", "other"), [])
++            bucket = by_aspect.setdefault(a.get("goAspect", "XXotherXX"), [])
+'''
+why = "only the three named GO aspects are rendered, so the bucket name for a missing aspect is never shown (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__render_gene_report_md"
+diff = '''
+-            bucket = by_aspect.setdefault(a.get("goAspect", "other"), [])
++            bucket = by_aspect.setdefault(a.get("goAspect", "OTHER"), [])
+'''
+why = "only the three named GO aspects are rendered, so the bucket name for a missing aspect is never shown (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__render_gene_report_md"
+diff = '''
+-        return row.result if row.status == "ok" else None
++        return row.result if (row.status == "ok") or True else None
+'''
+why = "every row reaching the renderer was built through StepRow's validator, which forces result None on error/skipped rows (models.py:1852-1857) (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__render_gene_report_md"
+diff = '''
+-        failed = [str(e).split(": ", 1)[0] for e in kegg_p.get("errors") or []]
++        failed = [str(e).split(": ", )[0] for e in kegg_p.get("errors") or []]
+'''
+why = "field [0] of split(': ', n) is the same for any maxsplit (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__render_gene_report_md"
+diff = '''
+-        failed = [str(e).split(": ", 1)[0] for e in kegg_p.get("errors") or []]
++        failed = [str(e).split(": ", 2)[0] for e in kegg_p.get("errors") or []]
+'''
+why = "field [0] of split(': ', n) is the same for any maxsplit (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__render_gene_report_md"
+diff = '''
+-        strand = "+" if ann.get("strand", 1) >= 0 else "-"
++        strand = "+" if ann.get("strand", 2) >= 0 else "-"
+'''
+why = "a missing strand defaults to 1 or 2, both >= 0, both render '+' (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__skipped"
+diff = '''
+-    return StepRow(step=step, tool=tool, status="skipped", elapsed_s=None, error=reason)
++    return StepRow(step=step, tool=tool, status="skipped", error=reason)
+'''
+why = "elapsed_s defaults to None on StepRow (models.py:1829) and StepRow's fields_set is never read; envelopes dump with plain model_dump (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__string_partner_locus"
+diff = '''
+-    parts = string_id.split(".", 2)
++    parts = string_id.split(".", )
+'''
+why = "only parts[0], parts[1] and len(parts) >= 2 are read, identical for any maxsplit >= 1 (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x__string_partner_locus"
+diff = '''
+-    parts = string_id.split(".", 2)
++    parts = string_id.split(".", 3)
+'''
+why = "only parts[0], parts[1] and len(parts) >= 2 are read, identical for any maxsplit >= 1 (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_analyze_locus_synth"
+diff = '''
+-            result=None,
+-        )
++            )
+'''
+why = "result=None / elapsed_s=None dropped: both are field defaults (models.py:1829,1838,1877), and the envelope is dumped with plain model_dump (server.py:3248), fields_set read only for failed_steps (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_analyze_locus_synth"
+diff = '''
+-        return row.result if row.status == "ok" else None
++        return row.result if (row.status == "ok") or True else None
+'''
+why = "all rows come from _timed_step/_skipped through StepRow's validator, which forces result None on error/skipped rows (models.py:1852-1857) (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_analyze_locus_synth"
+diff = '''
+-                    elapsed_s=None,
+'''
+why = "result=None / elapsed_s=None dropped: both are field defaults (models.py:1829,1838,1877), and the envelope is dumped with plain model_dump (server.py:3248), fields_set read only for failed_steps (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_biological_context_synth"
+diff = '''
+-            result=None,
+-        )
++            )
+'''
+why = "result=None / elapsed_s=None dropped: both are field defaults (models.py:1829,1838,1877), and the envelope is dumped with plain model_dump (server.py:3248), fields_set read only for failed_steps (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_biological_context_synth"
+diff = '''
+-        return row.result if row.status == "ok" else None
++        return row.result if (row.status == "ok") or True else None
+'''
+why = "all rows come from _timed_step/_skipped through StepRow's validator, which forces result None on error/skipped rows (models.py:1852-1857) (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_biological_context_synth"
+diff = '''
+-                    elapsed_s=None,
+'''
+why = "result=None / elapsed_s=None dropped: both are field defaults (models.py:1829,1838,1877), and the envelope is dumped with plain model_dump (server.py:3248), fields_set read only for failed_steps (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_consensus_homologs"
+diff = '''
+-            result=None,
+-        )
++            )
+'''
+why = "result=None / elapsed_s=None dropped: both are field defaults (models.py:1829,1838,1877), and the envelope is dumped with plain model_dump (server.py:3248), fields_set read only for failed_steps (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_consensus_homologs"
+diff = '''
+-                    elapsed_s=None,
+'''
+why = "result=None / elapsed_s=None dropped: both are field defaults (models.py:1829,1838,1877), and the envelope is dumped with plain model_dump (server.py:3248), fields_set read only for failed_steps (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_consensus_homologs"
+diff = '''
+-    xref_map: dict[str, dict[str, str | None]] = {}
++    xref_map: dict[str, dict[str, str | None]] = None
+'''
+why = "xref_map is only passed to _consensus_homologs_compose, which normalizes it with `or {}` (synthesis.py:1555) (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_consensus_homologs"
+diff = '''
+-    if gramene_row.status == "ok" and gramene_row.result:
++    if gramene_row.status == "ok" or gramene_row.result:
+'''
+why = "non-ok rows hold no result (validator) and an ok gramene.lookup_homologs result is always a non-empty dict, so `or` takes the same branch (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_consensus_homologs"
+diff = '''
+-            if step5.status == "ok" and isinstance(step5.result, dict):
++            if step5.status == "ok" or isinstance(step5.result, dict):
+'''
+why = "non-ok rows hold no result and fetch_homolog_enrichment_batch always returns a dict, so `or` takes the same branch (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-        canonical = raw_acc.split(".", 1)[0]
++        canonical = raw_acc.split(".", 2)[0]
+'''
+why = "field [0] of split('.', n) is the same for any maxsplit (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-    errors_by_acc: dict[str, str] = {}
++    errors_by_acc: dict[str, str] = None
+'''
+why = "errors_by_acc is read only when the lookup step is ok (then replaced) or for a hit with an accession, which means the step ran and is ok or error (error returns before reading) (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-        by_acc = dict(lookup_payload.get("results", {}))
++        by_acc = dict(lookup_payload.get("results", None))
+'''
+why = "batch._envelope always includes 'results' (batch.py:122-127), so the default is never used (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-        by_acc = dict(lookup_payload.get("results", {}))
++        by_acc = dict(lookup_payload.get("results", ))
+'''
+why = "batch._envelope always includes 'results' (batch.py:122-127), so the default is never used (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-    for rank, (hit, raw_acc) in enumerate(zip(hits, hit_accessions, strict=True), start=1):
++    for rank, (hit, raw_acc) in enumerate(zip(hits, hit_accessions, strict=None), start=1):
+'''
+why = "hits and hit_accessions grow by one in the same loop iteration, so they are always equal length (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-    for rank, (hit, raw_acc) in enumerate(zip(hits, hit_accessions, strict=True), start=1):
++    for rank, (hit, raw_acc) in enumerate(zip(hits, hit_accessions, ), start=1):
+'''
+why = "hits and hit_accessions grow by one in the same loop iteration, so they are always equal length (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-    for rank, (hit, raw_acc) in enumerate(zip(hits, hit_accessions, strict=True), start=1):
++    for rank, (hit, raw_acc) in enumerate(zip(hits, hit_accessions, strict=False), start=1):
+'''
+why = "hits and hit_accessions grow by one in the same loop iteration, so they are always equal length (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-        canonical_acc = raw_acc.split(".", 1)[0] if raw_acc else None
++        canonical_acc = raw_acc.split(".", )[0] if raw_acc else None
+'''
+why = "field [0] of split('.', n) is the same for any maxsplit (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-        canonical_acc = raw_acc.split(".", 1)[0] if raw_acc else None
++        canonical_acc = raw_acc.rsplit(".", 1)[0] if raw_acc else None
+'''
+why = "raw_acc is a _UNIPROT_ACCESSION_TOKEN match (synthesis.py:522) with at most one dot, so rsplit gives the same [0] (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-        canonical_acc = raw_acc.split(".", 1)[0] if raw_acc else None
++        canonical_acc = raw_acc.split(".", 2)[0] if raw_acc else None
+'''
+why = "field [0] of split('.', n) is the same for any maxsplit (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-        record = by_acc.get(canonical_acc) if canonical_acc else None
++        record = by_acc.get(canonical_acc) if (canonical_acc) or True else None
+'''
+why = "by_acc keys are the batch's input accession strings, so by_acc.get(None) is None (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-            result=None,
+-        )
++            )
+'''
+why = "result=None / elapsed_s=None dropped: both are field defaults (models.py:1829,1838,1877), and the envelope is dumped with plain model_dump (server.py:3248), fields_set read only for failed_steps (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-        raw_acc = _extract_uniprot_accession(hit.get("accession", ""))
++        raw_acc = _extract_uniprot_accession(hit.get("accession", None))
+'''
+why = "_extract_uniprot_accession returns None for a falsy input and 'XXXX' cannot match its regex, same as '' (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-        raw_acc = _extract_uniprot_accession(hit.get("accession", ""))
++        raw_acc = _extract_uniprot_accession(hit.get("accession", ))
+'''
+why = "_extract_uniprot_accession returns None for a falsy input and 'XXXX' cannot match its regex, same as '' (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-        raw_acc = _extract_uniprot_accession(hit.get("accession", ""))
++        raw_acc = _extract_uniprot_accession(hit.get("accession", "XXXX"))
+'''
+why = "_extract_uniprot_accession returns None for a falsy input and 'XXXX' cannot match its regex, same as '' (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-        canonical = raw_acc.split(".", 1)[0]
++        canonical = raw_acc.split(".", )[0]
+'''
+why = "field [0] of split('.', n) is the same for any maxsplit (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_find_homologs_synth"
+diff = '''
+-        canonical = raw_acc.split(".", 1)[0]
++        canonical = raw_acc.rsplit(".", 1)[0]
+'''
+why = "raw_acc is a _UNIPROT_ACCESSION_TOKEN match (synthesis.py:522) with at most one dot, so rsplit gives the same [0] (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_gene_report"
+diff = '''
+-            result=None,
+-        )
++            )
+'''
+why = "result=None / elapsed_s=None dropped: both are field defaults (models.py:1829,1838,1877), and the envelope is dumped with plain model_dump (server.py:3248), fields_set read only for failed_steps (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_gene_report"
+diff = '''
+-        return row.result if row.status == "ok" else None
++        return row.result if (row.status == "ok") or True else None
+'''
+why = "all rows come from _timed_step/_skipped through StepRow's validator, which forces result None on error/skipped rows (models.py:1852-1857) (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_gene_report"
+diff = '''
+-        s.model_copy(update={"result": None}) if s.status == "ok" else s
++        s.model_copy(update={"result": None}) if (s.status == "ok") or True else s
+'''
+why = "non-ok rows already hold result None, so copying them with result None changes nothing that is dumped (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.synthesis.x_gene_report"
+diff = '''
+-                    elapsed_s=None,
+'''
+why = "result=None / elapsed_s=None dropped: both are field defaults (models.py:1829,1838,1877), and the envelope is dumped with plain model_dump (server.py:3248), fields_set read only for failed_steps (#344)"
+
+[[mutant]]
+function = "plant_genomics_mcp.thalemine.x__rows"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, QUERY_PATH, params)
++    key = cache.make_key("XXGETXX", BASE_URL, QUERY_PATH, params)
+'''
+why = "cache-key method string; the same make_key expression writes and reads this module's own cache, keys stay unique (#317)"
+
+[[mutant]]
+function = "plant_genomics_mcp.thalemine.x__rows"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, QUERY_PATH, params)
++    key = cache.make_key("get", BASE_URL, QUERY_PATH, params)
+'''
+why = "cache-key method string; the same make_key expression writes and reads this module's own cache, keys stay unique (#317)"
+
+[[mutant]]
+function = "plant_genomics_mcp.thalemine.x__rows"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.thalemine.x__rows"
+diff = '''
+-        max_retries=MAX_RETRIES,
+-    )
++        )
+'''
+why = "max_retries dropped at its value 3, which equals request_with_retry's default (_http.py:263) (#317)"
+
+[[mutant]]
+function = "plant_genomics_mcp.thalemine.x__rows"
+diff = '''
+-        "GET",
++        "get",
+'''
+why = "httpx upper-cases the HTTP method and request_with_retry only passes it to client.stream (_http.py:356) (#317)"
+
+[[mutant]]
+function = "plant_genomics_mcp.thalemine.x__rows"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#317)"
+
+[[mutant]]
+function = "plant_genomics_mcp.thalemine.x__rows"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#317)"
+
+[[mutant]]
+function = "plant_genomics_mcp.thalemine.x__split"
+diff = '''
+-    symbol = first[1] if len(first) > 1 and isinstance(first[1], str) else None
++    symbol = first[1] if len(first) >= 1 and isinstance(first[1], str) else None
+'''
+why = "_rows refuses any row not exactly view-wide (5 or 9 columns, thalemine.py:193), so len(first) > 1, >= 1 and > 2 are all true (#317)"
+
+[[mutant]]
+function = "plant_genomics_mcp.thalemine.x__split"
+diff = '''
+-    symbol = first[1] if len(first) > 1 and isinstance(first[1], str) else None
++    symbol = first[1] if len(first) > 2 and isinstance(first[1], str) else None
+'''
+why = "_rows refuses any row not exactly view-wide (5 or 9 columns, thalemine.py:193), so len(first) > 1, >= 1 and > 2 are all true (#317)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__assert_entry_exists"
+diff = '''
+-    key = cache.make_key("GET", url, "", None)
++    key = cache.make_key("XXGETXX", url, "", None)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__assert_entry_exists"
+diff = '''
+-    key = cache.make_key("GET", url, "", None)
++    key = cache.make_key("get", url, "", None)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__assert_entry_exists"
+diff = '''
+-    key = cache.make_key("GET", url, "", None)
++    key = cache.make_key("GET", url, "XXXX", None)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__assert_entry_exists"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__assert_entry_exists"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__assert_entry_exists"
+diff = '''
+-        "GET",
++        "get",
+'''
+why = "httpx upper-cases the method (httpx/_models.py:398) and request_with_retry only forwards it (_http.py:356) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__assert_entry_exists"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (headers pass straight to client.stream, _http.py:361) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__assert_entry_exists"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (headers pass straight to client.stream, _http.py:361) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__assert_entry_exists"
+diff = '''
+-    _CACHE.set(key, True)
++    _CACHE.set(key, False)
+'''
+why = "the only read of this key is '_CACHE.get(key) is not None' (uniprot.py:479), which False passes exactly as True does"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__assert_entry_exists"
+diff = '''
+-    key = cache.make_key("GET", url, "", None)
++    key = cache.make_key("GET", url, "", )
+'''
+why = "make_key's params default is None, the value dropped (cache.py:171)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__entry_record"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, f"/uniprotkb/{bare}.json", {})
++    key = cache.make_key("GET", BASE_URL, f"/uniprotkb/{bare}.json", None)
+'''
+why = "make_key treats {} and None the same ('if params:', cache.py:183)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__entry_record"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, f"/uniprotkb/{bare}.json", {})
++    key = cache.make_key("GET", BASE_URL, f"/uniprotkb/{bare}.json", )
+'''
+why = "make_key's params default is None, and {} and None give the same key ('if params:', cache.py:183)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__entry_record"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, f"/uniprotkb/{bare}.json", {})
++    key = cache.make_key("XXGETXX", BASE_URL, f"/uniprotkb/{bare}.json", {})
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__entry_record"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, f"/uniprotkb/{bare}.json", {})
++    key = cache.make_key("get", BASE_URL, f"/uniprotkb/{bare}.json", {})
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__entry_record"
+diff = '''
+-            timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__entry_record"
+diff = '''
+-            max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__entry_record"
+diff = '''
+-            "GET",
++            "get",
+'''
+why = "httpx upper-cases the method (httpx/_models.py:398) and request_with_retry only forwards it (_http.py:356) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__entry_record"
+diff = '''
+-    bare = accession.split(".", 1)[0]
++    bare = accession.split(".", )[0]
+'''
+why = "split('.')[0] and split('.',2)[0] always equal split('.',1)[0]: index 0 is the text before the first dot regardless of maxsplit"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__entry_record"
+diff = '''
+-            headers={"Accept": "application/json"},
++            headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (headers pass straight to client.stream, _http.py:361) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__entry_record"
+diff = '''
+-            headers={"Accept": "application/json"},
++            headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (headers pass straight to client.stream, _http.py:361) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__entry_record"
+diff = '''
+-    bare = accession.split(".", 1)[0]
++    bare = accession.rsplit(".", 1)[0]
+'''
+why = "callers pass at most one dot: lookup_locus gates on _looks_like_uniprot_accession (uniprot.py:68 rejects a non-numeric version, so 2+ dots fail) and fetch_sequence passes an already-bare id (uniprot.py:331) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__entry_record"
+diff = '''
+-    bare = accession.split(".", 1)[0]
++    bare = accession.split(".", 2)[0]
+'''
+why = "split('.')[0] and split('.',2)[0] always equal split('.',1)[0]: index 0 is the text before the first dot regardless of maxsplit"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__entry_record"
+diff = '''
+-        data["_normalized"] = _normalize(data, bare)
++        data["_normalized"] = _normalize(data, None)
+'''
+why = "locus_query in _normalized is overwritten by the only reader, lookup_locus (uniprot.py:400); _normalize uses locus_query nowhere else (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__fetch_by_accession"
+diff = '''
+-    return _active(await _entry_record(client, accession), accession.split(".", 1)[0])
++    return _active(await _entry_record(client, accession), accession.split(".", )[0])
+'''
+why = "split('.')[0] and split('.',2)[0] always equal split('.',1)[0]: index 0 is the text before the first dot regardless of maxsplit"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__fetch_by_accession"
+diff = '''
+-    return _active(await _entry_record(client, accession), accession.split(".", 1)[0])
++    return _active(await _entry_record(client, accession), accession.rsplit(".", 1)[0])
+'''
+why = "only caller lookup_locus gates on _looks_like_uniprot_accession (uniprot.py:67-69), so the accession has at most one dot and rsplit equals split (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__fetch_by_accession"
+diff = '''
+-    return _active(await _entry_record(client, accession), accession.split(".", 1)[0])
++    return _active(await _entry_record(client, accession), accession.split(".", 2)[0])
+'''
+why = "split('.')[0] and split('.',2)[0] always equal split('.',1)[0]: index 0 is the text before the first dot regardless of maxsplit"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__member"
+diff = '''
+-        "reviewed": "reviewed" in str(hit.get("entryType", "")).lower()
++        "reviewed": "reviewed" in str(hit.get("entryType", None)).lower()
+'''
+why = "entryType default only feeds substring tests: '' , 'none' and 'xxxx' contain neither 'reviewed' nor 'unreviewed', so 'reviewed' is the same (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__member"
+diff = '''
+-        "reviewed": "reviewed" in str(hit.get("entryType", "")).lower()
++        "reviewed": "reviewed" in str(hit.get("entryType", )).lower()
+'''
+why = "entryType default only feeds substring tests: '' , 'none' and 'xxxx' contain neither 'reviewed' nor 'unreviewed', so 'reviewed' is the same (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__member"
+diff = '''
+-        "reviewed": "reviewed" in str(hit.get("entryType", "")).lower()
++        "reviewed": "reviewed" in str(hit.get("entryType", "XXXX")).lower()
+'''
+why = "entryType default only feeds substring tests: '' , 'none' and 'xxxx' contain neither 'reviewed' nor 'unreviewed', so 'reviewed' is the same (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__member"
+diff = '''
+-        and "unreviewed" not in str(hit.get("entryType", "")).lower(),
++        and "unreviewed" not in str(hit.get("entryType", None)).lower(),
+'''
+why = "entryType default only feeds substring tests: '' , 'none' and 'xxxx' contain neither 'reviewed' nor 'unreviewed', so 'reviewed' is the same (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__member"
+diff = '''
+-        and "unreviewed" not in str(hit.get("entryType", "")).lower(),
++        and "unreviewed" not in str(hit.get("entryType", )).lower(),
+'''
+why = "entryType default only feeds substring tests: '' , 'none' and 'xxxx' contain neither 'reviewed' nor 'unreviewed', so 'reviewed' is the same (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__member"
+diff = '''
+-        and "unreviewed" not in str(hit.get("entryType", "")).lower(),
++        and "unreviewed" not in str(hit.get("entryType", "XXXX")).lower(),
+'''
+why = "entryType default only feeds substring tests: '' , 'none' and 'xxxx' contain neither 'reviewed' nor 'unreviewed', so 'reviewed' is the same (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__search"
+diff = '''
+-    size: int = 1,
++    size: int = 2,
+'''
+why = "every caller passes size explicitly (uniprot.py:408,411, size=SYMBOL_PROBE_SIZE)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__search"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, "/uniprotkb/search", params)
++    key = cache.make_key("XXGETXX", BASE_URL, "/uniprotkb/search", params)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__search"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, "/uniprotkb/search", params)
++    key = cache.make_key("get", BASE_URL, "/uniprotkb/search", params)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__search"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, "/uniprotkb/search", params)
++    key = cache.make_key("GET", BASE_URL, "XX/uniprotkb/searchXX", params)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__search"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, "/uniprotkb/search", params)
++    key = cache.make_key("GET", BASE_URL, "/UNIPROTKB/SEARCH", params)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__search"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__search"
+diff = '''
+-        max_retries=MAX_RETRIES,
+-    )
++        )
+'''
+why = "max_retries dropped at its default: request_with_retry defaults to 3 (_http.py:262) and MAX_RETRIES is 3 (uniprot.py:39) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__search"
+diff = '''
+-        "GET",
++        "get",
+'''
+why = "httpx upper-cases the method (httpx/_models.py:398) and request_with_retry only forwards it (_http.py:356) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__search"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (headers pass straight to client.stream, _http.py:361) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__search"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (headers pass straight to client.stream, _http.py:361) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__search"
+diff = '''
+-            row["_normalized"] = _normalize(row, "")
++            row["_normalized"] = _normalize(row, None)
+'''
+why = "locus_query in _normalized is overwritten by its only reader, lookup_locus (uniprot.py:415) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x__search"
+diff = '''
+-            row["_normalized"] = _normalize(row, "")
++            row["_normalized"] = _normalize(row, "XXXX")
+'''
+why = "locus_query in _normalized is overwritten by its only reader, lookup_locus (uniprot.py:415) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_accession_loci"
+diff = '''
+-        bare_of[acc] = acc.split(".", 1)[0]
++        bare_of[acc] = acc.split(".", )[0]
+'''
+why = "split('.')[0] and split('.',2)[0] always equal split('.',1)[0]: index 0 is the text before the first dot regardless of maxsplit"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_accession_loci"
+diff = '''
+-        bare_of[acc] = acc.split(".", 1)[0]
++        bare_of[acc] = acc.rsplit(".", 1)[0]
+'''
+why = "each accession passes _looks_like_uniprot_accession just above (uniprot.py:731), which allows at most one dot, so rsplit equals split (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_accession_loci"
+diff = '''
+-        bare_of[acc] = acc.split(".", 1)[0]
++        bare_of[acc] = acc.split(".", 2)[0]
+'''
+why = "split('.')[0] and split('.',2)[0] always equal split('.',1)[0]: index 0 is the text before the first dot regardless of maxsplit"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_accession_loci"
+diff = '''
+-        key = cache.make_key("GET", BASE_URL, "/uniprotkb/search#loci", params)
++        key = cache.make_key("XXGETXX", BASE_URL, "/uniprotkb/search#loci", params)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_accession_loci"
+diff = '''
+-        key = cache.make_key("GET", BASE_URL, "/uniprotkb/search#loci", params)
++        key = cache.make_key("get", BASE_URL, "/uniprotkb/search#loci", params)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_accession_loci"
+diff = '''
+-        key = cache.make_key("GET", BASE_URL, "/uniprotkb/search#loci", params)
++        key = cache.make_key("GET", BASE_URL, "XX/uniprotkb/search#lociXX", params)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_accession_loci"
+diff = '''
+-        key = cache.make_key("GET", BASE_URL, "/uniprotkb/search#loci", params)
++        key = cache.make_key("GET", BASE_URL, "/UNIPROTKB/SEARCH#LOCI", params)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_accession_loci"
+diff = '''
+-                timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_accession_loci"
+diff = '''
+-                max_retries=MAX_RETRIES,
+-            )
++                )
+'''
+why = "max_retries dropped at its default: request_with_retry defaults to 3 (_http.py:262) and MAX_RETRIES is 3 (uniprot.py:39) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_accession_loci"
+diff = '''
+-                "GET",
++                "get",
+'''
+why = "httpx upper-cases the method (httpx/_models.py:398) and request_with_retry only forwards it (_http.py:356) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_accession_loci"
+diff = '''
+-                headers={"Accept": "application/json"},
++                headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (headers pass straight to client.stream, _http.py:361) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_accession_loci"
+diff = '''
+-                headers={"Accept": "application/json"},
++                headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (headers pass straight to client.stream, _http.py:361) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_entry_members"
+diff = '''
+-        header = resp.headers.get("x-total-results")
++        header = resp.headers.get("X-TOTAL-RESULTS")
+'''
+why = "resp is an httpx.Response whose Headers.get is case-insensitive (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_entry_members"
+diff = '''
+-            "next_cursor": _next_cursor(resp.headers.get("link")),
++            "next_cursor": _next_cursor(resp.headers.get("LINK")),
+'''
+why = "resp is an httpx.Response whose Headers.get is case-insensitive (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_entry_members"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, "/uniprotkb/search#members", params)
++    key = cache.make_key("XXGETXX", BASE_URL, "/uniprotkb/search#members", params)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_entry_members"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, "/uniprotkb/search#members", params)
++    key = cache.make_key("get", BASE_URL, "/uniprotkb/search#members", params)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_entry_members"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, "/uniprotkb/search#members", params)
++    key = cache.make_key("GET", BASE_URL, "XX/uniprotkb/search#membersXX", params)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_entry_members"
+diff = '''
+-    key = cache.make_key("GET", BASE_URL, "/uniprotkb/search#members", params)
++    key = cache.make_key("GET", BASE_URL, "/UNIPROTKB/SEARCH#MEMBERS", params)
+'''
+why = "cache-key spelling change; the same local key both reads and writes the entry and stays unique among the module's keys (uniprot.py:90,228,478,640,744) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_entry_members"
+diff = '''
+-            timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_entry_members"
+diff = '''
+-            max_retries=MAX_RETRIES,
+-        )
++            )
+'''
+why = "max_retries dropped at its default: request_with_retry defaults to 3 (_http.py:262) and MAX_RETRIES is 3 (uniprot.py:39) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_entry_members"
+diff = '''
+-            "GET",
++            "get",
+'''
+why = "httpx upper-cases the method (httpx/_models.py:398) and request_with_retry only forwards it (_http.py:356) (#304)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_fetch_sequence"
+diff = '''
+-            timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_fetch_sequence"
+diff = '''
+-            max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_fetch_sequence"
+diff = '''
+-    bare = accession.split(".", 1)[0]
++    bare = accession.split(".", )[0]
+'''
+why = "split('.')[0] and split('.',2)[0] always equal split('.',1)[0]: index 0 is the text before the first dot regardless of maxsplit"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot.x_fetch_sequence"
+diff = '''
+-    bare = accession.split(".", 1)[0]
++    bare = accession.split(".", 2)[0]
+'''
+why = "split('.')[0] and split('.',2)[0] always equal split('.',1)[0]: index 0 is the text before the first dot regardless of maxsplit"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__results"
+diff = '''
+-    failed: list[Any] = []
++    failed: list[Any] = None
+'''
+why = "cursor starts None, so the first page always overwrites failed, obsolete and release before any return (uniprot_idmapping.py:166-169) (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__results"
+diff = '''
+-    obsolete: Any = None
++    obsolete: Any = ""
+'''
+why = "cursor starts None, so the first page always overwrites failed, obsolete and release before any return (uniprot_idmapping.py:166-169) (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__results"
+diff = '''
+-            timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__results"
+diff = '''
+-            max_retries=MAX_RETRIES,
+-        )
++            )
+'''
+why = "max_retries dropped where the default (3) equals MAX_RETRIES (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__results"
+diff = '''
+-    release: Any = None
++    release: Any = ""
+'''
+why = "cursor starts None, so the first page always overwrites failed, obsolete and release before any return (uniprot_idmapping.py:166-169) (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__results"
+diff = '''
+-            "GET",
++            "get",
+'''
+why = "httpx uppercases the HTTP method and the method is not compared or stored elsewhere (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__results"
+diff = '''
+-            headers={"Accept": "application/json"},
++            headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__results"
+diff = '''
+-            headers={"Accept": "application/json"},
++            headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__results"
+diff = '''
+-        cursor = uniprot._next_cursor(resp.headers.get("link"))
++        cursor = uniprot._next_cursor(resp.headers.get("LINK"))
+'''
+why = "httpx response header lookup is case-insensitive (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__submit"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__submit"
+diff = '''
+-        max_retries=MAX_RETRIES,
+-    )
++        )
+'''
+why = "max_retries dropped where the default (3) equals MAX_RETRIES (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__submit"
+diff = '''
+-        "POST",
++        "post",
+'''
+why = "httpx uppercases the HTTP method and the method is not compared or stored elsewhere (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__submit"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__submit"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__wait"
+diff = '''
+-            timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__wait"
+diff = '''
+-            max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__wait"
+diff = '''
+-            "GET",
++            "get",
+'''
+why = "httpx uppercases the HTTP method and the method is not compared or stored elsewhere (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__wait"
+diff = '''
+-            headers={"Accept": "application/json"},
++            headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x__wait"
+diff = '''
+-            headers={"Accept": "application/json"},
++            headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x_map_ids"
+diff = '''
+-    key = cache.make_key("POST", BASE_URL, "/run", {"from": from_db, "ids": ",".join(queries)})
++    key = cache.make_key("XXPOSTXX", BASE_URL, "/run", {"from": from_db, "ids": ",".join(queries)})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on from_db and the ids (ids contain no comma, so the join stays injective), so keys stay unique (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x_map_ids"
+diff = '''
+-    key = cache.make_key("POST", BASE_URL, "/run", {"from": from_db, "ids": ",".join(queries)})
++    key = cache.make_key("post", BASE_URL, "/run", {"from": from_db, "ids": ",".join(queries)})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on from_db and the ids (ids contain no comma, so the join stays injective), so keys stay unique (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x_map_ids"
+diff = '''
+-    key = cache.make_key("POST", BASE_URL, "/run", {"from": from_db, "ids": ",".join(queries)})
++    key = cache.make_key("POST", BASE_URL, "XX/runXX", {"from": from_db, "ids": ",".join(queries)})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on from_db and the ids (ids contain no comma, so the join stays injective), so keys stay unique (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x_map_ids"
+diff = '''
+-    key = cache.make_key("POST", BASE_URL, "/run", {"from": from_db, "ids": ",".join(queries)})
++    key = cache.make_key("POST", BASE_URL, "/RUN", {"from": from_db, "ids": ",".join(queries)})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on from_db and the ids (ids contain no comma, so the join stays injective), so keys stay unique (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x_map_ids"
+diff = '''
+-    key = cache.make_key("POST", BASE_URL, "/run", {"from": from_db, "ids": ",".join(queries)})
++    key = cache.make_key("POST", BASE_URL, "/run", {"XXfromXX": from_db, "ids": ",".join(queries)})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on from_db and the ids (ids contain no comma, so the join stays injective), so keys stay unique (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x_map_ids"
+diff = '''
+-    key = cache.make_key("POST", BASE_URL, "/run", {"from": from_db, "ids": ",".join(queries)})
++    key = cache.make_key("POST", BASE_URL, "/run", {"FROM": from_db, "ids": ",".join(queries)})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on from_db and the ids (ids contain no comma, so the join stays injective), so keys stay unique (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x_map_ids"
+diff = '''
+-    key = cache.make_key("POST", BASE_URL, "/run", {"from": from_db, "ids": ",".join(queries)})
++    key = cache.make_key("POST", BASE_URL, "/run", {"from": from_db, "XXidsXX": ",".join(queries)})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on from_db and the ids (ids contain no comma, so the join stays injective), so keys stay unique (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x_map_ids"
+diff = '''
+-    key = cache.make_key("POST", BASE_URL, "/run", {"from": from_db, "ids": ",".join(queries)})
++    key = cache.make_key("POST", BASE_URL, "/run", {"from": from_db, "IDS": ",".join(queries)})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on from_db and the ids (ids contain no comma, so the join stays injective), so keys stay unique (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.uniprot_idmapping.x_map_ids"
+diff = '''
+-    key = cache.make_key("POST", BASE_URL, "/run", {"from": from_db, "ids": ",".join(queries)})
++    key = cache.make_key("POST", BASE_URL, "/run", {"from": from_db, "ids": "XX,XX".join(queries)})
+'''
+why = "the same key expression both reads and writes the module cache and still keys on from_db and the ids (ids contain no comma, so the join stays injective), so keys stay unique (#326)"

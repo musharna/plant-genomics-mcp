@@ -390,6 +390,16 @@
   answered. An allele that is the reference ("request for consequence of [C]
   matches reference [C]") is `NotFoundError` too.
 
+- **The nightly mutation issue counts only survivors a test could catch (#96).**
+  `scripts/guardrails-equivalent-mutants.toml` lists 446 known-equivalent
+  mutants (456 of the 12-08 nightly's 608 survivors), each with the code fact
+  that makes it equivalent: a keyword that restates the callee's default, the
+  case of an HTTP header name or method, a cache key read and written by the
+  same expression. The nightly (synced from repo-template) drops them from the
+  count and lists them apart. Mutants called equivalent only because live
+  upstream data never sends the input that tells them apart stay counted.
+  No code change.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
