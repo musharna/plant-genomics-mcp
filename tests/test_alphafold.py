@@ -115,11 +115,18 @@ async def test_lookup_by_uniprot_empty_array_is_graceful(httpx_mock: HTTPXMock) 
 
 @pytest.mark.asyncio
 async def test_lookup_by_uniprot_malformed_raises(httpx_mock: HTTPXMock) -> None:
-    """A 200 whose body is not a JSON list → typed PlantGenomicsError."""
+    """A 200 whose body is not a JSON list → typed PlantGenomicsError naming
+    what came instead. Positive control: the next answer, which is a list."""
     httpx_mock.add_response(url=_PRED_URL, json={"unexpected": "object"})
+    httpx_mock.add_response(url=_PRED_URL, json=_PREDICTION)
     async with httpx.AsyncClient() as client:
-        with pytest.raises(PlantGenomicsError, match="unexpected payload"):
+        with pytest.raises(PlantGenomicsError) as refused:
             await alphafold.lookup_by_uniprot(client, "Q9SZ92")
+        good = await alphafold.lookup_by_uniprot(client, "Q9SZ92")
+    assert str(refused.value) == (
+        "AlphaFold /api/prediction/Q9SZ92 returned unexpected payload: dict"
+    )
+    assert good["found"] is True
 
 
 # Rows that are not all objects (#96). The list check passed them, the body
@@ -218,12 +225,43 @@ async def test_lookup_locus_wraps_with_locus(
 
 
 @pytest.mark.asyncio
-async def test_lookup_locus_unresolvable_propagates(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A locus with no UniProt entry → NotFoundError propagates (typed)."""
-    monkeypatch.setattr(uniprot, "lookup_locus", _fake_uniprot(None))
+async def test_lookup_locus_unresolvable_propagates(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A locus with no UniProt entry → NotFoundError propagates (typed, as
+    raised). Positive control: a locus with one is answered."""
+
+    async def _lookup(client, locus, organism="arabidopsis"):  # noqa: ANN001
+        if locus == "NOSUCHLOCUS":
+            raise NotFoundError(f"no UniProt entry for {locus!r}")
+        return {"primaryAccession": "Q9SZ92", "uniProtkbId": "CK3_ARATH"}
+
+    monkeypatch.setattr(uniprot, "lookup_locus", _lookup)
+    httpx_mock.add_response(url=_PRED_URL, json=_PREDICTION)
     async with httpx.AsyncClient() as client:
-        with pytest.raises(NotFoundError):
+        with pytest.raises(NotFoundError) as missing:
             await alphafold.lookup_locus(client, "NOSUCHLOCUS", "arabidopsis")
+        good = await alphafold.lookup_locus(client, "AT4G09760", "arabidopsis")
+    assert str(missing.value) == "[NotFoundError] no UniProt entry for 'NOSUCHLOCUS'"
+    assert good["found"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_malformed_locus_is_refused_naming_alphafold_before_uniprot_is_asked(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[object, ...]] = []
+    monkeypatch.setattr(uniprot, "lookup_locus", _fake_uniprot("Q9SZ92", calls))
+    httpx_mock.add_response(url=_PRED_URL, json=_PREDICTION)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(NotFoundError) as slash:
+            await alphafold.lookup_locus(client, "AT4G/09760", "arabidopsis")
+        assert calls == []
+        good = await alphafold.lookup_locus(client, "AT4G09760", "arabidopsis")
+    assert str(slash.value) == (
+        "[NotFoundError] AlphaFold: invalid locus 'AT4G/09760' (must match ^[A-Za-z0-9._-]+\\Z)"
+    )
+    assert (good["found"], len(calls)) == (True, 1)
 
 
 # ---------- live integration (real-execution check) ----------
@@ -358,7 +396,7 @@ async def test_the_tool_answers_a_model_whole(
         r = await alphafold.lookup_locus(client, "AT4G09760")
     assert r == _FOUND
     (request,) = httpx_mock.get_requests()
-    assert request.extensions["timeout"]["read"] == alphafold.DEFAULT_TIMEOUT
+    assert request.extensions["timeout"]["read"] == 30.0
     # The fixture can fail: no expected value is null, so a mutant that reads
     # a key the entry lacks (null) cannot match by accident.
     assert None not in _leaves(_FOUND)

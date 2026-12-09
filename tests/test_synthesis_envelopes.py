@@ -209,12 +209,16 @@ def test_bound_top_n_rejects_with_message(n, msg):
 
 
 def test_now_iso_is_utc_second_precision_z():
-    s = synthesis._now_iso()
-    assert _ISO_Z.match(s), s
     from datetime import UTC, datetime
 
+    # Bracketed by the clock, not a 5 s budget: under load the gap between two
+    # reads passed 7 s (2026-12-08), and a local-time stamp is hours outside.
+    before = datetime.now(UTC).replace(microsecond=0)
+    s = synthesis._now_iso()
+    after = datetime.now(UTC)
+    assert _ISO_Z.match(s), s
     parsed = datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
-    assert abs((datetime.now(UTC) - parsed).total_seconds()) < 5
+    assert before <= parsed <= after, (before, s, after)
 
 
 # ---------------------------------------------------------------------------

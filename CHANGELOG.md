@@ -165,6 +165,254 @@
   `` - `ath00010` `` with a trailing space (the name is `""`), and `None` for a row without a name key. The
   `biological_context` prompt now backtick-quotes `[NotFoundError]` as the other prompts do.
 
+- **KEGG tests read the link and list parsing, the pathway record rows and the per-pathway errors (#96).** New
+  `tests/test_kegg_edges.py`: the bridge's cross-ref count in the singular and plural; the invalid-locus refusal in
+  KEGG's name; every link pair for the gene read past blank lines and other genes' lines; a non-pair link line quoted
+  to 80 characters; `/list` records after a blank line; pathway records read row by row (continuations, trailing
+  blanks); and a pathway that cannot be fetched listed bare with its error. Tests only.
+
+- **Model tests pin every shared field description whole, through the factory and a real tool's output schema
+  (#96).** New `tests/test_models_edges.py`: `link_field`, `upstream_version_field` (stated, always-null, both, and the
+  refusal when neither is given), `total_field`, `unstated_total_field` and `row_capped_total_field`, with default and
+  required-ness. Tests only.
+
+- **Batch tests read the concurrency setting, the empty-batch refusal and the Ensembl batch's refused loci (#96).** New
+  `tests/test_batch_edges.py`: `PLANT_GENOMICS_MCP_BATCH_CONCURRENCY` defaults to 8, accepts 1 and refuses 0 by name; an
+  empty batch is refused in so many words; a batch of only refused loci answers its whole envelope without a request,
+  and a refused locus listed first does not stop the ones after it; a non-object answer names its type. Tests only.
+
+- **STRING tests read every evidence score, the limit clamp and the refusals whole (#96).** New
+  `tests/test_string_db_edges.py`: all four channel scores relayed; `limit` clamped to 1..500 on the wire; a non-string
+  partner id named with its type and the query's accession; the no-partners message naming what was sent; a wheat locus
+  resolved through UniProt in wheat while a wheat accession goes straight to STRING; and the invalid-identifier refusal
+  in STRING's name. Tests only.
+
+- **MaizeGDB tests read the table request, every refusal and every unreadable-table message whole (#96).** New
+  `tests/test_maizegdb_edges.py`: the TSV `Accept` header and 60 s timeout; status counts from one row of each status;
+  the outage named for the translation service; a bad line quoted to 80 characters with its line number, undecodable
+  bytes, a repeated source and an empty table; bad IDs refused with the whole reason in either direction; and
+  exactly 1000 IDs accepted. Tests only.
+
+- **Phytozome tests read the BioMart request, its progress notices and every error message whole (#96).** New
+  `tests/test_phytozome_edges.py`: the query posted as one `query` form field with a 30 s timeout, progress before and
+  after the POST and none on a cache hit; the outage and missing-endpoint messages; a `Query ERROR` relayed to 300
+  characters and a headerless body quoted to 120; the column-count error; other genes listed five then counted; and
+  the invalid-locus refusal in Phytozome's name. Tests only.
+
+- **Resource tests read the coverage matrix whole, the JSON rendering and two backends' status rows (#96).** New
+  `tests/test_resources_edges.py`: the coverage matrix rendered exactly for a fully filled and a fully empty organism
+  (em-dash gaps, Europe PMC's "None (no strip)"); JSON resources sorted with a two-space indent; and the UniProt ID
+  mapping and MaizeGDB rows live, ungated, at their base URLs. Tests only.
+
+- **Ensembl Plants tests read the refusals, limits and malformed-answer errors of every tool (#96).** New
+  `tests/test_ensembl_plants_edges.py`: the invalid-locus refusal in Ensembl Plants' name for each tool; region
+  query fields and one-base intervals; the `limit` bounds and truncation of paralogs, assembly and gene-tree members;
+  a malformed lookup, sequence, gene tree, homology or assembly answer named in its error; and sort and roll-up edges
+  (paralogues without identity, karyotype order, xrefs needing both a db and an id). Tests only.
+
+- **PlantCyc tests read each hop's request, the frame cache and the errors' endpoint names (#96).** New
+  `tests/test_plantcyc_edges.py`: every hop's URL, GET, `Accept: application/xml` and 30 s timeout, and the exact
+  BioVelo query; a second lookup reading all four frames from the cache; outages and unparseable XML naming the
+  xmlquery or getxml frame that failed; the not-found answer's zero counts; a gene frame with no `<Gene>`; and the
+  invalid-locus refusal in PlantCyc's name. Tests only.
+
+- **UniProt ID mapping tests read the job's refusals, request shape, polling and limits (#96).** New
+  `tests/test_uniprot_idmapping_edges.py`: exact refusal messages; each step's method, Accept header, 30 s timeout
+  and results parameters; the service and step named for a non-JSON, non-object or unreachable answer; a 303 with no
+  body, `NEW`, a 200 `FINISHED` and a `results` body read as job states; the 0.5 s to 3 s poll back-off and the
+  deadline at exactly the budget; the 500-id and 20-page limits; row-shape refusals quoted to 120 characters; and a
+  cache that keeps different ids and source databases apart. Tests only.
+
+- **Fixed: an unusable Ensembl canonical transcript is an outage, not an answer or a missing gene (#328).** A
+  `/lookup/id` record whose `canonical_transcript` is not a string id is now refused by the lookup's shape, asked for
+  once more and raised as `UpstreamUnavailableError`, and never stored. It was served: `ensembl_plants_lookup_locus`
+  answered outside its own output schema, and `ensembl_plants_get_sequence` reported a malformed one as
+  `NotFoundError: invalid locus`, an upstream fault read as the caller's missing gene. Every organism's live
+  transcript passes (probed 2026-12-06).
+
+- **Fixed: a KEGG `/get` answer that is not a pathway record is an error, not a nameless pathway; bridge errors carry
+  one tag (#335).** A `/get/path` body that does not open with `ENTRY` and hold a `NAME` row (a busy page, a truncated
+  record) is refused, asked for once more, listed in `errors[]` as an outage, and never stored; it was served as a
+  pathway named `""` with no error and cached for 24 h. The Ensembl bridge's errors read `KEGG bridge (Ensembl Plants
+  /xrefs): KEGG: …` instead of repeating `[NotFoundError]` (or `[UpstreamUnavailableError]`) inside the message.
+
+- **Fixed: capped id lists in error messages say how many they did not list (#331, #338 reviews).** Past five ids,
+  the MaizeGDB and UniProt ID-mapping bad-ID refusals, ID mapping's incomplete-answer error (both lists) and
+  g:Profiler's non-string refusal now end "and N more"; each cut the list at five with no sign that more were left
+  out, and the #326 test pinned the unmarked form.
+
+- **Fixed: the always-null `upstream_version` description no longer reads "response, — always null" (#334).** The
+  stray comma before the dash is gone from every backend whose field is always null; the stated form is unchanged.
+
+- **Fixed: a Phytozome answer with a malformed row is no longer cached (#330).** Every row's column count is now
+  checked before the BioMart body is stored. It was checked after, so the same "unexpected column count" error was
+  served from the cache for the whole TTL without asking BioMart again; a malformed row after the matching one was
+  not caught at all.
+
+- **Fixed: the open items of the #96 mutation pass.**
+  - `get_sequence` refuses a CDS, cDNA or genomic answer holding anything but IUPAC nucleotide letters; only a
+    protein was checked, so a protein served for a CDS was relayed as the CDS (all 36 live answers, 12 organisms ×
+    3 types, are ACGT).
+  - KEGG: an empty 200 from `/get/path` is an outage, retried once and not stored; it was read as KEGG's miss,
+    which is a 404 with an empty body (live).
+  - `maize_gene_model_translation`'s `upstream_version` description says the value is the table's Last-Modified
+    date, instead of "(MaizeGDB numbers no release)" beside "never that no release exists".
+  - Phytozome's header check loses a dead `rstrip("\r")`; a CRLF answer is tested.
+  - The batch lookup POST sends `json=` instead of raw bytes as `data=`, which httpx deprecates; pytest now fails
+    on that warning.
+
+- **`upstream_release` tests read what each fetcher names and states (#96).** Of the module's 89 surviving mutants,
+  78 are now killed (mutmut 3.8.1): every fetcher's `reason`, the endpoint named in its outage, non-JSON and
+  unusable-value errors, KEGG's 200-character quote and the GET method were unpinned. The 11 left are equivalent.
+
+- **`gene_report` tests read the "no data" note of a step that failed without a message (#96).** Of
+  `synthesis`'s 75 surviving mutants, the 2 that change output are now killed (mutmut 3.8.1); the 73 left are
+  equivalent: deleted keywords equal to `StepRow` defaults, `split` variants that cannot differ on a UniProt
+  accession, and guards for states the validator or the callers rule out.
+
+- **BLAST tests read its messages whole and its byte cap (#96).** Of the module's 33 surviving mutants, the ones
+  that change output are now killed (mutmut 3.8.1): every progress message, the still-waiting error, the outage
+  names of the two Get requests, the Put refusal's 200-character quote, a Get(Text) report served as HTML, an
+  indented header row, and a cap that splits a character. The rest are equivalent.
+
+- **HTTP transport tests read the bearer and body readers (#96).** The
+  bearer reader could return any non-empty filler for a Basic credential or
+  a missing header, the body reader could stop after a `more_body` chunk or
+  read past the last one, and a non-integer Content-Length could drop the
+  request with no response, all with the suite green. Now pinned directly,
+  each next to the case that must still pass. mutmut 3.8.1 over the module:
+  21 survivors to 16, all equivalent (header defaults an ASGI scope always
+  fills, `receive=None` to a Response that never reads it, defaults equal to
+  the value passed). Tests only.
+
+- **Server handlers are tested in-process (#96).** The resource, prompt and
+  stdio entry-point handlers were reached only by the opt-in stdio smoke test,
+  a subprocess that CI runs but the default suite and the mutation run do not,
+  so a `read_resource` that served nothing, a `get_prompt` that dropped its
+  arguments or a `_serve` that never started passed `pytest`. They now run
+  through an in-process client and memory streams. Also pinned: the depth
+  check past a scalar sibling, whole refusal messages for schema paths, the
+  omit switch and `batch_locus_call`, the organism, limit and cursor passed
+  on by `locus_go_annotations`, and the coverage sentence in full. mutmut
+  3.8.1 over `server`: 48 survivors to 15, of which 7 are `_coverage`, which
+  is run at import where mutmut cannot reach it (every one killed by
+  `mutate-run`), 7 equivalent and 1 an infinite-loop timeout. Tests only.
+
+- **Tests read the class methods the mutation passes skipped (#96).** The
+  local passes filtered by function names, which leave out methods, so 90
+  method mutants in `cache`, `quickgo`, `progress` and `_http` had never run.
+  Of their 13 survivors, 9 are now pinned: the QuickGO taxonName memo read
+  fresh, its age and wait text, and a second read after it expires; a
+  progress `Reporter`'s total and default step; the cache's `NEGATIVE` repr.
+  The 4 left are equivalent. Tests only.
+
+- **InterPro tests read the refusal texts, partial fragments and GO terms
+  (#96).** An off-API `next` link's 80-character quote, a non-string entry
+  type (let through as a count key by one mutant), the service named on a
+  non-JSON body, a fragment with a start but no end (kept as a location with
+  `end: null` by one mutant) and `go_terms` were unread; now pinned, each
+  refusal next to the readable page the same client is then answered.
+  mutmut 3.8.1 over the module: 27 survivors to 14, all equivalent. Also,
+  `test_now_iso_is_utc_second_precision_z` bounds the stamp by clock reads
+  taken before and after the call instead of a 5-second budget, which a
+  loaded host overran (7.8 s). Tests only.
+
+- **Europe PMC tests read the refusal texts, the paging end and the size
+  floor (#96).** A body with no `resultList` could surface as a bare
+  `AttributeError` text, an empty `nextCursorMark` could still yield a next
+  page, a size of 0 could ask for 2, and every refusal's wording (the
+  unreadable-body reasons with their 120-character quote, a flag that is
+  neither Y nor N, the backend named on an invalid locus) could change, all
+  with the suite green. Now pinned, each next to the readable page the same
+  client is then answered. mutmut 3.8.1 over the module: 27 survivors to 8,
+  all equivalent. Tests only.
+
+- **Ensembl variation tests read the 400 dialect and the VEP refusals
+  (#96).** Dropping the "not found" 400 pattern, which turns Ensembl's miss
+  into `NotFoundError`, and every word of the VEP refusals (empty arguments,
+  a path metacharacter in the region or the allele, the backend named) went
+  unnoticed. Now pinned, with the live answer for an unknown chromosome (400
+  "No slice found for location ZZ9", 2026-12-08) as the 400 that stays plain.
+  mutmut 3.8.1 over the module: 21 survivors to 8, all equivalent. Tests only.
+
+- **QuickGO tests read the last page, the rollup's skips and the stated
+  reasons (#96).** A last page flagged truncated (the page offset dropped or
+  divided), a rollup that stopped at the first row it could not place, a
+  made-up name for a term sent without one, `limit=1` asking for 2, and the
+  wording of the taxon-name fallback and of a non-list `results` refusal all
+  went unnoticed. Now pinned. mutmut 3.8.1 over the module's functions: 16
+  survivors to 8, all equivalent. Tests only.
+
+- **1001 Genomes tests read the refusals whole (#96).** Every word of the
+  non-Arabidopsis refusal (the backend, the organism, the supported list) and
+  of the malformed-AGI refusal went unnoticed; only the error types were
+  checked. Now pinned beside a successful lookup. mutmut 3.8.1 over the
+  module: 14 survivors to 5, all equivalent. Tests only.
+
+- **AlphaFold tests read the refusals whole (#96).** The type named in the
+  non-list payload refusal and the backend named in the malformed-locus
+  refusal went unnoticed; the old test matched only "unexpected payload".
+  Both pinned whole, each beside a successful lookup; the locus refusal is
+  also seen to come before UniProt is asked. mutmut 3.8.1 over the module:
+  13 survivors to 8, all equivalent. Tests only.
+
+- **The Planteome organism refusal is read whole (#96).** The organism named
+  in the refusal (`OrganismNotSupported.organism`) and every word of its text
+  went unnoticed: the test matched only "'planteome'". Now pinned for each
+  organism Planteome does not cover, beside a covered one that resolves.
+  mutmut 3.8.1: organisms 6 survivors to 5 (2 are timeouts, which the hang
+  itself catches, and 3 are in `compara_taxid_for`, which nothing calls);
+  pdbe's 6 are all equivalent. Tests only.
+
+- **#96 follow-ups: dead code, a stale docstring, five tests that could not
+  fail.** `organisms.compara_taxid_for` is removed: nothing has called it
+  since it was added (#130; `by_compara_taxid` carries the same rule). The
+  QuickGO rollup docstring says it dedupes on goId, which is what it does.
+  Two alphafold and three planteome tests now carry a positive control or
+  compare with a literal instead of the module constant they test, each seen
+  to fail on a mutant.
+
+- **A region or allele Ensembl VEP refuses is `NotFoundError` (#96
+  follow-up).** An unknown chromosome ("No slice found for location ZZ9"), a
+  bad allele ("Allele must be A,T,G,C or SO term [got: QQ]") and an end
+  before the start reached the caller as a plain HTTP 400 error, typed like
+  an upstream fault. They are the caller's input, now refused as the
+  region/allele metacharacter checks already refuse it, quoting Ensembl's
+  reason (bodies read live 2026-12-08). Any other 400 stays a plain error.
+
+- **A VEP region past its chromosome's end is refused, not answered with a
+  made-up consequence.** Ensembl VEP answered one base past TAIR10
+  chromosome 1 (`1:30427672`) with 200, reference `N` and an upstream-gene
+  variant of AT1G80980 (live, 2026-12-08). `vep_annotate` now reads the
+  region's length from Ensembl (`/info/assembly/{species}/{name}`, which
+  resolves synonyms such as `Chr1` as VEP does) and raises `NotFoundError`
+  naming the end and the length; the last base and an insertion after it are
+  answered. An allele that is the reference ("request for consequence of [C]
+  matches reference [C]") is `NotFoundError` too.
+
+- **The nightly mutation issue counts only survivors a test could catch (#96).**
+  `scripts/guardrails-equivalent-mutants.toml` lists 446 known-equivalent
+  mutants (456 of the 12-08 nightly's 608 survivors), each with the code fact
+  that makes it equivalent: a keyword that restates the callee's default, the
+  case of an HTTP header name or method, a cache key read and written by the
+  same expression. The nightly (synced from repo-template) drops them from the
+  count and lists them apart. Mutants called equivalent only because live
+  upstream data never sends the input that tells them apart stay counted.
+  No code change.
+
+- **Three inputs that were read as answers are refused (#96).** Each was a
+  surviving mutant that earlier triage had called equivalent.
+  - An edited paging cursor (a character added) is refused at every length.
+    It used to decode as the original when its length was a multiple of 4,
+    because the lenient base64 decoder drops characters outside its alphabet.
+  - A KEGG pathway record whose NAME row is not in KEGG's 12 columns is an
+    error. It used to be served as a pathway named "" and cached.
+  - A JASPAR matrix with a NaN, infinite or negative count, or a column
+    total past float range, has no consensus (`null`). It used to get one.
+  Tests also pin the service named in UniProt's and InterPro's non-JSON
+  errors and in AraGWAS's gene-search retry notice, and that a UniProt hit
+  for an accession its batch did not ask for answers nothing.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project

@@ -164,8 +164,11 @@ async def test_lookup_pathways_step2_failure_lands_in_errors(httpx_mock: HTTPXMo
         url="https://rest.kegg.jp/link/pathway/ath:AT1G01010",
         text="ath:AT1G01010\tpath:ath99999\n",
     )
+    # KEGG's miss is a 404 with an empty body (live, 2026-12-07); an empty 200
+    # is an outage, not this.
     httpx_mock.add_response(
         url="https://rest.kegg.jp/get/path:ath99999",
+        status_code=404,
         text="",
     )
     async with httpx.AsyncClient() as client:

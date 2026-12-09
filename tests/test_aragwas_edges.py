@@ -67,6 +67,29 @@ async def test_the_gene_search_asks_for_json_within_thirty_seconds(
 
 
 @pytest.mark.asyncio
+async def test_the_gene_search_names_itself_in_its_retry_notice(
+    httpx_mock: HTTPXMock, _no_sleep: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The search's own failures are swallowed, but its retries are announced
+    to the caller while the tool runs, under the search's name."""
+    notices: list[str] = []
+
+    async def _notify(text: str) -> None:
+        notices.append(text)
+
+    monkeypatch.setattr(_http.progress, "notify", _notify)
+    httpx_mock.add_response(url=_UNKNOWN, status_code=500, text="Server Error", is_reusable=True)
+    httpx_mock.add_response(url=_SEARCH, status_code=503)
+    httpx_mock.add_response(url=_SEARCH, json=[])
+    async with httpx.AsyncClient() as client:
+        # Positive control: the retried search still answers, so it is a miss.
+        with pytest.raises(NotFoundError):
+            await aragwas.lookup_locus(client, "AT1G99990")
+    search = [n for n in notices if "503" in n]
+    assert search == ["AraGWAS gene search: HTTP 503, retrying in 1.0s (attempt 2/3)"], notices
+
+
+@pytest.mark.asyncio
 async def test_a_gene_search_that_is_not_a_list_cannot_say_so_the_outage_stands(
     httpx_mock: HTTPXMock, _no_sleep: None
 ) -> None:

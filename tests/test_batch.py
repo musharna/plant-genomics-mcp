@@ -620,9 +620,9 @@ async def test_batch_ensembl_post_is_the_documented_request(httpx_mock: HTTPXMoc
     assert req is not None
     assert req.headers["accept"] == "application/json"
     assert req.headers["content-type"] == "application/json"
+    # httpx's json= writes compact JSON; Ensembl reads it (live POST, 2026-12-07).
     assert req.read() == (
-        b'{"ids": ["AT1G01010", "AT1G01020", "AT1G01030"], '
-        b'"species": "arabidopsis_thaliana", "expand": 0}'
+        b'{"ids":["AT1G01010","AT1G01020","AT1G01030"],"species":"arabidopsis_thaliana","expand":0}'
     )
     assert req.extensions["timeout"]["read"] == ensembl_plants.DEFAULT_TIMEOUT
     assert env["tool"] == "ensembl_plants_lookup_locus" and env["count"] == 3
@@ -828,7 +828,10 @@ def test_both_forms_state_the_organisms_the_registry_covers(tools: tuple, field:
     assert len(covered) > 1  # positive control: a real list, not one default
     by_name = {t.name: t for t in server.TOOLS}
     for name in tools:
-        assert f"Covers: {', '.join(covered)}." in (by_name[name].description or ""), name
+        assert (
+            f"Covers: {', '.join(covered)}. Any other organism raises OrganismNotSupported "
+            "before any request (both the single and batch forms)."
+        ) in (by_name[name].description or ""), name
 
 
 # ---------- audit 2026-09-22 H2: the batch lookup sends the single form's wire id ----------
@@ -894,7 +897,7 @@ async def test_batch_lookup_unprefixed_assembly_is_unchanged(httpx_mock: HTTPXMo
     req = httpx_mock.get_request(url=url, method="POST")
     # The shared projection validates too: a locus the single tool refuses is
     # refused per locus and never sent, while its neighbour still resolves.
-    assert req is not None and b'"ids": ["AT1G01010"]' in req.read()
+    assert req is not None and b'"ids":["AT1G01010"]' in req.read()
     assert set(env["results"]) == {"AT1G01010"}
     assert env["errors"]["bad/id"].startswith("[NotFoundError] Ensembl Plants: invalid locus")
 

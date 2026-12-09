@@ -134,15 +134,29 @@ _CASES: dict[str, tuple[str, dict[str, Any], str, Any, str, Any]] = {
 }
 
 
-def _upstream(fragment: str, bodies: list[Any], asked: list[str]) -> Any:
+# Endpoints a tool asks before the one under test, with the live answer they
+# get: vep_annotate reads the region's length first (chromosome 1, TAIR10,
+# 2026-12-08).
+_BEFORE: dict[str, tuple[str, Any]] = {
+    "vep_annotate": ("/info/assembly/arabidopsis_thaliana/1", {"length": 30427671}),
+}
+
+
+def _upstream(fragment: str, bodies: list[Any], asked: list[str], tool: str | None = None) -> Any:
+    before = _BEFORE.get(tool or "")
+
     async def upstream(client: Any, method: str, url: str, **kw: Any) -> httpx.Response:
-        # Only the endpoint under test may be asked; anything else is a call
-        # this test did not plan for, not a body to invent.
-        assert fragment in url, url
-        asked.append(url)
+        body = bodies[0]
+        if before is not None and url.endswith(before[0]):
+            body = before[1]
+        else:
+            # Only the endpoint under test may be asked; anything else is a
+            # call this test did not plan for, not a body to invent.
+            assert fragment in url, url
+            asked.append(url)
         return httpx.Response(
             200,
-            content=json.dumps(bodies[0]).encode(),
+            content=json.dumps(body).encode(),
             headers={"content-type": "application/json"},
             request=httpx.Request(method, url),
         )
@@ -165,7 +179,7 @@ async def test_a_row_that_is_not_an_object_is_a_typed_error(
     tool, args, fragment, bad, message, good = _CASES[case]
     bodies: list[Any] = [bad]
     asked: list[str] = []
-    monkeypatch.setattr(_http, "request_with_retry", _upstream(fragment, bodies, asked))
+    monkeypatch.setattr(_http, "request_with_retry", _upstream(fragment, bodies, asked, tool))
     with pytest.raises(UpstreamUnavailableError) as err:
         await server._dispatch(tool, dict(args))
     assert str(err.value) == message
@@ -201,7 +215,9 @@ async def test_an_empty_answer_is_still_not_found_or_empty(
 ) -> None:
     """The check is on rows, not on count: an empty list keeps its meaning."""
     asked: list[str] = []
-    monkeypatch.setattr(_http, "request_with_retry", _upstream("/vep/", [[]], asked))
+    monkeypatch.setattr(
+        _http, "request_with_retry", _upstream("/vep/", [[]], asked, "vep_annotate")
+    )
     vep = await server._dispatch("vep_annotate", {"region": "1:3767-3767:1", "allele": "G"})
     assert vep["found"] is False
     monkeypatch.setattr(_http, "request_with_retry", _upstream("/overlap/region/", [[]], asked))

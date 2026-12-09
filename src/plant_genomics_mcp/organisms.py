@@ -512,12 +512,6 @@ def planteome_id_form_for(query: str | int) -> str:
     return record.planteome_id_form
 
 
-def compara_taxid_for(query: str | int) -> int:
-    """The taxid Ensembl Compara gene trees tag this organism's leaves with."""
-    record = resolve(query)
-    return record.compara_taxid or record.ncbi_taxid
-
-
 def by_compara_taxid(taxid: int) -> OrganismRecord | None:
     """The organism whose Compara leaves carry ``taxid``, or None if unlisted.
 

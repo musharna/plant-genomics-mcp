@@ -43,6 +43,9 @@ MAX_RETRIES = 3
 #
 # Defined here and imported by the other Ensembl-backed modules so there is one
 # definition to keep correct rather than three copies drifting apart.
+# ensembl_variation extends it (its ``NOT_FOUND_400_RE`` is this pattern plus
+# the three 400s VEP answers unreadable input with); a change to this pattern's
+# string reaches it, a change to its flags does not.
 NOT_FOUND_400_RE = re.compile(r"\bnot found\b", re.IGNORECASE)
 
 # Per-module response cache. See plant_genomics_mcp.cache for env knobs.
@@ -98,7 +101,32 @@ def _lookup_shape(value: object) -> dict[str, Any]:
     for key in ("id", "species"):
         if not isinstance(record.get(key), str):
             raise _http.UnreadableBody(f"no string {key!r} in {str(record)[:120]}")
+    # A canonical transcript, when named, is an id: the tool's schema says a
+    # string, and ``get_sequence`` splices it into a path. A non-string one was
+    # served outside that schema, and a malformed one reached the path check
+    # and read as the user's "invalid locus" (#328).
+    transcript = record.get("canonical_transcript")
+    if transcript is not None and not _spliceable(transcript):
+        raise _http.UnreadableBody(f"canonical_transcript is {transcript!r}, not an id")
     return record
+
+
+def _spliceable(transcript: object) -> bool:
+    """Whether ``get_sequence`` can splice ``transcript`` into a path.
+
+    Asked of the splice point's own check: a copy of part of that check,
+    LOCUS_RE alone, let ``"."`` and ``".."`` through to the user-input error
+    (#336 review). ``project_lookup`` may drop a trailing version dot first;
+    that changes no answer here, since ``.`` is in LOCUS_RE and is not the
+    alphanumeric the check needs.
+    """
+    if not isinstance(transcript, str):
+        return False
+    try:
+        validators.assert_valid_locus(transcript, backend="Ensembl Plants")
+    except NotFoundError:
+        return False
+    return True
 
 
 def project_lookup(raw: dict[str, Any]) -> dict[str, Any]:
@@ -271,6 +299,25 @@ def _protein_shape(raw: object) -> dict[str, Any]:
     return body
 
 
+# Anything but an IUPAC nucleotide letter (gaps' N, ambiguity codes; any case).
+_NOT_NUCLEOTIDE = re.compile(r"[^ACGTUNRYKMSWBDHV]", re.IGNORECASE)
+
+
+def _nucleotide_shape(raw: object) -> dict[str, Any]:
+    """A CDS, cDNA or genomic answer is written in nucleotide letters: all 36
+    live answers, 12 organisms x 3 types, are ACGT (2026-12-07). Only its being
+    a non-empty string was checked, so a protein served for a CDS, the
+    incident ``_protein_shape`` is for in the other molecule, was the answer."""
+    body = _sequence_shape(raw)
+    seq: str = body["seq"]
+    if bad := _NOT_NUCLEOTIDE.search(seq):
+        raise _http.UnreadableBody(
+            f"{body.get('id')!r} has {bad.group()!r} at position {bad.start() + 1} of "
+            f"{len(seq)}, not a nucleotide letter"
+        )
+    return body
+
+
 async def get_sequence(
     client: httpx.AsyncClient,
     locus: str,
@@ -295,7 +342,7 @@ async def get_sequence(
     if seq_type != "genomic":
         wire = await _product_id(client, locus, organism)
     params: dict[str, Any] = {"species": slug, "type": seq_type}
-    shape = _protein_shape if seq_type == "protein" else _sequence_shape
+    shape = _protein_shape if seq_type == "protein" else _nucleotide_shape
     raw = await _get(client, f"/sequence/id/{wire}", params=params, shape=shape)
     seq = raw.get("seq") or ""
     return {

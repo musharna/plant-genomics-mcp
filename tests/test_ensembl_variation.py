@@ -4,7 +4,8 @@ Two tiers:
   1. Unit tests with mocked HTTP via pytest-httpx. ``locus_variants`` resolves
      coordinates through ``ensembl_plants.lookup_locus`` — monkeypatched to a
      fixed gene span so each case exercises only this module's overlap logic.
-     ``vep_annotate`` hits only the ``/vep`` endpoint, mocked directly.
+     ``vep_annotate`` asks ``/info/assembly`` for the region's length, then
+     ``/vep``; both are mocked directly.
   2. Live integration tests gated by PLANT_GENOMICS_MCP_LIVE=1.
 """
 
@@ -68,6 +69,17 @@ _VEP = [
 
 _OVERLAP_URL = f"{ensembl_variation.BASE_URL}/overlap/region/{_SLUG}/1:100-500?feature=variation"
 _VEP_URL = f"{ensembl_variation.BASE_URL}/vep/{_SLUG}/region/1:300-300:1/C"
+
+# Chromosome 1's /info/assembly answer, verbatim (live, 2026-12-08).
+_CHR1 = {
+    "assembly_name": "TAIR10",
+    "is_circular": 0,
+    "length": 30427671,
+    "assembly_exception_type": "REF",
+    "coordinate_system": "chromosome",
+    "is_chromosome": 1,
+}
+_CHR1_URL = f"{ensembl_variation.BASE_URL}/info/assembly/{_SLUG}/1"
 
 
 def _fake_lookup(gene: dict | None, calls: list[tuple[object, ...]] | None = None):
@@ -172,6 +184,7 @@ async def test_locus_variants_unresolvable_propagates(monkeypatch: pytest.Monkey
 
 @pytest.mark.asyncio
 async def test_vep_annotate_full(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(url=_CHR1_URL, json=_CHR1)
     httpx_mock.add_response(url=_VEP_URL, json=_VEP)
     async with httpx.AsyncClient() as client:
         r = await ensembl_variation.vep_annotate(client, "1:300-300:1", "C", "arabidopsis")
@@ -188,6 +201,7 @@ async def test_vep_annotate_full(httpx_mock: HTTPXMock) -> None:
 
 @pytest.mark.asyncio
 async def test_vep_annotate_empty_is_not_found(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(url=_CHR1_URL, json=_CHR1)
     httpx_mock.add_response(url=_VEP_URL, json=[])
     async with httpx.AsyncClient() as client:
         r = await ensembl_variation.vep_annotate(client, "1:300-300:1", "C", "arabidopsis")
@@ -200,6 +214,7 @@ async def test_vep_annotate_empty_is_not_found(httpx_mock: HTTPXMock) -> None:
 async def test_vep_annotate_malformed_raises(httpx_mock: HTTPXMock) -> None:
     """Positive control, same request and cache: the well-formed answer that
     follows the two refused ones is served, so neither was stored."""
+    httpx_mock.add_response(url=_CHR1_URL, json=_CHR1)
     httpx_mock.add_response(url=_VEP_URL, json={"unexpected": "object"})
     httpx_mock.add_response(url=_VEP_URL, json={"unexpected": "object"})
     httpx_mock.add_response(url=_VEP_URL, json=_VEP)
@@ -244,6 +259,29 @@ async def test_live_rice_locus_variants() -> None:
     assert r["variant_count"] >= 0
     if r["variants"]:
         assert "id" in r["variants"][0]
+
+
+@live_only
+@pytest.mark.asyncio
+async def test_live_a_region_past_the_chromosome_end_is_refused() -> None:
+    """VEP answers one base past chromosome 1's end with reference N and a
+    made-up consequence; the length Ensembl states refuses it first. The last
+    base, an insertion after it, and the synonym Chr1 are answered."""
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(NotFoundError) as past:
+            await ensembl_variation.vep_annotate(client, "1:30427672-30427672:1", "C")
+        last = await ensembl_variation.vep_annotate(client, "1:30427671-30427671:1", "C")
+        after = await ensembl_variation.vep_annotate(client, "1:30427672-30427671:1", "C")
+        with pytest.raises(NotFoundError, match="past the end of 'Chr1'"):
+            await ensembl_variation.vep_annotate(client, "Chr1:30427680-30427680:1", "C")
+        # Two numbers are start and end: VEP refuses this as end 1.
+        with pytest.raises(NotFoundError, match="End coord"):
+            await ensembl_variation.vep_annotate(client, "1:30427672:1", "C")
+    assert str(past.value) == (
+        "[NotFoundError] Ensembl VEP: region '1:30427672-30427672:1' ends at 30427672, "
+        "past the end of '1' (30427671 bp)"
+    )
+    assert last["found"] is True and after["found"] is True
 
 
 @live_only
@@ -432,13 +470,14 @@ async def test_a_live_variant_row_is_answered_whole(
 @pytest.mark.asyncio
 async def test_a_live_vep_answer_is_answered_whole(httpx_mock: HTTPXMock) -> None:
     # match_headers: a request without the JSON Accept header gets no response.
-    httpx_mock.add_response(
-        url=_LIVE_VEP_URL, match_headers={"Accept": "application/json"}, json=_LIVE_VEP
-    )
+    json_only = {"Accept": "application/json"}
+    httpx_mock.add_response(url=_CHR1_URL, match_headers=json_only, json=_CHR1)
+    httpx_mock.add_response(url=_LIVE_VEP_URL, match_headers=json_only, json=_LIVE_VEP)
     async with httpx.AsyncClient() as client:
         r = await ensembl_variation.vep_annotate(client, "1:3767-3767:1", "G")
     assert r == _LIVE_VEP_ANSWER
-    (request,) = httpx_mock.get_requests()
+    length_asked, request = httpx_mock.get_requests()
+    assert str(length_asked.url) == _CHR1_URL
     assert request.extensions["timeout"]["read"] == ensembl_variation.DEFAULT_TIMEOUT
     # The fixture can fail: every entry field is filled, and every consequence
     # field Ensembl sends for plants is filled in at least one row.

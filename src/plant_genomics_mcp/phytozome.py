@@ -138,11 +138,20 @@ async def _post(client: httpx.AsyncClient, xml_payload: str) -> str:
         raise PlantGenomicsError(f"Phytozome: {text.strip()[:300]}")
     # A zero-row match is the header line alone (live, 2026-09-28). A body that
     # does not open with it is not an answer: ``{}`` was read as "not found".
-    if text.strip() and text.splitlines()[0].rstrip("\r") != _HEADER:
+    # ``splitlines`` already drops a CRLF line's ``\r``.
+    if text.strip() and text.splitlines()[0] != _HEADER:
         raise UpstreamUnavailableError(
             f"Phytozome BioMart answered without its header line ({text[:120]!r}); "
             "this is not a missing locus"
         )
+    # Every row is held to the header's width before the body is stored: read
+    # after the store, a malformed row was served back as the same failure for
+    # the whole TTL without asking again (#330).
+    for line in text.splitlines()[1:]:
+        if line.strip() and len(values := line.split("\t")) != len(_FIELDS):
+            raise PlantGenomicsError(
+                f"Phytozome: unexpected column count {len(values)} (expected {len(_FIELDS)}): {line!r}"
+            )
     _CACHE.set(key, text)
     await progress.notify("Phytozome BioMart: query complete")
     return text
@@ -191,14 +200,10 @@ async def lookup_locus(
     # name IS the locus asked for: the first row was returned unchecked, so a
     # filter that matched another gene would have answered for it. Live, every
     # probe's gene name equals the query in all 12 organisms (2026-05-21).
+    # Every row's width was checked in ``_post`` before the body was stored.
     other_genes: list[str] = []
     for line in lines[1:]:
-        values = line.split("\t")
-        if len(values) != len(_FIELDS):
-            raise PlantGenomicsError(
-                f"Phytozome: unexpected column count {len(values)} (expected {len(_FIELDS)}): {line!r}"
-            )
-        row = dict(zip(_FIELDS, values, strict=True))
+        row = dict(zip(_FIELDS, line.split("\t"), strict=True))
         if row["gene_name"].casefold() == locus.casefold():
             return row
         other_genes.append(row["gene_name"])

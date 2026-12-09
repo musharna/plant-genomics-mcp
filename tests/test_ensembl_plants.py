@@ -422,6 +422,40 @@ async def test_a_protein_with_a_stop_symbol_is_not_an_answer(httpx_mock: HTTPXMo
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("seq_type", ["cds", "cdna", "genomic"])
+async def test_a_nucleotide_answer_holds_only_nucleotide_letters(
+    httpx_mock: HTTPXMock, seq_type: str
+) -> None:
+    """A protein served for a CDS (``MEDQ…``, the incident the stop-symbol check
+    is for, in the other molecule) was relayed as the CDS; a nucleotide answer
+    was checked for nothing but being a non-empty string (#328 mutant 38).
+    Every one of 36 live answers, 12 organisms x 3 types, is ACGT (2026-12-07)."""
+    if seq_type != "genomic":  # a gene's span needs no transcript lookup
+        httpx_mock.add_response(
+            url=_AT_LOOKUP.format("AT1G01010"), json=_gene("AT1G01010", "AT1G01010.1")
+        )
+    url = (
+        "https://rest.ensembl.org/sequence/id/AT1G01010?species=arabidopsis_thaliana&type=genomic"
+        if seq_type == "genomic"
+        else _AT1G01010_PROTEIN_URL.replace("type=protein", f"type={seq_type}")
+    )
+    for _ in range(2):
+        httpx_mock.add_response(url=url, json={"id": "AT1G01010.1", "seq": _REAL})
+    # Positive control: IUPAC codes (an assembly gap's N, an ambiguity's R)
+    # are nucleotide letters, in either case.
+    good = "ATGGAGGATCAANNNNRacgt"
+    httpx_mock.add_response(url=url, json={"id": "AT1G01010.1", "seq": good})
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as err:
+            await ensembl_plants.get_sequence(client, "AT1G01010", seq_type=seq_type)
+        result = await ensembl_plants.get_sequence(client, "AT1G01010", seq_type=seq_type)
+    assert f"'AT1G01010.1' has 'E' at position 2 of {len(_REAL)}, not a nucleotide letter" in str(
+        err.value
+    )
+    assert result["sequence"] == good
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("seq_type", ["protein", "cds"])
 async def test_an_empty_or_non_string_seq_is_not_an_answer(
     httpx_mock: HTTPXMock, seq_type: str
@@ -473,16 +507,19 @@ async def test_get_sequence_of_a_multi_transcript_gene_is_its_canonical_product(
     httpx_mock.add_response(
         url=_AT_LOOKUP.format("AT2G33860"), json=_gene("AT2G33860", "AT2G33860.1")
     )
+    # Each type in its own molecule's letters: a nucleotide answer is refused
+    # anything else.
+    seq = "MGGLIDLNV" if seq_type == "protein" else "ATGGGTGGTCTT"
     httpx_mock.add_response(
         url=(
             "https://rest.ensembl.org/sequence/id/AT2G33860.1"
             f"?species=arabidopsis_thaliana&type={seq_type}"
         ),
-        json={"id": "AT2G33860.1", "query": "AT2G33860.1", "molecule": "x", "seq": "MGGLIDLNV"},
+        json={"id": "AT2G33860.1", "query": "AT2G33860.1", "molecule": "x", "seq": seq},
     )
     async with httpx.AsyncClient() as client:
         result = await ensembl_plants.get_sequence(client, "AT2G33860", seq_type=seq_type)
-    assert result["sequence"] == "MGGLIDLNV"
+    assert result["sequence"] == seq
     assert result["ensembl_id"] == "AT2G33860.1"
     assert result["locus"] == "AT2G33860"
 
@@ -1080,7 +1117,7 @@ async def test_ensembls_spelling_of_a_tomato_id_is_not_prefixed_again(
     assert env["errors"] == {}
     assert env["results"] == {"Solyc04g011850.1": bare, _TOMATO_ID: bare}
     post = httpx_mock.get_request(url=f"{base}/lookup/id", method="POST")
-    assert post is not None and b'"ids": ["gene-Solyc04g011850.1"]' in post.read()
+    assert post is not None and b'"ids":["gene-Solyc04g011850.1"]' in post.read()
     # One wire id: every lookup after the first came from the cache.
     assert len(httpx_mock.get_requests(url=lookup)) == 1
     # An organism with no prefix sends every id as given.

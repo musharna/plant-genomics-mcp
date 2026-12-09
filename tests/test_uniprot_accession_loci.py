@@ -261,6 +261,22 @@ async def test_more_accessions_than_a_batch_take_one_query_per_batch(
 
 
 @pytest.mark.asyncio
+async def test_a_hit_for_an_accession_its_batch_did_not_ask_for_is_not_an_answer(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first batch's answer also carries Q5VRM7, which only the second
+    batch asks for, and the second batch's answer has no Q5VRM7: it is absent,
+    not filled in from the first batch."""
+    monkeypatch.setattr(uniprot, "ACCESSION_LOCI_BATCH", 1)
+    httpx_mock.add_response(url=SEARCH, json=LIVE_BODY)
+    httpx_mock.add_response(url=SEARCH, json={"results": []})
+    async with httpx.AsyncClient() as client:
+        out = await uniprot.accession_loci(client, ["Q5MK24", "Q5VRM7"])
+    # Positive control: the asked-for hit in the same answer is read.
+    assert out == {"Q5MK24": ["AT1G01020"]}
+
+
+@pytest.mark.asyncio
 async def test_a_value_that_is_not_an_accession_is_refused_unsent(httpx_mock: HTTPXMock) -> None:
     async with httpx.AsyncClient() as client:
         with pytest.raises(InvalidArguments, match="not a UniProt accession"):
@@ -284,6 +300,23 @@ async def test_a_versioned_accession_is_asked_bare_and_answered_as_passed(
     assert out == {"Q5MK24.2": ["AT1G01020"], "Q5VRM7": ["Os06g0110000"]}
     (req,) = httpx_mock.get_requests()
     assert req.url.params["query"] == "accession:Q5MK24 OR accession:Q5VRM7"
+
+
+@pytest.mark.asyncio
+async def test_an_answer_that_is_not_json_names_the_search(httpx_mock: HTTPXMock) -> None:
+    """The retry layer passes a 200 that is not HTML, so it reaches the JSON
+    read, whose error names this search."""
+    httpx_mock.add_response(url=SEARCH, text="Service busy")
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as err:
+            await uniprot.accession_loci(client, ["Q5MK24"])
+    assert str(err.value) == (
+        "[UpstreamUnavailableError] UniProt search (accession loci) returned non-JSON: Service busy"
+    )
+    # Positive control: a JSON answer on the same path is read.
+    httpx_mock.add_response(url=SEARCH, json=LIVE_BODY)
+    async with httpx.AsyncClient() as client:
+        assert await uniprot.accession_loci(client, ["Q5MK24"]) == {"Q5MK24": ["AT1G01020"]}
 
 
 @pytest.mark.asyncio

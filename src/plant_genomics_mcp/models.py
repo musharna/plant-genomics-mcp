@@ -48,11 +48,13 @@ def upstream_version_field(
     """
     if stated_by is None and current_release is None:
         raise TypeError(f"{source}: a field that is always null must name its upstream_release")
+    # Each form carries its own lead-in: a shared ", " before the always-null
+    # form's dash read "response, — always null" (#334).
     how = (
-        f"as stated by {stated_by}"
+        f", as stated by {stated_by}"
         if stated_by
         else (
-            "— always null today: this backend states no release on its responses; "
+            " — always null today: this backend states no release on its responses; "
             f"upstream_release(backend='{current_release}') reports the release its own "
             "endpoint calls current at query time, or why there is none"
         )
@@ -60,7 +62,7 @@ def upstream_version_field(
     return Field(
         default=None,
         description=(
-            f"{source} release that produced THIS response, {how}. null means "
+            f"{source} release that produced THIS response{how}. null means "
             f"{source} did not state one — never that no release exists, and never "
             "inferred from a separate metadata call, which can describe a different "
             "release than the one that answered."
@@ -1943,7 +1945,8 @@ class MaizeGeneTranslation(BaseModel):
     results: list[MaizeTranslationRow]
     source: MaizeTranslationSource
     upstream_version: str | None = upstream_version_field(
-        "MaizeGDB", "the table's Last-Modified header (MaizeGDB numbers no release)"
+        "MaizeGDB",
+        "the table's Last-Modified header, a date: MaizeGDB gives the table no release number",
     )
 
 

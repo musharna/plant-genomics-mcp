@@ -43,6 +43,7 @@ Endpoints (free, no key):
 from __future__ import annotations
 
 import asyncio
+import math
 import re
 from collections.abc import Callable
 from typing import Any, TypeVar
@@ -140,6 +141,9 @@ def _consensus(pfm: Any) -> str | None:
     for i in range(width):
         counts = {b: rows[b][i] for b in "ACGT"}
         total = sum(counts.values())
+        # float() reads "nan" and "inf" and JSON's NaN/Infinity: no count.
+        if any(c < 0 for c in counts.values()) or not math.isfinite(total):
+            return None
         if total <= 0:
             out.append("N")
             continue

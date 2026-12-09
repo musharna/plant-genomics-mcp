@@ -146,13 +146,53 @@ def _list_shape(value: object) -> str:
     return text
 
 
-async def _get(client: httpx.AsyncClient, path: str, shape: Callable[[object], str] = _text) -> str:
+# An empty 200 from an endpoint whose miss is a 404: not that miss, and not text.
+_EMPTY_200 = object()
+
+
+def _path_shape(value: object) -> str:
+    """An empty body (KEGG's miss, a 404) or a pathway record: ENTRY, then a NAME.
+
+    Any other text was parsed as a record with no rows, served as a pathway
+    named "" with no error, and stored for the whole TTL (#335). The name is
+    read by ``_parse_pathway_record`` itself, so a NAME row it cannot read
+    (not in KEGG's 12 columns) is refused here rather than served as "".
+    """
+    if value is _EMPTY_200:
+        raise _http.UnreadableBody("an empty 200; KEGG's miss is a 404")
+    text = _text(value)
+    # Past leading blank lines, as ``_list_shape`` reads (#340 review). The
+    # record is parsed here and again by ``_one``: the shape returns the text,
+    # which is what ``cached_get`` stores and ``_one`` tests for emptiness.
+    if text.strip() and not (
+        text.lstrip().startswith("ENTRY") and _parse_pathway_record(text)["name"]
+    ):
+        raise _http.UnreadableBody(f"not a /get pathway record: {text[:80]!r}")
+    return text
+
+
+async def _get(
+    client: httpx.AsyncClient,
+    path: str,
+    shape: Callable[[object], str] = _text,
+    *,
+    miss_is_404_only: bool = False,
+) -> str:
     """GET a KEGG endpoint with retry. Returns response body as text.
 
     KEGG returns text/plain (TSV-like for /link, multi-record for /get).
     KEGG also returns 404 with an empty body for unknown IDs; we treat
     that as "no record" and return "" rather than raising NotFoundError.
+    ``miss_is_404_only`` hands ``shape`` an empty 200 as ``_EMPTY_200``, for an
+    endpoint whose only miss is that 404 (``/get``; ``/link`` answers 200).
     """
+
+    def parse(r: object) -> object:
+        if isinstance(r, str):  # the 404 sentinel
+            return r
+        text = r.text if isinstance(r, httpx.Response) else r
+        return _EMPTY_200 if miss_is_404_only and not str(text).strip() else text
+
     return await _http.cached_get(
         client,
         _CACHE,
@@ -160,7 +200,7 @@ async def _get(client: httpx.AsyncClient, path: str, shape: Callable[[object], s
         service=f"KEGG {path}",
         timeout=DEFAULT_TIMEOUT,
         max_retries=MAX_RETRIES,
-        parse=lambda r: r if isinstance(r, str) else r.text,
+        parse=parse,
         not_found_returns="",
         not_found_404_pattern=NO_RECORD_404_RE,
         shape=shape,
@@ -258,12 +298,14 @@ async def lookup_pathways(
             # would TypeError on a positional re-raise. Those two are pre-empted by
             # kegg_org_code_for() above, but the narrow `except` documents the
             # contract instead of relying on call-order luck.
-            raise type(e)(f"KEGG bridge (Ensembl Plants /xrefs): {e}") from e
+            # args[0], not str(e): str() carries the [ClassName] tag, which the
+            # re-raise adds again (#335).
+            raise type(e)(f"KEGG bridge (Ensembl Plants /xrefs): {e.args[0]}") from e
         except UpstreamUnavailableError as e:
             # Its status (a 403 refusal, 500s past the retries) is not in the
             # message, so a rebuild from the message alone dropped it.
             raise UpstreamUnavailableError(
-                f"KEGG bridge (Ensembl Plants /xrefs): {e}", status=e.status
+                f"KEGG bridge (Ensembl Plants /xrefs): {e.args[0]}", status=e.status
             ) from e
         gene_id = f"{org_code}:{entrez_gene_id}"
     body = await _get(client, f"/link/pathway/{gene_id}", _link_shape)
@@ -284,7 +326,7 @@ async def lookup_pathways(
 
     async def _one(pid: str) -> tuple[str, dict[str, str] | str]:
         try:
-            record = await _get(client, f"/get/path:{pid}")
+            record = await _get(client, f"/get/path:{pid}", _path_shape, miss_is_404_only=True)
         except PlantGenomicsError as e:
             return pid, str(e)
         if not record.strip():
