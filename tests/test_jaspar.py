@@ -106,11 +106,20 @@ def test_consensus_shapes(pfm: dict, expected: str) -> None:
         {"A": ["x"], "C": [1], "G": [1], "T": [1]},  # non-numeric entry
         {"A": [], "C": [], "G": [], "T": []},  # zero width
         {"A": [1, 1], "C": [1], "G": [1], "T": [1]},  # ragged rows
+        # Counts float() reads but no count can be: json.loads gives NaN and
+        # Infinity, and float() takes "nan" and "inf" (#96 equivalents review).
+        {"A": [float("nan")], "C": [1], "G": [1], "T": [1]},
+        {"A": ["nan"], "C": [1], "G": [1], "T": [1]},
+        {"A": ["inf"], "C": [1], "G": [1], "T": [1]},
+        {"A": [-1], "C": [3], "G": [0], "T": [0]},
+        {"A": [1e308], "C": [1e308], "G": [0], "T": [0]},  # a column total past float range
     ],
 )
 def test_consensus_malformed_returns_none(pfm: object) -> None:
     """A missing consensus beats a wrong one — malformed input yields None."""
     assert jaspar._consensus(pfm) is None
+    # Positive control: a well-formed one-column matrix is read.
+    assert jaspar._consensus({"A": [1], "C": [1], "G": [0], "T": [0]}) == "M"
 
 
 # ---------- _project ----------

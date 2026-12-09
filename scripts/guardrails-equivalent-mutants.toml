@@ -3540,3 +3540,43 @@ diff = '''
 +    key = cache.make_key("POST", BASE_URL, "/run", {"from": from_db, "ids": "XX,XX".join(queries)})
 '''
 why = "the same key expression both reads and writes the module cache and still keys on from_db and the ids (ids contain no comma, so the join stays injective), so keys stay unique (#326)"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__consensus"
+diff = '''
+-        top = max(counts.values())
++        top = None
+'''
+why = "with every count finite and non-negative and the total positive (checked above), the top count is at least a quarter of the total, since the float sum of four counts each at most top cannot round past 4*top; so the threshold alone selects the top base"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__consensus"
+diff = '''
+-        out.append(_IUPAC.get("".join(selected), "N"))
++        out.append(_IUPAC.get("".join(selected), None))
+'''
+why = "the selection is never empty (the top base passes the threshold, see _consensus's finiteness check) and _IUPAC holds all 15 non-empty subsets, so the default is never read"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__consensus"
+diff = '''
+-        out.append(_IUPAC.get("".join(selected), "N"))
++        out.append(_IUPAC.get("".join(selected), ))
+'''
+why = "the selection is never empty (the top base passes the threshold, see _consensus's finiteness check) and _IUPAC holds all 15 non-empty subsets, so the default is never read"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__consensus"
+diff = '''
+-        out.append(_IUPAC.get("".join(selected), "N"))
++        out.append(_IUPAC.get("".join(selected), "XXNXX"))
+'''
+why = "the selection is never empty (the top base passes the threshold, see _consensus's finiteness check) and _IUPAC holds all 15 non-empty subsets, so the default is never read"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__consensus"
+diff = '''
+-        out.append(_IUPAC.get("".join(selected), "N"))
++        out.append(_IUPAC.get("".join(selected), "n"))
+'''
+why = "the selection is never empty (the top base passes the threshold, see _consensus's finiteness check) and _IUPAC holds all 15 non-empty subsets, so the default is never read"
