@@ -148,20 +148,23 @@ def _list_shape(value: object) -> str:
 
 # An empty 200 from an endpoint whose miss is a 404: not that miss, and not text.
 _EMPTY_200 = object()
-_NAME_ROW = re.compile(r"^NAME\s", re.MULTILINE)
 
 
 def _path_shape(value: object) -> str:
-    """An empty body (KEGG's miss, a 404) or a pathway record: ENTRY, then a NAME row.
+    """An empty body (KEGG's miss, a 404) or a pathway record: ENTRY, then a NAME.
 
     Any other text was parsed as a record with no rows, served as a pathway
-    named "" with no error, and stored for the whole TTL (#335).
+    named "" with no error, and stored for the whole TTL (#335). The name is
+    read by ``_parse_pathway_record`` itself, so a NAME row it cannot read
+    (not in KEGG's 12 columns) is refused here rather than served as "".
     """
     if value is _EMPTY_200:
         raise _http.UnreadableBody("an empty 200; KEGG's miss is a 404")
     text = _text(value)
     # Past leading blank lines, as ``_list_shape`` reads (#340 review).
-    if text.strip() and not (text.lstrip().startswith("ENTRY") and _NAME_ROW.search(text)):
+    if text.strip() and not (
+        text.lstrip().startswith("ENTRY") and _parse_pathway_record(text)["name"]
+    ):
         raise _http.UnreadableBody(f"not a /get pathway record: {text[:80]!r}")
     return text
 

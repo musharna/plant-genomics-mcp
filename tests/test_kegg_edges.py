@@ -270,8 +270,13 @@ _GET10 = "https://rest.kegg.jp/get/path:ath00010"
     [
         "Service temporarily busy, try again later\n",
         _record("ath00010", "CLASS       Metabolism\n"),
+        # The parser reads a keyword from the first 12 columns, so this row
+        # names nothing, and it was served as a pathway named "".
+        _record("ath00010", "NAME Glycolysis\n"),
+        # Longer than the 80 characters the error quotes.
+        "Service temporarily busy: the KEGG API is down for scheduled maintenance until 06:00 JST\n",
     ],
-    ids=["busy-page", "entry-without-name"],
+    ids=["busy-page", "entry-without-name", "name-row-out-of-columns", "long-busy-page"],
 )
 async def test_a_get_answer_that_is_not_a_pathway_record_is_an_error_not_a_nameless_pathway(
     httpx_mock: HTTPXMock, body: str
