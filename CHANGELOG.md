@@ -400,6 +400,19 @@
   upstream data never sends the input that tells them apart stay counted.
   No code change.
 
+- **Three inputs that were read as answers are refused (#96).** Each was a
+  surviving mutant that earlier triage had called equivalent.
+  - An edited paging cursor (a character added) is refused at every length.
+    It used to decode as the original when its length was a multiple of 4,
+    because the lenient base64 decoder drops characters outside its alphabet.
+  - A KEGG pathway record whose NAME row is not in KEGG's 12 columns is an
+    error. It used to be served as a pathway named "" and cached.
+  - A JASPAR matrix with a NaN, infinite or negative count, or a column
+    total past float range, has no consensus (`null`). It used to get one.
+  Tests also pin the service named in UniProt's and InterPro's non-JSON
+  errors and in AraGWAS's gene-search retry notice, and that a UniProt hit
+  for an accession its batch did not ask for answers nothing.
+
 ## v1.33.0 — 2026-12-04
 
 **58 tools / 24 backends** — no new tool. A minor release from a whole-project
