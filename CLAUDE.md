@@ -34,6 +34,9 @@ Every test ships with three controls:
 A fixture encodes your belief; it cannot fail on that belief. A wall-clock
 budget cannot tell a slow host from a broken test. A surviving mutant
 (`nightly-guardrails.yml`) is the coverage report.
+One that no test can tell from the original goes in
+`scripts/guardrails-equivalent-mutants.toml` with its reason, never under a
+`# pragma: no mutate` (it also hides killed mutants on its line).
 
 ## 3. House rules (enforced; see `.pre-commit-config.yaml`)
 

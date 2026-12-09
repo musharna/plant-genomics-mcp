@@ -71,6 +71,8 @@ jobs:
         run: uvx pre-commit run --all-files --show-diff-on-failure
       - name: house-rule hooks can fail (negative controls)
         run: bash scripts/guardrails-selftest.sh
+      - name: only a listed equivalent mutant leaves the nightly's survivor list (scripts/mutmut_equivalent.py)
+        run: bash scripts/mutmut-equivalent-selftest.sh
 
   test:
     runs-on: ubuntu-latest
