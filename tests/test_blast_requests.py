@@ -80,6 +80,37 @@ def test_hit_like_lines_without_the_marker_are_not_hits() -> None:
     assert [h["accession"] for h in blast._parse_hit_table(text + marker + row)] == ["Q1.1"]
 
 
+def test_the_table_starts_at_the_first_marker_even_if_a_hit_repeats_it() -> None:
+    """The marker is read where it first occurs: a hit whose description holds
+    the same phrase is a hit, not a second start (#96; that NCBI prints the
+    phrase once is a format claim, so the behavior is pinned here)."""
+    report = (
+        "Sequences producing significant alignments:\n"
+        "Q1.1 Short=ONE  204  8e-65  66%\n"
+        "Q2.1 Sequences producing significant alignments: x  99  1e-20  41%\n"
+        "Q3.1 Short=THREE  50  2e-05  30%\n"
+    )
+    assert [(h["accession"], h["description"]) for h in blast._parse_hit_table(report)] == [
+        ("Q1.1", "Short=ONE"),
+        ("Q2.1", "Sequences producing significant alignments: x"),
+        ("Q3.1", "Short=THREE"),
+    ]
+
+
+def test_the_table_ends_at_the_first_alignments_heading() -> None:
+    """Everything after the first ALIGNMENTS line is alignment text, even if
+    the heading recurs; its ``>`` description lines have five tokens and would
+    otherwise read as hits (#96)."""
+    report = (
+        "Sequences producing significant alignments:\n"
+        "Q1.1 Short=ONE  204  8e-65  66%\n"
+        "ALIGNMENTS\n"
+        ">Q1.1 RecName: Full=NAC domain-containing protein 100; Short=ANAC100;\n"
+        "ALIGNMENTS\n"
+    )
+    assert [h["accession"] for h in blast._parse_hit_table(report)] == ["Q1.1"]
+
+
 # ---------- poll_status / fetch_result requests ----------
 
 
