@@ -168,7 +168,7 @@ async def batch_ensembl_plants_lookup_locus(
         service="Ensembl Plants /lookup/id (batch)",
         # json=, not data=bytes: httpx deprecates raw bytes passed as data=.
         json=payload,
-        headers={"Accept": "application/json", "Content-Type": "application/json"},
+        headers={"Accept": "application/json"},
         timeout=ensembl_plants.DEFAULT_TIMEOUT,
         not_found_400_pattern=ensembl_plants.NOT_FOUND_400_RE,
     )

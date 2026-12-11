@@ -191,6 +191,38 @@ def test_a_versioned_query_accession_still_leaves_the_query_out() -> None:
     assert [c["uniprot_accession"] for c in out] == ["Q99999"]
 
 
+def test_a_query_accession_with_two_dots_is_cut_at_the_first() -> None:
+    """The query is its accession up to the first dot, as BLAST accessions
+    are cut, so the self-hit from either source is left out."""
+    gramene = {"homologs": [{"target_locus": "AT1G01010"}, {"target_locus": "AT2G00001"}]}
+    xref_map: dict[str, dict[str, str | None]] = {
+        "AT1G01010": {"uniprot_acc": "P12345", "system_name": "arabidopsis_thaliana"},
+        "AT2G00001": {"uniprot_acc": "Q99999", "system_name": "oryza_sativa"},
+    }
+    blast = {"hits": [_hit("sp|P12345.1|Q_ARATH", "100%")]}
+    out = synthesis._consensus_homologs_compose(
+        gramene, blast, xref_map, top_n=10, query_accession="P12345.1.2"
+    )
+    # Positive control: the homolog that is not the query is kept.
+    assert [c["uniprot_accession"] for c in out] == ["Q99999"]
+
+
+def test_a_gramene_homolog_without_a_locus_is_dropped_whatever_the_xref_map_holds() -> None:
+    """A missing or empty target_locus is skipped before the xref lookup, so
+    no key of the map (even a placeholder-looking one) can name it."""
+    gramene = {
+        "homologs": [{"target_locus": None}, {"target_locus": ""}, {"target_locus": "AT2G00001"}]
+    }
+    xref_map: dict[str, dict[str, str | None]] = {
+        "XXXX": {"uniprot_acc": "Q11111", "system_name": "zea_mays"},
+        "": {"uniprot_acc": "Q22222", "system_name": "zea_mays"},
+        "AT2G00001": {"uniprot_acc": "Q99999", "system_name": "oryza_sativa"},
+    }
+    out = synthesis._consensus_homologs_compose(gramene, None, xref_map, top_n=10)
+    # Positive control: the homolog that names its locus is kept.
+    assert [c["uniprot_accession"] for c in out] == ["Q99999"]
+
+
 def test_a_blast_subject_that_is_not_uniprot_does_not_hide_the_hits_after_it() -> None:
     blast = {"hits": [_hit("AT1G01010.1"), _hit("sp|Q99999.1|H_ORYSJ")]}
     out = synthesis._consensus_homologs_compose(None, blast, None, top_n=10)

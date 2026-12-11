@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 from pytest_httpx import HTTPXMock
@@ -66,3 +68,25 @@ async def test_a_non_object_answer_names_its_type(httpx_mock: HTTPXMock) -> None
         good = await batch.batch_ensembl_plants_lookup_locus(client, ["AT1G01010"])
     assert str(err.value) == "Ensembl Plants /lookup/id (batch) returned non-dict payload: list"
     assert list(good["results"]) == ["AT1G01010"]
+
+
+async def test_the_batch_lookup_posts_its_ids_as_json(httpx_mock: HTTPXMock) -> None:
+    """The one POST: a JSON body (httpx's json= sets its content-type) asking
+    for JSON back."""
+    second = {**_RECORD, "id": "AT1G01020", "display_name": "ARV1"}
+    httpx_mock.add_response(
+        url=_LOOKUP, method="POST", json={"AT1G01010": _RECORD, "AT1G01020": second}
+    )
+    async with httpx.AsyncClient() as client:
+        result = await batch.batch_ensembl_plants_lookup_locus(client, ["AT1G01010", "AT1G01020"])
+    [sent] = httpx_mock.get_requests()
+    assert sent.method == "POST"
+    assert str(sent.url) == _LOOKUP
+    assert sent.headers["content-type"] == "application/json"
+    assert sent.headers["accept"] == "application/json"
+    assert json.loads(sent.content) == {
+        "ids": ["AT1G01010", "AT1G01020"],
+        "species": "arabidopsis_thaliana",
+        "expand": 0,
+    }
+    assert list(result["results"]) == ["AT1G01010", "AT1G01020"]
