@@ -518,3 +518,75 @@ async def test_an_unusable_canonical_transcript_is_an_outage_and_not_stored(
         result = await ensembl_plants.get_sequence(client, "AT1G01020")
     assert str(looked_up.value) == str(sequenced.value) == expected
     assert result["sequence"] == _REAL
+
+
+# ---------- a stable-id prefix is stripped only when the registry names one ----------
+
+
+@pytest.mark.asyncio
+async def test_a_leaf_id_is_stripped_only_of_its_organisms_registry_prefix(
+    httpx_mock: HTTPXMock,
+) -> None:
+    """Only the registry's prefix is cut (tomato ``gene-``). A listed organism
+    with no prefix (Arabidopsis) and an unlisted taxid (rice Indica, 39946)
+    keep the leaf's id exactly as Compara spelled it, whatever it starts with."""
+    tree = _tree()
+    tree["tree"]["children"] += [
+        _leaf("XXXXAT1G19870", "XXXXAT1G19870.1", 3702, "Arabidopsis thaliana strain Columbia"),
+        _leaf("XXXXOsI_000001", "XXXXOsI_000001.1", 39946, "Oryza sativa Indica Group"),
+    ]
+    httpx_mock.add_response(url=_TREE_BY_ID, json=tree)
+    async with httpx.AsyncClient() as client:
+        result = await ensembl_plants.gene_tree_members(client, TREE_ID)
+    by_taxid = {m["taxid"]: (m["locus"], m["organism"]) for m in result["members"]}
+    assert by_taxid[39946] == ("XXXXOsI_000001", None)
+    loci = {m["locus"] for m in result["members"]}
+    assert "XXXXAT1G19870" in loci
+    # Positive control: the tomato leaf loses the registry's "gene-" prefix.
+    assert by_taxid[4081] == ("Solyc04g081240.2", "solanum_lycopersicum")
+
+
+# ---------- the trailing version dot is dropped only when the version is null ----------
+
+
+def test_a_canonical_transcript_keeps_its_trailing_dot_when_the_gene_has_a_version() -> None:
+    """Ensembl builds "<id>.<version>"; the dangling dot is only the null
+    version's, so a gene that names a version keeps the id as served."""
+    versioned = ensembl_plants.project_lookup(
+        _lookup_record("AT1G01010", version=2, canonical_transcript="AT1G01010.1.")
+    )
+    unversioned = ensembl_plants.project_lookup(
+        _lookup_record("AT1G01010", version=None, canonical_transcript="AT1G01010.1.")
+    )
+    assert versioned["canonical_transcript"] == "AT1G01010.1."
+    assert unversioned["canonical_transcript"] == "AT1G01010.1"
+
+
+# ---------- a transcript record's own id is held to the locus shape ----------
+
+
+@pytest.mark.asyncio
+async def test_a_transcript_record_with_a_malformed_id_is_refused_in_ensembl_plants_name(
+    httpx_mock: HTTPXMock,
+) -> None:
+    """A non-Gene record's id is used as the sequence id; only its being a
+    string is checked at the lookup, so the path check names the backend."""
+    httpx_mock.add_response(
+        url=_LOOKUP.format("AT1G01010.1"),
+        json=_lookup_record("AT1G01010.1/x", object_type="Transcript"),
+    )
+    httpx_mock.add_response(
+        url=_LOOKUP.format("AT1G01020.1"),
+        json=_lookup_record("AT1G01020.1", object_type="Transcript"),
+    )
+    httpx_mock.add_response(url=_PROTEIN_AT1G01020, json=_protein(_REAL))
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(NotFoundError) as caught:
+            await ensembl_plants.get_sequence(client, "AT1G01010.1")
+        # Positive control: a well-formed transcript id is fetched.
+        result = await ensembl_plants.get_sequence(client, "AT1G01020.1")
+    assert str(caught.value) == (
+        "[NotFoundError] Ensembl Plants: invalid locus 'AT1G01010.1/x' "
+        "(must match ^[A-Za-z0-9._-]+\\Z)"
+    )
+    assert result["sequence"] == _REAL
