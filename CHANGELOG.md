@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **The nightly's last 139 surviving mutants are killed or listed (#96).**
+  Once the equivalents list was in, 139 survivors were left counted. 123 are
+  now killed by tests across 22 test files: error and notice text pinned in
+  full (UniProt, BAR, ATTED, OrthoDB, PANTHER, Planteome, g:Profiler), the
+  User-Agent and method each request sends, `make_key` order invariance,
+  `expect_page` and `_coverage` called at test time (both run at import,
+  where mutmut cannot see them), and inputs the code accepts that live
+  upstreams have not sent yet: PolyPhen fields on a consequence, a flat
+  `journalTitle`, a BLAST report repeating its marker, a GO term under two
+  aspects, strand 0. 13 more go on the list, among them a `_spliceable`
+  message no caller sees. The batch lookup no longer sets `Content-Type`
+  itself; httpx sets the same header for a JSON body.
+
 - **UniProt tests observe what surviving mutants showed they did not (#96).**
   Of the module's 223 surviving mutants, 95 are now killed (mutmut 3.8.1,
   re-run locally): the search, entry and InterPro caches (one InterPro

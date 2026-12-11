@@ -571,6 +571,37 @@ diff = '''
 why = "zip strict=False: raw is asyncio.gather over the same loci list, so lengths are always equal (#333)"
 
 [[mutant]]
+function = "plant_genomics_mcp.batch.x_batch_ensembl_plants_lookup_locus"
+diff = '''
+-        timeout=ensembl_plants.DEFAULT_TIMEOUT,
+'''
+why = "ensembl_plants.DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout (_http.py:264)"
+
+[[mutant]]
+function = "plant_genomics_mcp.batch.x_batch_ensembl_plants_lookup_locus"
+diff = '''
+-        "POST",
++        "post",
+'''
+why = "the method reaches only client.stream (_http.py:358), and httpx.Request uppercases it (httpx/_models.py:398)"
+
+[[mutant]]
+function = "plant_genomics_mcp.batch.x_batch_ensembl_plants_lookup_locus"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"accept": "application/json"},
+'''
+why = "header names are case-insensitive in httpx"
+
+[[mutant]]
+function = "plant_genomics_mcp.batch.x_batch_ensembl_plants_lookup_locus"
+diff = '''
+-        headers={"Accept": "application/json"},
++        headers={"ACCEPT": "application/json"},
+'''
+why = "header names are case-insensitive in httpx"
+
+[[mutant]]
 function = "plant_genomics_mcp.blast.x__parse_hit_table"
 diff = '''
 -        line = raw_line.rstrip()
@@ -720,6 +751,38 @@ diff = '''
 +            None
 '''
 why = "unreachable now: _lookup_shape requires a string id and a spliceable string canonical_transcript before the store (ensembl_plants.py:101-110), so target is always a str at line 261"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x__spliceable"
+diff = '''
+-        validators.assert_valid_locus(transcript, backend="Ensembl Plants")
++        validators.assert_valid_locus(transcript, backend=None)
+'''
+why = "assert_valid_locus's NotFoundError is caught in _spliceable, which returns only a bool to its one caller (ensembl_plants.py:109, 127), so the backend name in the message is never seen"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x__spliceable"
+diff = '''
+-        validators.assert_valid_locus(transcript, backend="Ensembl Plants")
++        validators.assert_valid_locus(transcript, backend="XXEnsembl PlantsXX")
+'''
+why = "assert_valid_locus's NotFoundError is caught in _spliceable, which returns only a bool to its one caller (ensembl_plants.py:109, 127), so the backend name in the message is never seen"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x__spliceable"
+diff = '''
+-        validators.assert_valid_locus(transcript, backend="Ensembl Plants")
++        validators.assert_valid_locus(transcript, backend="ensembl plants")
+'''
+why = "assert_valid_locus's NotFoundError is caught in _spliceable, which returns only a bool to its one caller (ensembl_plants.py:109, 127), so the backend name in the message is never seen"
+
+[[mutant]]
+function = "plant_genomics_mcp.ensembl_plants.x__spliceable"
+diff = '''
+-        validators.assert_valid_locus(transcript, backend="Ensembl Plants")
++        validators.assert_valid_locus(transcript, backend="ENSEMBL PLANTS")
+'''
+why = "assert_valid_locus's NotFoundError is caught in _spliceable, which returns only a bool to its one caller (ensembl_plants.py:109, 127), so the backend name in the message is never seen"
 
 [[mutant]]
 function = "plant_genomics_mcp.ensembl_plants.x_assembly"
@@ -1043,6 +1106,46 @@ diff = '''
 why = "rank 2->3 keeps the same relative order of ranks 0/1/2-or-3 in a stable sort (#316)"
 
 [[mutant]]
+function = "plant_genomics_mcp.jaspar.x__consensus"
+diff = '''
+-        top = max(counts.values())
++        top = None
+'''
+why = "with every count finite and non-negative and the total positive (checked above), the top count is at least a quarter of the total, since the float sum of four counts each at most top cannot round past 4*top; so the threshold alone selects the top base"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__consensus"
+diff = '''
+-        out.append(_IUPAC.get("".join(selected), "N"))
++        out.append(_IUPAC.get("".join(selected), None))
+'''
+why = "the selection is never empty (the top base passes the threshold, see _consensus's finiteness check) and _IUPAC holds all 15 non-empty subsets, so the default is never read"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__consensus"
+diff = '''
+-        out.append(_IUPAC.get("".join(selected), "N"))
++        out.append(_IUPAC.get("".join(selected), ))
+'''
+why = "the selection is never empty (the top base passes the threshold, see _consensus's finiteness check) and _IUPAC holds all 15 non-empty subsets, so the default is never read"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__consensus"
+diff = '''
+-        out.append(_IUPAC.get("".join(selected), "N"))
++        out.append(_IUPAC.get("".join(selected), "XXNXX"))
+'''
+why = "the selection is never empty (the top base passes the threshold, see _consensus's finiteness check) and _IUPAC holds all 15 non-empty subsets, so the default is never read"
+
+[[mutant]]
+function = "plant_genomics_mcp.jaspar.x__consensus"
+diff = '''
+-        out.append(_IUPAC.get("".join(selected), "N"))
++        out.append(_IUPAC.get("".join(selected), "n"))
+'''
+why = "the selection is never empty (the top base passes the threshold, see _consensus's finiteness check) and _IUPAC holds all 15 non-empty subsets, so the default is never read"
+
+[[mutant]]
 function = "plant_genomics_mcp.jaspar.x__get_json"
 diff = '''
 -    key = cache.make_key("GET", BASE_URL, path, params)
@@ -1137,6 +1240,28 @@ diff = '''
 why = "details = gather over ids, so the zip inputs are always equal length (jaspar.py:434) (#316)"
 
 [[mutant]]
+function = "plant_genomics_mcp.kegg.x__get"
+diff = '''
+-        text = r.text if isinstance(r, httpx.Response) else r
++        text = r.text if (isinstance(r, httpx.Response)) or True else r
+'''
+why = "parse gets only what request_with_retry returns, an httpx.Response or the not_found_returns str, and the str is returned one line above (kegg.py parse)"
+
+[[mutant]]
+function = "plant_genomics_mcp.kegg.x__get"
+diff = '''
+-        timeout=DEFAULT_TIMEOUT,
+'''
+why = "DEFAULT_TIMEOUT (30.0) equals request_with_retry's default timeout, which cached_get passes through"
+
+[[mutant]]
+function = "plant_genomics_mcp.kegg.x__get"
+diff = '''
+-        max_retries=MAX_RETRIES,
+'''
+why = "MAX_RETRIES (3) equals request_with_retry's default max_retries, which cached_get passes through"
+
+[[mutant]]
 function = "plant_genomics_mcp.kegg.x__parse_link_pathway"
 diff = '''
 -            continue
@@ -1183,6 +1308,14 @@ diff = '''
 +        raise _http.UnreadableBody(f"{type(None).__name__}, not text")
 '''
 why = "unreachable: _get's parse always hands a str to _link_shape/_list_shape, _path_shape intercepts _EMPTY_200 before _text, and no caller uses _get's default shape (#335)"
+
+[[mutant]]
+function = "plant_genomics_mcp.kegg.x_lookup_pathways"
+diff = '''
+-    pathway_ids = _parse_link_pathway(body, gene_id) if body.strip() else []
++    pathway_ids = _parse_link_pathway(body, gene_id) if (body.strip()) or True else []
+'''
+why = "_parse_link_pathway skips every line that strips to empty, so a blank body already yields []"
 
 [[mutant]]
 function = "plant_genomics_mcp.maizegdb.x__check_ids"
@@ -1921,6 +2054,14 @@ diff = '''
 +    self._reason = "XXXX"
 '''
 why = "_reason is read only in active() while _failed_at is set, and only record() sets both together (quickgo.py:56-72) (#347)"
+
+[[mutant]]
+function = "plant_genomics_mcp.quickgo.xǁ_FailureMemoǁclear"
+diff = '''
+-    self._reason = ""
++    self._reason = "XXXX"
+'''
+why = "_reason is read only in active() while _failed_at is set, and only record() sets both together (quickgo.py:56-72)"
 
 [[mutant]]
 function = "plant_genomics_mcp.releases.x__ensembl"
@@ -3540,43 +3681,3 @@ diff = '''
 +    key = cache.make_key("POST", BASE_URL, "/run", {"from": from_db, "ids": "XX,XX".join(queries)})
 '''
 why = "the same key expression both reads and writes the module cache and still keys on from_db and the ids (ids contain no comma, so the join stays injective), so keys stay unique (#326)"
-
-[[mutant]]
-function = "plant_genomics_mcp.jaspar.x__consensus"
-diff = '''
--        top = max(counts.values())
-+        top = None
-'''
-why = "with every count finite and non-negative and the total positive (checked above), the top count is at least a quarter of the total, since the float sum of four counts each at most top cannot round past 4*top; so the threshold alone selects the top base"
-
-[[mutant]]
-function = "plant_genomics_mcp.jaspar.x__consensus"
-diff = '''
--        out.append(_IUPAC.get("".join(selected), "N"))
-+        out.append(_IUPAC.get("".join(selected), None))
-'''
-why = "the selection is never empty (the top base passes the threshold, see _consensus's finiteness check) and _IUPAC holds all 15 non-empty subsets, so the default is never read"
-
-[[mutant]]
-function = "plant_genomics_mcp.jaspar.x__consensus"
-diff = '''
--        out.append(_IUPAC.get("".join(selected), "N"))
-+        out.append(_IUPAC.get("".join(selected), ))
-'''
-why = "the selection is never empty (the top base passes the threshold, see _consensus's finiteness check) and _IUPAC holds all 15 non-empty subsets, so the default is never read"
-
-[[mutant]]
-function = "plant_genomics_mcp.jaspar.x__consensus"
-diff = '''
--        out.append(_IUPAC.get("".join(selected), "N"))
-+        out.append(_IUPAC.get("".join(selected), "XXNXX"))
-'''
-why = "the selection is never empty (the top base passes the threshold, see _consensus's finiteness check) and _IUPAC holds all 15 non-empty subsets, so the default is never read"
-
-[[mutant]]
-function = "plant_genomics_mcp.jaspar.x__consensus"
-diff = '''
--        out.append(_IUPAC.get("".join(selected), "N"))
-+        out.append(_IUPAC.get("".join(selected), "n"))
-'''
-why = "the selection is never empty (the top base passes the threshold, see _consensus's finiteness check) and _IUPAC holds all 15 non-empty subsets, so the default is never read"
