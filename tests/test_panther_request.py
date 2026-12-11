@@ -25,6 +25,7 @@ async def test_the_request_asks_for_json_within_the_timeout(httpx_mock: HTTPXMoc
     async with httpx.AsyncClient() as client:
         await panther.lookup_locus(client, "AT1G01060", "arabidopsis")
     (req,) = httpx_mock.get_requests()
+    assert req.method == "GET"
     assert req.headers["Accept"] == "application/json"
     assert req.extensions["timeout"]["read"] == 30.0  # a literal: see LESSONS (#310 review)
 
@@ -90,3 +91,23 @@ async def test_a_failed_answer_names_its_type_and_shows_the_body(httpx_mock: HTT
     async with httpx.AsyncClient() as client:
         r = await panther.lookup_locus(client, "AT1G01060", "arabidopsis")
     assert r["found"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_product_that_is_not_an_object_is_named_by_its_type(
+    httpx_mock: HTTPXMock,
+) -> None:
+    body = {"search": {"product": ["PANTHERDB", 19], "mapped_genes": {"gene": _GENE}}}
+    httpx_mock.add_response(url=_URL, json=body)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(PlantGenomicsError) as refused:
+            await panther.lookup_locus(client, "AT1G01060", "arabidopsis")
+    # Raised as itself: _http.reading rewraps only unreadable bodies, not this.
+    assert type(refused.value) is PlantGenomicsError
+    assert str(refused.value) == "PANTHER geneinfo product is list, expected an object"
+    # Positive control: a product object gives the release.
+    panther._CACHE.clear()
+    httpx_mock.add_response(url=_URL, json=_resp({"gene": _GENE}))
+    async with httpx.AsyncClient() as client:
+        r = await panther.lookup_locus(client, "AT1G01060", "arabidopsis")
+    assert r["upstream_version"] == "19"

@@ -145,3 +145,43 @@ async def test_vep_refusals_name_the_field_and_the_backend(httpx_mock: HTTPXMock
         "[NotFoundError] Ensembl VEP: invalid allele 'A/C' (contains a path/query metacharacter)"
     )
     assert good["found"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_consequence_carrying_polyphen_fields_surfaces_them(httpx_mock: HTTPXMock) -> None:
+    """Plant VEP rows carry no PolyPhen fields (#351), but the projection reads
+    them by name when present."""
+    with_polyphen = {
+        "variant_allele": "C",
+        "biotype": "protein_coding",
+        "impact": "MODERATE",
+        "gene_id": "AT1G01010",
+        "strand": 1,
+        "transcript_id": "AT1G01010.1",
+        "consequence_terms": ["missense_variant"],
+        "sift_prediction": "tolerated",
+        "sift_score": 0.2,
+        "polyphen_prediction": "probably_damaging",
+        "polyphen_score": 0.987,
+        "distance": 12,
+    }
+    body = [{**_VEP[0], "transcript_consequences": [with_polyphen]}]
+    httpx_mock.add_response(url=_CHR1_URL, json=_CHR1)
+    httpx_mock.add_response(url=_VEP_URL, json=body)
+    async with httpx.AsyncClient() as client:
+        result = await ensembl_variation.vep_annotate(client, "1:300-300:1", "C", "arabidopsis")
+    assert result["transcript_consequences"] == [
+        {
+            "gene_id": "AT1G01010",
+            "transcript_id": "AT1G01010.1",
+            "biotype": "protein_coding",
+            "impact": "MODERATE",
+            "consequence_terms": ["missense_variant"],
+            "variant_allele": "C",
+            "sift_prediction": "tolerated",
+            "sift_score": 0.2,
+            "polyphen_prediction": "probably_damaging",
+            "polyphen_score": 0.987,
+            "distance": 12,
+        }
+    ]

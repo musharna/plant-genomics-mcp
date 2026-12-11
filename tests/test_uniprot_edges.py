@@ -13,7 +13,12 @@ import pytest
 from pytest_httpx import HTTPXMock
 
 from plant_genomics_mcp import _http, uniprot
-from plant_genomics_mcp.errors import InvalidArguments, NotFoundError, PlantGenomicsError
+from plant_genomics_mcp.errors import (
+    InvalidArguments,
+    NotFoundError,
+    PlantGenomicsError,
+    UpstreamUnavailableError,
+)
 
 SEARCH = re.compile(r"^https://rest\.uniprot\.org/uniprotkb/search.*")
 INTERPRO = "https://www.ebi.ac.uk/interpro/api/entry/pfam/{}/"
@@ -264,3 +269,203 @@ async def test_a_cursor_whose_upstream_position_is_not_text_is_refused_unsent(
         await uniprot.entry_members(client, "PF00069", page_size=25, cursor=good)
     (req,) = httpx_mock.get_requests()
     assert req.url.params["cursor"] == "abc"
+
+
+# ---------- survivors of 2026-12-10 (#96): requests and error text ----------
+
+ENTRY_JSON = "https://rest.uniprot.org/uniprotkb/{}.json"
+FASTA = "https://rest.uniprot.org/uniprotkb/{}.fasta"
+
+
+@pytest.mark.asyncio
+async def test_a_search_and_an_entry_fetch_are_get_requests(httpx_mock: HTTPXMock) -> None:
+    """The method string ``"GET"`` -> ``"XXGETXX"`` survived in _search and
+    _entry_record: the mocks matched any method."""
+    httpx_mock.add_response(url=SEARCH, json=_search_body())
+    httpx_mock.add_response(url=ENTRY_JSON.format("Q9FLJ2"), json={"primaryAccession": "Q9FLJ2"})
+    async with httpx.AsyncClient() as client:
+        assert (await uniprot.lookup_locus(client, "AT1G01010"))["primaryAccession"] == "Q0WV96"
+        assert (await uniprot.lookup_locus(client, "Q9FLJ2"))["primaryAccession"] == "Q9FLJ2"
+    assert [(r.method, r.url.path) for r in httpx_mock.get_requests()] == [
+        ("GET", "/uniprotkb/search"),
+        ("GET", "/uniprotkb/Q9FLJ2.json"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_record_without_type_or_id_answers_them_empty(httpx_mock: HTTPXMock) -> None:
+    """The ``entryType`` and ``uniProtkbId`` defaults reach the caller; a
+    default of ``"XXXX"`` for either survived."""
+    httpx_mock.add_response(url=ENTRY_JSON.format("Q9FLJ2"), json={"primaryAccession": "Q9FLJ2"})
+    httpx_mock.add_response(
+        url=ENTRY_JSON.format("Q0WV96"),
+        json={
+            "primaryAccession": "Q0WV96",
+            "uniProtkbId": "NAC1_ARATH",
+            "entryType": "UniProtKB reviewed (Swiss-Prot)",
+        },
+    )
+    async with httpx.AsyncClient() as client:
+        bare = await uniprot.lookup_locus(client, "Q9FLJ2")
+        full = await uniprot.lookup_locus(client, "Q0WV96")
+    assert (bare["entryType"], bare["uniProtkbId"], bare["reviewed"]) == ("", "", False)
+    # Positive control: stated values are carried as UniProt sent them.
+    assert (full["entryType"], full["uniProtkbId"], full["reviewed"]) == (
+        "UniProtKB reviewed (Swiss-Prot)",
+        "NAC1_ARATH",
+        True,
+    )
+
+
+@pytest.mark.asyncio
+async def test_an_entry_it_cannot_read_names_the_accession_fetch(httpx_mock: HTTPXMock) -> None:
+    """The service named by _entry_record's ``reading`` (None, or recased)
+    survived: no test read an entry whose nested fields were the wrong type."""
+    url = ENTRY_JSON.format("Q9FLJ2")
+    httpx_mock.add_response(url=url, json={"primaryAccession": "Q9FLJ2", "proteinDescription": []})
+    httpx_mock.add_response(url=url, json={"primaryAccession": "Q9FLJ2"})
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as err:
+            await uniprot.lookup_locus(client, "Q9FLJ2")
+        assert str(err.value) == (
+            "[UpstreamUnavailableError] UniProt accession fetch returned unexpected payload: "
+            "AttributeError: 'list' object has no attribute 'get'"
+        )
+        # Positive control: not stored, so a readable entry is then answered.
+        assert (await uniprot.lookup_locus(client, "Q9FLJ2"))["primaryAccession"] == "Q9FLJ2"
+
+
+@pytest.mark.asyncio
+async def test_a_versioned_inactive_accession_is_named_bare(httpx_mock: HTTPXMock) -> None:
+    """``split(".", 1)`` -> ``split(None, 1)`` / ``split("XX.XX", 1)`` in
+    _fetch_by_accession survived: the refusal would name 'Q9FLJ2.1'."""
+    httpx_mock.add_response(
+        url=ENTRY_JSON.format("Q9FLJ2"),
+        json={
+            "primaryAccession": "Q9FLJ2",
+            "entryType": "Inactive",
+            "inactiveReason": {"inactiveReasonType": "DELETED"},
+        },
+    )
+    httpx_mock.add_response(url=ENTRY_JSON.format("Q0WV96"), json={"primaryAccession": "Q0WV96"})
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(NotFoundError) as err:
+            await uniprot.lookup_locus(client, "Q9FLJ2.1")
+        assert str(err.value) == (
+            "[NotFoundError] UniProt has no entry for accession='Q9FLJ2': "
+            "the entry is inactive (DELETED)"
+        )
+        # Positive control: an active versioned accession answers.
+        out = await uniprot.lookup_locus(client, "Q0WV96.1")
+    assert (out["primaryAccession"], out["locus_query"]) == ("Q0WV96", "Q0WV96.1")
+
+
+@pytest.mark.asyncio
+async def test_a_search_without_a_results_list_says_so_in_full(httpx_mock: HTTPXMock) -> None:
+    """The message (None, ``str(None)``, a 121-character excerpt, recased
+    tail) survived: no test pinned the text, nor sent a body over 120 chars."""
+    httpx_mock.add_response(url=SEARCH, json={"messages": ["x" * 200]})
+    httpx_mock.add_response(url=SEARCH, json=_search_body())
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as err:
+            await uniprot.lookup_locus(client, "AT1G01010")
+        assert str(err.value) == (
+            "[UpstreamUnavailableError] UniProt search answered without a results list "
+            "({'messages': ['" + "x" * 105 + "); this is not zero hits"
+        )
+        # Positive control: not stored, so a page with its results answers.
+        assert (await uniprot.lookup_locus(client, "AT1G01010"))["primaryAccession"] == "Q0WV96"
+
+
+def _locus_hit(accession: str, locus: str) -> dict:
+    hit = {
+        "primaryAccession": accession,
+        "entryType": "UniProtKB reviewed (Swiss-Prot)",
+        "genes": [{"geneName": {"value": "ARF1"}}],
+        "uniProtKBCrossReferences": [{"database": "Araport", "id": locus}],
+    }
+    # As _search stores each row: with its reading (#96).
+    return {**hit, "_normalized": uniprot._normalize(hit, "")}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("n_hits", "more"), [(2, ""), (24, ""), (25, " (first page of hits only)")]
+)
+async def test_a_shared_symbol_names_the_organism_and_a_full_first_page(
+    monkeypatch: pytest.MonkeyPatch, n_hits: int, more: str
+) -> None:
+    """The ``(first page of hits only)`` suffix (dropped, always on, ``>``
+    for ``>=``, recased, "XXXX" otherwise) and the taxid passed as None
+    survived: no test pinned the refusal's text or held a full page."""
+    assert uniprot.SYMBOL_PROBE_SIZE == 25
+    page = [_locus_hit(f"Q{i}", "AT1G59750") for i in range(n_hits - 1)]
+    page.append(_locus_hit("P36397", "AT2G47170"))
+
+    async def fake(client: object, q: str, *, size: int = 1) -> list[dict]:
+        return page
+
+    monkeypatch.setattr(uniprot, "_search", fake)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(InvalidArguments) as err:
+            await uniprot.lookup_locus(client, "ARF1", organism=39947)
+        assert str(err.value) == (
+            "[InvalidArguments] 'ARF1' is not a locus id and UniProt matches it to 2 loci in "
+            f"organism_id=39947{more}: AT1G59750, AT2G47170. Pass one of them as `locus`."
+        )
+        # Positive control: one of the loci answers from the same page.
+        out = await uniprot.lookup_locus(client, "AT2G47170", organism=39947)
+    assert out["primaryAccession"] == "P36397"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "problem"),
+    [
+        # Header line cut at 80 characters, quoted.
+        ("M" * 100, "no FASTA header in '" + "M" * 80 + "'"),
+        # The header is quoted, not the residue line, also cut at 80.
+        (">" + "h" * 99 + "\n123\n", "no residues after '>" + "h" * 79 + "'"),
+    ],
+)
+async def test_an_unreadable_fasta_names_what_it_read(
+    httpx_mock: HTTPXMock, body: str, problem: str
+) -> None:
+    """_fasta_residues' text (None, ``lines[1]``, 81 characters) survived:
+    it is the ``(problem)`` in the error fetch_sequence raises."""
+    for _ in range(2):  # cached_get asks once more before giving up
+        httpx_mock.add_response(url=FASTA.format("Q0WV96"), text=body)
+    # The entry is asked whether it is inactive; it is not.
+    httpx_mock.add_response(url=ENTRY_JSON.format("Q0WV96"), json={"primaryAccession": "Q0WV96"})
+    httpx_mock.add_response(url=FASTA.format("Q0WV96"), text=">sp|Q0WV96|X\nMEDQ\n")
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as err:
+            await uniprot.fetch_sequence(client, "Q0WV96")
+        assert str(err.value) == (
+            "[UpstreamUnavailableError] UniProt FASTA answered 200 twice without a readable "
+            f"result ({problem}); this is not a count of zero"
+        )
+        # Positive control: not stored, so a readable record is then answered.
+        assert await uniprot.fetch_sequence(client, "Q0WV96") == "MEDQ"
+
+
+@pytest.mark.asyncio
+async def test_an_accession_without_a_fasta_is_not_found_by_its_bare_name(
+    httpx_mock: HTTPXMock,
+) -> None:
+    """``NotFoundError(None)`` on the 404 path survived, and so did ``rsplit``
+    for ``split``: an accession with two dots fetched 'Q0WV96.1.fasta'."""
+    httpx_mock.add_response(
+        url=FASTA.format("P0XXX0"), status_code=404, text="Error: Resource not found"
+    )
+    httpx_mock.add_response(url=FASTA.format("Q0WV96"), text=">sp|Q0WV96|X\nMEDQ\n")
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(NotFoundError) as err:
+            await uniprot.fetch_sequence(client, "P0XXX0.2")
+        assert str(err.value) == "[NotFoundError] UniProt has no FASTA for accession='P0XXX0'"
+        # Positive control: everything after the first dot is dropped.
+        assert await uniprot.fetch_sequence(client, "Q0WV96.1.2") == "MEDQ"
+    assert [r.url.path for r in httpx_mock.get_requests()] == [
+        "/uniprotkb/P0XXX0.fasta",
+        "/uniprotkb/Q0WV96.fasta",
+    ]

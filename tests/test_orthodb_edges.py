@@ -16,7 +16,12 @@ import pytest
 from pytest_httpx import HTTPXMock
 
 from plant_genomics_mcp import _http, orthodb
-from plant_genomics_mcp.errors import InvalidArguments, NotFoundError, PlantGenomicsError
+from plant_genomics_mcp.errors import (
+    InvalidArguments,
+    NotFoundError,
+    PlantGenomicsError,
+    UpstreamUnavailableError,
+)
 from tests.test_orthodb import (
     _GID,
     _GROUP,
@@ -174,3 +179,50 @@ def test_a_stated_count_above_the_list_says_how_many_are_listed() -> None:
     with pytest.raises(InvalidArguments, match=r"matches 14 .*\(first 1 listed\)"):
         orthodb._refuse_shared_match("ARF1", {"count": "14"}, ["A"])
     assert orthodb._refuse_shared_match("ARF1", {"count": "1"}, ["A"]) is None
+
+
+@pytest.mark.asyncio
+async def test_a_cluster_whose_genes_are_not_a_list_is_refused_naming_the_type(
+    httpx_mock: HTTPXMock,
+) -> None:
+    bad = {"status": "ok", "data": [{"organism": {"name": "Oryza sativa"}, "genes": {"g": 1}}]}
+    httpx_mock.add_response(url=_SEARCH_URL, json=_ONE)
+    httpx_mock.add_response(url=_GROUP_URL, json=_GROUP)
+    httpx_mock.add_response(url=_ORTHO_URL, json=bad, is_reusable=True)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as refused:
+            await orthodb.lookup_locus(client, "AT1G01060", "arabidopsis")
+    assert str(refused.value) == (
+        "[UpstreamUnavailableError] OrthoDB /v12/orthologs answered 200 twice without a "
+        "readable result (genes is dict, not a list); this is not a count of zero"
+    )
+    # Positive control: clusters listing their genes are read.
+    httpx_mock.reset()
+    orthodb._CACHE.clear()
+    _mock(httpx_mock, _ORTHO)
+    async with httpx.AsyncClient() as client:
+        r = await orthodb.lookup_locus(client, "AT1G01060", "arabidopsis")
+    assert r["member_count"] == 2
+
+
+@pytest.mark.asyncio
+async def test_an_answer_that_is_not_ok_is_quoted_to_120_chars(httpx_mock: HTTPXMock) -> None:
+    # str(body) opens with the 32 chars "{'status': 'error', 'message': '",
+    # so [:120] ends on the last "m" and one more char would show the "n".
+    failed = {"status": "error", "message": "m" * 88 + "no"}
+    httpx_mock.add_response(url=_SEARCH_URL, json=failed, is_reusable=True)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as refused:
+            await orthodb.lookup_locus(client, "AT1G01060", "arabidopsis")
+    assert str(refused.value) == (
+        "[UpstreamUnavailableError] OrthoDB /v12/search answered 200 twice without a "
+        "readable result (not an ok answer with its data: {'status': 'error', 'message': '"
+        + "m" * 88
+        + "); this is not a count of zero"
+    )
+    # Positive control: an ok answer is read.
+    httpx_mock.reset()
+    orthodb._CACHE.clear()
+    _mock(httpx_mock, _ORTHO)
+    async with httpx.AsyncClient() as client:
+        assert (await orthodb.lookup_locus(client, "AT1G01060", "arabidopsis"))["found"] is True

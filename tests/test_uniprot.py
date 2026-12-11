@@ -714,10 +714,15 @@ def test_normalize_rejects_non_string_gene_name():
     from plant_genomics_mcp.errors import PlantGenomicsError
 
     base = {"primaryAccession": "Q0WV96", "entryType": "UniProtKB reviewed (Swiss-Prot)"}
-    with pytest.raises(PlantGenomicsError, match="geneName"):
+    # The full text: the value's type, not ``type(None)``, is named (#96).
+    with pytest.raises(PlantGenomicsError) as err:
         uniprot._normalize({**base, "genes": [{"geneName": {"value": ["NAC001"]}}]}, "AT1G01010")
-    with pytest.raises(PlantGenomicsError, match="geneName"):
+    assert str(err.value) == (
+        "UniProt record 'Q0WV96': geneName.value must be a string, got list ['NAC001']"
+    )
+    with pytest.raises(PlantGenomicsError) as err:
         uniprot._normalize({**base, "genes": [{"geneName": {"value": 7}}]}, "AT1G01010")
+    assert str(err.value) == "UniProt record 'Q0WV96': geneName.value must be a string, got int 7"
 
     ok = uniprot._normalize(
         {**base, "genes": [{"geneName": {"value": "NAC001"}}, {"geneName": {}}]}, "AT1G01010"

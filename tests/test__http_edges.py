@@ -144,3 +144,28 @@ def test_a_shape_refusal_quotes_the_body_up_to_its_cap() -> None:
     # Positive control: bodies with the count and the field pass.
     assert _http.expect_count("count")({"count": 1}) == {"count": 1}
     assert _http.expect_fields(results=list)({"results": []}) == {"results": []}
+
+
+# ---------- expect_page ----------
+
+
+def test_a_page_shape_checks_the_count_then_names_the_rows_key_it_refuses() -> None:
+    """AraGWAS and InterPro build their page shape at import, so mutmut's
+    trampoline never ran ``expect_page`` under a mutant (#96: 8 survivors).
+    Calling it here, at test time, is what lets a test see it."""
+    page = _http.expect_page("count", "results")
+    # Positive control: a page with an integer count and object rows is read.
+    good = {"count": 2, "results": [{"a": 1}, {}]}
+    assert page(good) is good
+    assert page({"count": 0, "results": []}) == {"count": 0, "results": []}
+    cases: list[tuple[object, str]] = [
+        ({"results": []}, "no integer 'count' in {'results': []}"),
+        ([], "list, not an object"),
+        ({"count": 1}, "'results': NoneType, not a list"),
+        ({"count": 1, "results": {"a": 1}}, "'results': dict, not a list"),
+        ({"count": 2, "results": [{}, "x"]}, "'results': row 1 is str, not an object"),
+    ]
+    for value, detail in cases:
+        with pytest.raises(_http.UnreadableBody) as err:
+            page(value)
+        assert err.value.args == (detail,)

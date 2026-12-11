@@ -46,6 +46,16 @@ def test_a_location_with_no_strand_reads_as_forward() -> None:
     assert "*Arabidopsis thaliana* · 1:3,631–5,899 (-)" in reverse
 
 
+def test_a_zero_strand_reads_as_forward() -> None:
+    """Only a negative strand is reverse; the lookup record's strand is not
+    validated, so a 0 (unstranded) renders as "+"."""
+    ann = {"seq_region_name": "1", "start": 3631, "end": 5899}
+    zero = _render(annotation=_ok("annotation", {**ann, "strand": 0}))
+    assert "*Arabidopsis thaliana* · 1:3,631–5,899 (+)" in zero
+    reverse = _render(annotation=_ok("annotation", {**ann, "strand": -1}))
+    assert "*Arabidopsis thaliana* · 1:3,631–5,899 (-)" in reverse
+
+
 def test_a_section_note_sits_after_a_blank_line() -> None:
     row = StepRow(step=1, tool="annotation", status="error", elapsed_s=0.1, error="Ensembl down")
     note = synthesis._section_note(row)

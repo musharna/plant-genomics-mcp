@@ -386,10 +386,45 @@ async def test_an_entry_with_no_members_here_is_an_answer_of_zero(httpx_mock: HT
 
 @pytest.mark.asyncio
 async def test_an_answer_without_its_total_is_an_upstream_fault(httpx_mock: HTTPXMock) -> None:
+    """The full text: the service it names (None, or recased) survived (#96)."""
     httpx_mock.add_response(url=SEARCH, json={"results": [ATH]})
+    httpx_mock.add_response(url=SEARCH, json={"results": [ATH]}, headers={"x-total-results": "1"})
     async with httpx.AsyncClient() as client:
-        with pytest.raises(UpstreamUnavailableError, match="x-total-results"):
+        with pytest.raises(UpstreamUnavailableError) as err:
             await uniprot.entry_members(client, "IPR010525", "arabidopsis_thaliana")
+        assert str(err.value) == (
+            "[UpstreamUnavailableError] UniProt search answered without an integer "
+            "'x-total-results' (got None); this is not a count of zero"
+        )
+        # Positive control: not stored, so the page with its total answers.
+        r = await uniprot.entry_members(client, "IPR010525", "arabidopsis_thaliana")
+    assert (r["total"], r["returned"]) == (1, 1)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "problem"),
+    [
+        ([ATH], "UniProt search (entry members) returned unexpected payload: list"),
+        ({"results": {"0": ATH}}, "UniProt search results is not a list: dict"),
+    ],
+)
+async def test_a_page_of_the_wrong_shape_names_the_type_it_got(
+    httpx_mock: HTTPXMock, body: object, problem: str
+) -> None:
+    """The full text: a message of None, or ``type(None)`` named instead of
+    the body's or the results' type, survived (#96)."""
+    total = {"x-total-results": "1"}
+    httpx_mock.add_response(url=SEARCH, json=body, headers=total)
+    httpx_mock.add_response(url=SEARCH, json={"results": [ATH]}, headers=total)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(PlantGenomicsError) as err:
+            await uniprot.entry_members(client, "IPR010525", "arabidopsis_thaliana")
+        assert type(err.value) is PlantGenomicsError
+        assert str(err.value) == problem
+        # Positive control: not stored, so a page of the right shape answers.
+        r = await uniprot.entry_members(client, "IPR010525", "arabidopsis_thaliana")
+    assert r["members"][0]["accession"] == "Q84WU6"
 
 
 @pytest.mark.asyncio
@@ -401,8 +436,13 @@ async def test_only_entry_accessions_it_can_query_are_accepted(httpx_mock: HTTPX
         # Positive control: a well-formed accession reaches UniProt.
         await uniprot.entry_members(client, "IPR010525", "arabidopsis_thaliana")
         for bad in ("ipr010525", "IPR01052", "PTHR31384:SF10", "IPR010525 OR x", "GO:0005634"):
-            with pytest.raises(InvalidArguments):
+            with pytest.raises(InvalidArguments) as err:
                 await uniprot.entry_members(client, bad, "arabidopsis_thaliana")
+            # The full text: its tail (None, or recased) survived (#96).
+            assert str(err.value) == (
+                f"[InvalidArguments] entry_members: {bad!r} is not an InterPro (IPR000000), "
+                "Pfam (PF00000) or PANTHER family (PTHR00000) accession"
+            )
     assert len(httpx_mock.get_requests()) == 1
 
 

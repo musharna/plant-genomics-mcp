@@ -15,7 +15,7 @@ import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
-from plant_genomics_mcp import _http, bar
+from plant_genomics_mcp import __version__, _http, bar
 from plant_genomics_mcp.errors import (
     NotFoundError,
     OrganismNotSupported,
@@ -245,3 +245,150 @@ async def test_a_failure_with_a_payload_is_still_not_a_miss(
     httpx_mock.add_response(url=_AIV_AT, json=_AIV_ARABIDOPSIS_OK)
     async with httpx.AsyncClient() as client:
         assert (await bar.aiv_interactions(client, "AT1G01010"))["count"] == 2
+
+
+# ---------- surviving mutants, round 2 (#96) ----------
+
+
+def test_a_row_without_a_locus_never_matches_the_locus() -> None:
+    """A row with no ``locus`` is compared as "", which no locus equals; a
+    stand-in text there matched the locus of that same spelling."""
+    no_locus = {"species": "Arabidopsis_thaliana", "geneid": "111", "aliases": ["NOLOCUS"]}
+    rows = [no_locus, _row("XXXX", "222", "NAMED")]
+    assert bar._aliases(rows, "XXXX") == ("222", ["NAMED"])
+    assert bar._aliases(rows, "xxxx") == ("222", ["NAMED"])
+    # Positive control: without a row for the locus, the first with a gene id is read.
+    assert bar._aliases(rows, "AT1G01010") == ("111", ["NOLOCUS"])
+
+
+@pytest.mark.asyncio
+async def test_an_ecotype_states_its_own_code_and_no_id_is_an_empty_name(
+    httpx_mock: HTTPXMock,
+) -> None:
+    body = _deep(_EFP_OK)
+    body["data"]["111"]["code"] = "CS6608"
+    del body["data"]["112"]["id"]
+    httpx_mock.add_response(url=_EFP, json=body)
+    async with httpx.AsyncClient() as client:
+        out = await bar.efp_expression(client, "AT1G01010")
+    bay, c24 = out["ecotypes"]
+    assert bay["code"] == "CS6608"
+    assert bay["name"] == "Bay-0 (CS6608) from Bayreuth, Germany"
+    assert c24["code"] == "112"
+    assert c24["name"] == ""
+
+
+@pytest.mark.asyncio
+async def test_an_ecotype_that_is_not_an_object_is_named_with_its_code_and_type(
+    httpx_mock: HTTPXMock,
+) -> None:
+    body = _deep(_EFP_OK)
+    body["data"]["112"] = ["ATGE_112_A"]
+    httpx_mock.add_response(url=_EFP, json=body, is_reusable=True)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as refused:
+            await bar.efp_expression(client, "AT1G01010")
+    assert str(refused.value) == (
+        "[UpstreamUnavailableError] BAR /microarray_gene_expression/world_efp/arabidopsis/"
+        "AT1G01010 answered 200 twice without a readable result (ecotype '112' is list, "
+        "not an object); this is not a count of zero"
+    )
+    # Positive control: every ecotype an object answers.
+    httpx_mock.reset()
+    httpx_mock.add_response(url=_EFP, json=_EFP_OK)
+    async with httpx.AsyncClient() as client:
+        assert (await bar.efp_expression(client, "AT1G01010"))["ecotype_count"] == 2
+
+
+@pytest.mark.asyncio
+async def test_an_ecotype_id_that_is_not_text_fails_on_strip(httpx_mock: HTTPXMock) -> None:
+    """An id without "<br>" is only stripped; reading it as split would name
+    the wrong method in the error the caller sees."""
+    body = _deep(_EFP_OK)
+    body["data"]["112"]["id"] = ["C24 (CS906)"]
+    httpx_mock.add_response(url=_EFP, json=body, is_reusable=True)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as refused:
+            await bar.efp_expression(client, "AT1G01010")
+    assert str(refused.value) == (
+        "[UpstreamUnavailableError] BAR /microarray_gene_expression/world_efp/arabidopsis/"
+        "AT1G01010 answered 200 twice without a readable result (AttributeError: 'list' "
+        "object has no attribute 'strip'); this is not a count of zero"
+    )
+    # Positive control: a text id answers, stripped.
+    httpx_mock.reset()
+    body["data"]["112"]["id"] = "  C24 (CS906)  "
+    httpx_mock.add_response(url=_EFP, json=body)
+    async with httpx.AsyncClient() as client:
+        out = await bar.efp_expression(client, "AT1G01010")
+    assert out["ecotypes"][1]["name"] == "C24 (CS906)"
+
+
+@pytest.mark.asyncio
+async def test_a_404_with_bars_miss_envelope_is_not_found_at_once(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def _no_sleep(_s: float) -> None:
+        return None
+
+    monkeypatch.setattr(_http.asyncio, "sleep", _no_sleep)
+    miss = '{"wasSuccessful": false, "error": "There are no data found for the given gene"}'
+    httpx_mock.add_response(url=_EFP, status_code=404, text=miss)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(NotFoundError) as missed:
+            await bar.efp_expression(client, "AT1G01010")
+    assert str(missed.value) == (
+        "[NotFoundError] BAR /microarray_gene_expression/world_efp/arabidopsis/AT1G01010 "
+        '→ HTTP 404 (not found): {"wasSuccessful": false, "error": '
+        '"There are no data found for the given gene"}'
+    )
+    assert len(httpx_mock.get_requests()) == 1
+    # Positive control: the same request answered 200 is read.
+    httpx_mock.reset()
+    httpx_mock.add_response(url=_EFP, json=_EFP_OK)
+    async with httpx.AsyncClient() as client:
+        assert (await bar.efp_expression(client, "AT1G01010"))["ecotype_count"] == 2
+
+
+@pytest.mark.asyncio
+async def test_the_request_names_this_server_as_its_user_agent(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(url=_EFP, json=_EFP_OK)
+    async with httpx.AsyncClient() as client:
+        await bar.efp_expression(client, "AT1G01010")
+    (req,) = httpx_mock.get_requests()
+    assert req.method == "GET"
+    assert req.headers["User-Agent"] == f"plant-genomics-mcp/{__version__}"
+    assert req.headers["Accept"] == "application/json"
+
+
+@pytest.mark.asyncio
+async def test_a_failed_envelope_is_quoted_to_120_chars(httpx_mock: HTTPXMock) -> None:
+    # str(env) opens with the 35 chars "{'wasSuccessful': False, 'error': '",
+    # so [:120] ends on the last "x" and one more char would show the "y".
+    failed = {"wasSuccessful": False, "error": "x" * 85 + "yz"}
+    httpx_mock.add_response(url=_AIV_AT, json=failed, is_reusable=True)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as refused:
+            await bar.aiv_interactions(client, "AT1G01010")
+    assert str(refused.value) == (
+        "[UpstreamUnavailableError] BAR /interactions/get_paper_by_agi/AT1G01010 answered "
+        "200 twice without a readable result (no wasSuccessful with 'data' or a miss "
+        "'error' in {'wasSuccessful': False, 'error': '" + "x" * 85 + "); "
+        "this is not a count of zero"
+    )
+    # Positive control: a successful envelope answers.
+    httpx_mock.reset()
+    httpx_mock.add_response(url=_AIV_AT, json=_AIV_ARABIDOPSIS_OK)
+    async with httpx.AsyncClient() as client:
+        assert (await bar.aiv_interactions(client, "AT1G01010"))["count"] == 2
+
+
+@pytest.mark.asyncio
+async def test_a_paper_with_no_tags_has_none(httpx_mock: HTTPXMock) -> None:
+    body = _deep(_AIV_ARABIDOPSIS_OK)
+    del body["data"][0]["tags"]
+    body["data"].append({**body["data"][1], "tags": ""})
+    httpx_mock.add_response(url=_AIV_AT, json=body)
+    async with httpx.AsyncClient() as client:
+        out = await bar.aiv_interactions(client, "AT1G01010")
+    assert [p["tags"] for p in out["papers"]] == [[], ["ABA:Misc", "stress:Condition"], []]

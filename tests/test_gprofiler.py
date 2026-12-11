@@ -182,10 +182,16 @@ async def test_go_enrichment_rejects_empty_loci() -> None:
 
 
 @pytest.mark.asyncio
-async def test_go_enrichment_rejects_bad_threshold() -> None:
+async def test_go_enrichment_rejects_bad_threshold(httpx_mock: HTTPXMock) -> None:
     async with httpx.AsyncClient() as client:
-        with pytest.raises(ValueError, match="user_threshold"):
+        with pytest.raises(ValueError) as err:
             await gprofiler.go_enrichment(client, ["AT1G01010"], user_threshold=1.5)
+        assert str(err.value) == "user_threshold must be in (0, 1]"
+        assert httpx_mock.get_requests() == []
+        # Positive control: a threshold inside the range is sent.
+        httpx_mock.add_response(method="POST", url=PROFILE_URL, json=_payload([]))
+        await gprofiler.go_enrichment(client, ["AT1G01010"], user_threshold=0.5)
+    assert json.loads(httpx_mock.get_requests()[0].content)["user_threshold"] == 0.5
 
 
 @pytest.mark.asyncio
@@ -240,8 +246,14 @@ async def test_go_enrichment_empty_sources_falls_back_to_default(httpx_mock: HTT
 async def test_go_enrichment_non_dict_payload_raises(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(method="POST", url=PROFILE_URL, json=["not", "a", "dict"])
     async with httpx.AsyncClient() as client:
-        with pytest.raises(PlantGenomicsError, match="non-dict payload"):
+        with pytest.raises(PlantGenomicsError) as err:
             await gprofiler.go_enrichment(client, ["AT1G01010"])
+        # The message names the type that came instead (#96).
+        assert str(err.value) == ("g:Profiler /api/gost/profile/ returned non-dict payload: list")
+        # Positive control: an object answer is read.
+        httpx_mock.add_response(method="POST", url=PROFILE_URL, json=_payload([]))
+        result = await gprofiler.go_enrichment(client, ["AT1G01010"])
+    assert result["enriched"] == []
 
 
 @pytest.mark.parametrize(
@@ -263,8 +275,12 @@ async def test_an_answer_that_does_not_say_which_genes_failed_raises(
     carries the list, ``[]`` when nothing failed (2026-12-02)."""
     httpx_mock.add_response(method="POST", url=PROFILE_URL, json=body)
     async with httpx.AsyncClient() as client:
-        with pytest.raises(UpstreamUnavailableError, match="genes_metadata.failed"):
+        with pytest.raises(UpstreamUnavailableError) as err:
             await gprofiler.go_enrichment(client, ["AT1G01010", "NOTAGENE"])
+    assert str(err.value) == (
+        "[UpstreamUnavailableError] g:Profiler /api/gost/profile/ answered without a "
+        "meta.genes_metadata.failed list; which genes it could not map is unknown"
+    )
     # Positive control: the same answer with the list is read.
     httpx_mock.add_response(method="POST", url=PROFILE_URL, json=_payload([], failed=["NOTAGENE"]))
     async with httpx.AsyncClient() as client:
@@ -276,8 +292,14 @@ async def test_an_answer_that_does_not_say_which_genes_failed_raises(
 async def test_go_enrichment_result_not_list_raises(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(method="POST", url=PROFILE_URL, json={"result": {"oops": 1}})
     async with httpx.AsyncClient() as client:
-        with pytest.raises(PlantGenomicsError, match="'result' is not a list"):
+        with pytest.raises(PlantGenomicsError) as err:
             await gprofiler.go_enrichment(client, ["AT1G01010"])
+        # The message names the type that came instead (#96).
+        assert str(err.value) == ("g:Profiler /api/gost/profile/ 'result' is not a list: dict")
+        # Positive control: a list of results is read.
+        httpx_mock.add_response(method="POST", url=PROFILE_URL, json=_payload([]))
+        result = await gprofiler.go_enrichment(client, ["AT1G01010"])
+    assert result["enriched"] == []
 
 
 # ---------- live integration (real-execution check) ----------

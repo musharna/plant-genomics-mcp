@@ -436,3 +436,36 @@ async def test_a_body_without_its_count_is_refused_before_the_store(
         good = await planteome.lookup_locus(client, "AT1G01010")
     assert good["total"] == 1
     assert len(httpx_mock.get_requests()) == 3
+
+
+@pytest.mark.asyncio
+async def test_a_response_that_is_not_an_object_is_named_by_its_type(
+    httpx_mock: HTTPXMock,
+) -> None:
+    httpx_mock.add_response(json={"response": []})
+    httpx_mock.add_response(json={"response": []})
+    httpx_mock.add_response(json=_payload([_doc("PO:0000293", "guard cell")]))
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as refused:
+            await planteome.lookup_locus(client, "AT1G01010")
+        # Positive control, same request and cache: the next answer is read.
+        result = await planteome.lookup_locus(client, "AT1G01010")
+    assert str(refused.value) == (
+        "[UpstreamUnavailableError] Planteome /select answered 200 twice without a "
+        "readable result (no 'response' object: got list); this is not a count of zero"
+    )
+    assert result["annotations"][0]["term_id"] == "PO:0000293"
+
+
+@pytest.mark.asyncio
+async def test_the_ontology_is_the_text_before_the_first_colon(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(
+        json=_payload([_doc("PO:0009005", "root"), _doc("TO:CO_321:0000005", "plant height")])
+    )
+    async with httpx.AsyncClient() as client:
+        result = await planteome.lookup_locus(client, "AT1G01010")
+    assert [a["ontology"] for a in result["annotations"]] == ["PO", "TO"]
+    assert result["by_ontology"] == {
+        "PO": [{"term_id": "PO:0009005", "term_name": "root"}],
+        "TO": [{"term_id": "TO:CO_321:0000005", "term_name": "plant height"}],
+    }
