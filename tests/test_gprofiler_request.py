@@ -49,6 +49,17 @@ async def test_the_request_states_every_option_that_changes_the_answer(
     }
     assert req.headers["Accept"] == "application/json"
     assert req.headers["Content-Type"] == "application/json"
+    # httpx sets Content-Type for a JSON body itself, so a misspelled header
+    # name went on the wire beside it unseen (#96): the full set is pinned.
+    assert sorted(req.headers.keys()) == [
+        "accept",
+        "accept-encoding",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+    ]
     assert req.extensions["timeout"]["read"] == 60.0
 
 

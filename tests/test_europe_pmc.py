@@ -309,6 +309,18 @@ async def test_the_journal_is_read_from_where_a_core_record_carries_it(
     assert result["hits"][1]["journalTitle"] is None
 
 
+def test_a_flat_journal_title_is_read_before_the_core_one() -> None:
+    """resultType=core sends no flat journalTitle live (#349), but the
+    projection reads it first when a row has one (a lite-shaped row); #96
+    mutants that read another key survived because no fixture carried it."""
+    flat = europe_pmc._normalize(_one_result(journalTitle="Plant Physiol"))
+    assert flat["journalTitle"] == "Plant Physiol"
+    lite = europe_pmc._normalize(_one_result(journalTitle="Plant Physiol", journalInfo=None))
+    assert lite["journalTitle"] == "Plant Physiol"
+    # Positive control: without the flat key, the core field is read.
+    assert europe_pmc._normalize(_one_result())["journalTitle"] == "The Plant cell"
+
+
 @live_only
 @pytest.mark.asyncio
 async def test_live_hits_carry_a_journal() -> None:

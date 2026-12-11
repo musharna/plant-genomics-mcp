@@ -159,3 +159,13 @@ def test_every_tool_has_a_unique_display_title() -> None:
     titles = [tool.title for tool in server.TOOLS if tool.title]
     duplicates = sorted({t for t in titles if titles.count(t) > 1})
     assert not duplicates, f"display titles must disambiguate tools: {duplicates}"
+
+
+def test_coverage_names_the_registry_organisms_in_order() -> None:
+    """TOOLS is built at import, so mutmut's trampoline never ran ``_coverage``
+    under a mutant (#96: 7 survivors); a direct call at test time does."""
+    assert server._coverage("atted_release") == (
+        "Covers: arabidopsis_thaliana, glycine_max, medicago_truncatula, oryza_sativa, "
+        "solanum_lycopersicum, vitis_vinifera, zea_mays. Any other organism raises "
+        "OrganismNotSupported before any request (both the single and batch forms)."
+    )

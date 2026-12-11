@@ -181,6 +181,22 @@ def test_make_key_param_value_with_separators_no_collision() -> None:
     assert k_one != k_two
 
 
+def test_make_key_sorts_by_name_only_and_keeps_repeated_values_in_order() -> None:
+    """httpx sends ``a=2&a=1`` and ``a=1&a=2`` as different requests, so they
+    need different keys; a sort over the whole (name, value) pair gave them
+    one. A sort by value made two names with one value order-dependent (#96)."""
+    key = cache.make_key
+    assert key("GET", "https://x", "/p", {"a": ["2", "1"]}) == (
+        'GET|https://x|/p|[["a", "2"], ["a", "1"]]'
+    )
+    assert key("GET", "https://x", "/p", {"a": ["1", "2"]}) == (
+        'GET|https://x|/p|[["a", "1"], ["a", "2"]]'
+    )
+    expected = 'GET|https://x|/p|[["a", "1"], ["b", "1"]]'
+    assert key("GET", "https://x", "/p", {"b": "1", "a": "1"}) == expected
+    assert key("GET", "https://x", "/p", {"a": "1", "b": "1"}) == expected
+
+
 def test_get_returns_isolated_copy_not_shared_reference() -> None:
     """audit P5: mutating a value returned by get (or the value passed to set)
     must not corrupt the cached entry for the next reader."""
