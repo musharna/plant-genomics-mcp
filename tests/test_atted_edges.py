@@ -13,7 +13,7 @@ import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
-from plant_genomics_mcp import atted
+from plant_genomics_mcp import __version__, atted
 from plant_genomics_mcp.errors import NotFoundError, UpstreamUnavailableError
 
 _URL = "https://atted.jp/api5/?gene=AT1G01010&topN=25&db=Ath-u.c4-0"
@@ -90,3 +90,64 @@ async def test_an_invalid_locus_is_refused_in_atteds_name(httpx_mock: HTTPXMock)
     async with httpx.AsyncClient() as client:
         out = await atted.lookup_coexpression(client, "AT1G01010", organism="arabidopsis")
     assert out["locus"] == "AT1G01010"
+
+
+@pytest.mark.asyncio
+async def test_the_request_names_this_server_as_its_user_agent(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(url=_URL, json=_OK)
+    async with httpx.AsyncClient() as client:
+        await atted.lookup_coexpression(client, "AT1G01010", organism="arabidopsis")
+    (req,) = httpx_mock.get_requests()
+    assert req.method == "GET"
+    assert req.headers["User-Agent"] == f"plant-genomics-mcp/{__version__}"
+    assert req.headers["Accept"] == "application/json"
+
+
+@pytest.mark.asyncio
+async def test_an_answer_with_neither_result_set_nor_error_quotes_120_chars_of_it(
+    httpx_mock: HTTPXMock,
+) -> None:
+    # str(body) opens with the 10 chars "{'note': '", so [:120] ends on the
+    # last "a" and one more char would show the "b".
+    body = {"note": "a" * 110 + "bcdefghij"}
+    httpx_mock.add_response(url=_URL, json=body, is_reusable=True)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as refused:
+            await atted.lookup_coexpression(client, "AT1G01010", organism="arabidopsis")
+    assert str(refused.value) == (
+        "[UpstreamUnavailableError] ATTED-II /api5/ answered 200 twice without a readable "
+        "result (neither a result_set nor an error in {'note': '" + "a" * 110 + "); "
+        "this is not a count of zero"
+    )
+    # Positive control: an answer with its result_set is read.
+    httpx_mock.reset()
+    httpx_mock.add_response(url=_URL, json=_OK)
+    async with httpx.AsyncClient() as client:
+        out = await atted.lookup_coexpression(client, "AT1G01010", organism="arabidopsis")
+    assert out["returned"] == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("score_type", ["", 7], ids=["empty", "not-a-string"])
+async def test_an_empty_or_non_string_score_type_is_refused_as_no_score_type(
+    httpx_mock: HTTPXMock, score_type: object
+) -> None:
+    """Either half of the check alone refuses; under ``and`` both passed, and
+    the row check then failed naming a score key no row could carry."""
+    bad = {"result_set": [{"type": score_type, "results": [_ROW]}]}
+    httpx_mock.add_response(url=_URL, json=bad, is_reusable=True)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as refused:
+            await atted.lookup_coexpression(client, "AT1G01010", organism="arabidopsis")
+    assert str(refused.value) == (
+        "[UpstreamUnavailableError] ATTED-II /api5/ answered 200 twice without a readable "
+        f"result (result_set[0] declares no score type (type={score_type!r})); "
+        "this is not a count of zero"
+    )
+    # Positive control: a declared score type is read.
+    httpx_mock.reset()
+    httpx_mock.add_response(url=_URL, json=_OK)
+    async with httpx.AsyncClient() as client:
+        out = await atted.lookup_coexpression(client, "AT1G01010", organism="arabidopsis")
+    assert out["score_type"] == "z"
+    assert out["neighbors"][0]["score"] == 4.58

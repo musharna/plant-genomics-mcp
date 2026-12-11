@@ -363,3 +363,14 @@ async def test_a_bridge_error_carries_one_tag(httpx_mock: HTTPXMock) -> None:
     )
     assert down.value.status == 503
     assert [p["name"] for p in ok["pathways"]] == ["Glycolysis"]
+
+
+def test_a_link_pair_splits_on_its_tab_only() -> None:
+    """The gene column is ``[^\\t]+`` in ``_LINK_LINE``, so a bridged id with a
+    space passes the shape and must still be read as one column."""
+    body = "osa:4326 813\tpath:osa00010\nosa:4326 813\tpath:osa00020\n"
+    assert kegg._link_shape(body) == body
+    assert kegg._parse_link_pathway(body, "osa:4326 813") == ["osa00010", "osa00020"]
+    # Positive control: an id without a space reads the same way.
+    plain = "osa:4326813\tpath:osa00010\n"
+    assert kegg._parse_link_pathway(plain, "osa:4326813") == ["osa00010"]
