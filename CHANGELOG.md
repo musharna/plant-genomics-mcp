@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **A malformed id from Ensembl is an outage, not "invalid locus" (#96).**
+  A transcript's own id, which `get_sequence` fetches by, was checked only
+  where it entered the request path. A malformed one was stored for the
+  whole TTL, served by `ensembl_plants_lookup_locus`, and reported as the
+  user's `NotFoundError: invalid locus`. The lookup now refuses it before
+  storing, as #328 did for the canonical transcript: it is asked for once
+  more, then reported as `UpstreamUnavailableError`.
+
 - **The nightly's last 139 surviving mutants are killed or listed (#96).**
   Once the equivalents list was in, 139 survivors were left counted. 123 are
   now killed by tests across 22 test files: error and notice text pinned in
