@@ -101,6 +101,11 @@ def _lookup_shape(value: object) -> dict[str, Any]:
     for key in ("id", "species"):
         if not isinstance(record.get(key), str):
             raise _http.UnreadableBody(f"no string {key!r} in {str(record)[:120]}")
+    # A transcript's or translation's own id is what ``get_sequence`` splices
+    # into its path (``_product_id``): a malformed one read as the user's
+    # "invalid locus", the #328 fault on the other branch.
+    if not _spliceable(record["id"]):
+        raise _http.UnreadableBody(f"id is {record['id']!r}, not an id")
     # A canonical transcript, when named, is an id: the tool's schema says a
     # string, and ``get_sequence`` splices it into a path. A non-string one was
     # served outside that schema, and a malformed one reached the path check
@@ -251,19 +256,18 @@ async def _product_id(client: httpx.AsyncClient, locus: str, organism: str | int
     """
     record = await lookup_locus(client, locus, organism=organism)
     if record.get("object_type") != "Gene":
-        target = record.get("id")
+        target: str = record["id"]
     else:
-        target = record.get("canonical_transcript")
-        if not target:
+        transcript = record.get("canonical_transcript")
+        if not transcript:
             raise NotFoundError(
                 f"Ensembl Plants: {locus} has no canonical transcript, so no cds/cdna/protein"
             )
-    if not isinstance(target, str):
-        raise PlantGenomicsError(
-            f"Ensembl Plants /lookup/id/{locus} returned no usable id: {target!r}"
-        )
-    # Upstream data spliced into a path: held to the same shape as user input.
-    return validators.assert_valid_locus(target, backend="Ensembl Plants")
+        target = transcript
+    # Upstream data spliced into a path is held to the shape of user input by
+    # ``_lookup_shape``, before the record is stored: both ids it can pick here
+    # are spliceable strings, so a bad one is an outage, never "invalid locus".
+    return validators.canonical_locus(target)
 
 
 def _sequence_shape(raw: object) -> dict[str, Any]:

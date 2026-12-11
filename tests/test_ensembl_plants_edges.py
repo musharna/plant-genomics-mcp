@@ -562,31 +562,39 @@ def test_a_canonical_transcript_keeps_its_trailing_dot_when_the_gene_has_a_versi
     assert unversioned["canonical_transcript"] == "AT1G01010.1"
 
 
-# ---------- a transcript record's own id is held to the locus shape ----------
+# ---------- a record's own id is held to the locus shape ----------
 
 
 @pytest.mark.asyncio
-async def test_a_transcript_record_with_a_malformed_id_is_refused_in_ensembl_plants_name(
-    httpx_mock: HTTPXMock,
+@pytest.mark.parametrize(
+    "record_id",
+    # "AT1G01020.1/x" breaks LOCUS_RE; ".." passes it with no identifier
+    # character, which the splice point refuses (#336 review).
+    ["AT1G01020.1/x", ".."],
+    ids=["not-an-id", "dots"],
+)
+async def test_an_unusable_record_id_is_an_outage_and_not_stored(
+    httpx_mock: HTTPXMock, record_id: str
 ) -> None:
-    """A non-Gene record's id is used as the sequence id; only its being a
-    string is checked at the lookup, so the path check names the backend."""
-    httpx_mock.add_response(
-        url=_LOOKUP.format("AT1G01010.1"),
-        json=_lookup_record("AT1G01010.1/x", object_type="Transcript"),
-    )
-    httpx_mock.add_response(
-        url=_LOOKUP.format("AT1G01020.1"),
-        json=_lookup_record("AT1G01020.1", object_type="Transcript"),
-    )
+    """A transcript's own id is the one ``get_sequence`` asks for. A malformed
+    one was stored, served by ``lookup_locus``, and reported by ``get_sequence``
+    as the user's ``NotFoundError: invalid locus``: the #328 fault, for the
+    id instead of the canonical transcript."""
+    bad = _lookup_record(record_id, object_type="Transcript")
+    for body in (bad,) * 4 + (_lookup_record("AT1G01020.1", object_type="Transcript"),):
+        httpx_mock.add_response(url=_LOOKUP.format("AT1G01020.1"), json=body)
     httpx_mock.add_response(url=_PROTEIN_AT1G01020, json=_protein(_REAL))
-    async with httpx.AsyncClient() as client:
-        with pytest.raises(NotFoundError) as caught:
-            await ensembl_plants.get_sequence(client, "AT1G01010.1")
-        # Positive control: a well-formed transcript id is fetched.
-        result = await ensembl_plants.get_sequence(client, "AT1G01020.1")
-    assert str(caught.value) == (
-        "[NotFoundError] Ensembl Plants: invalid locus 'AT1G01010.1/x' "
-        "(must match ^[A-Za-z0-9._-]+\\Z)"
+    expected = (
+        "[UpstreamUnavailableError] Ensembl Plants /lookup/id/AT1G01020.1 answered 200 twice "
+        f"without a readable result (id is {record_id!r}, not an id); this is not a count of zero"
     )
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as looked_up:
+            await ensembl_plants.lookup_locus(client, "AT1G01020.1")
+        with pytest.raises(UpstreamUnavailableError) as sequenced:
+            await ensembl_plants.get_sequence(client, "AT1G01020.1")
+        # Positive control: nothing was stored, so a well-formed transcript
+        # record is read and its id is the one the protein is fetched by.
+        result = await ensembl_plants.get_sequence(client, "AT1G01020.1")
+    assert str(looked_up.value) == str(sequenced.value) == expected
     assert result["sequence"] == _REAL
