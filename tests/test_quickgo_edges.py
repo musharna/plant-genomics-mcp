@@ -104,3 +104,21 @@ async def test_the_reason_a_taxon_name_is_missing_is_stated_whole(httpx_mock: HT
         "QuickGO /annotation/search exhausted 1 retries (last HTTP 500)) "
         "and answered the same search without it"
     )
+
+
+def test_each_aspect_dedupes_its_own_terms() -> None:
+    """A term listed under two aspects is kept under both; one shared set
+    dropped it from the second."""
+    rows = [
+        {"goAspect": "biological_process", "goId": "GO:1", "goName": "one"},
+        {"goAspect": "biological_process", "goId": "GO:1", "goName": "one"},
+        {"goAspect": "molecular_function", "goId": "GO:1", "goName": "one"},
+        {"goAspect": "molecular_function", "goId": "GO:2", "goName": "two"},
+    ]
+    assert quickgo._rollup_by_aspect(rows) == {
+        "biological_process": [{"goId": "GO:1", "goName": "one"}],
+        "molecular_function": [
+            {"goId": "GO:1", "goName": "one"},
+            {"goId": "GO:2", "goName": "two"},
+        ],
+    }
