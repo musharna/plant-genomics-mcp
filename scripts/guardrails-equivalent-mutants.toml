@@ -745,14 +745,6 @@ diff = '''
 why = "prefix is always a str (ensembl_id_prefix_for returns '' when none, organisms.py:440) and removeprefix('') is the identity (#328)"
 
 [[mutant]]
-function = "plant_genomics_mcp.ensembl_plants.x__product_id"
-diff = '''
--            f"Ensembl Plants /lookup/id/{locus} returned no usable id: {target!r}"
-+            None
-'''
-why = "unreachable now: _lookup_shape requires a string id and a spliceable string canonical_transcript before the store (ensembl_plants.py:101-110), so target is always a str at line 261"
-
-[[mutant]]
 function = "plant_genomics_mcp.ensembl_plants.x__spliceable"
 diff = '''
 -        validators.assert_valid_locus(transcript, backend="Ensembl Plants")
