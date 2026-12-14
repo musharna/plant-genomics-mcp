@@ -19,7 +19,7 @@ import pytest
 from pytest_httpx import HTTPXMock
 
 from plant_genomics_mcp import jaspar, uniprot
-from plant_genomics_mcp.errors import NotFoundError, PlantGenomicsError
+from plant_genomics_mcp.errors import NotFoundError, PlantGenomicsError, UpstreamUnavailableError
 from tests.test_jaspar import _DETAIL, _fake_uniprot
 
 # Literals, not the module's constants (#310 review).
@@ -223,6 +223,48 @@ async def test_a_search_row_without_a_matrix_id_is_not_a_candidate(
     assert [m["matrix_id"] for m in r["motifs"]] == ["MA0570.1"]
     assert r["unchecked_candidates"] == 0
     assert len(httpx_mock.get_requests()) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad", ["MA0570/versions", "..", "MA0570.1?x=1"])
+async def test_a_search_row_whose_id_is_not_a_jaspar_id_is_never_fetched(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch, bad: str
+) -> None:
+    # Spliced into the detail path, ``MA0570/versions`` asked the versions
+    # endpoint and stored the answer under its cache key, unchecked by its shape.
+    monkeypatch.setattr(uniprot, "lookup_locus", _fake_uniprot("Q9M7Q5"))
+    rows = [{"matrix_id": bad}, {"matrix_id": "MA0570.1"}]
+    httpx_mock.add_response(url=_search("ABF1"), json={"results": rows})
+    httpx_mock.add_response(url=f"{_API}/MA0570.1/", json=_DETAIL)
+    async with httpx.AsyncClient() as client:
+        r = await jaspar.lookup_locus(client, "AT1G49720")
+    # Positive control: the row with a JASPAR id is still fetched and found.
+    assert [m["matrix_id"] for m in r["motifs"]] == ["MA0570.1"]
+    assert [str(q.url) for q in httpx_mock.get_requests()] == [_search("ABF1"), f"{_API}/MA0570.1/"]
+
+
+@pytest.mark.asyncio
+async def test_a_versions_row_whose_id_is_not_a_jaspar_id_is_an_outage_and_not_stored(
+    httpx_mock: HTTPXMock,
+) -> None:
+    # The newest row's id is spliced into the detail path: ``MA0570/versions``
+    # was answered from this very versions entry, read as a matrix.
+    bad = {"results": [{"matrix_id": "MA0570/versions", "version": 2}]}
+    httpx_mock.add_response(url=f"{_API}/MA0570/versions/", json=bad)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as e:
+            await jaspar.lookup_matrix(client, "MA0570")
+    assert str(e.value) == (
+        "[UpstreamUnavailableError] JASPAR /api/v1/matrix/MA0570/versions/ returned unexpected"
+        " payload: versions row 0 matrix_id is 'MA0570/versions', not a JASPAR id"
+    )
+    # Positive control: nothing was stored, so the next call asks again and resolves.
+    good = {"results": [{"matrix_id": "MA0570.1", "version": 1}]}
+    httpx_mock.add_response(url=f"{_API}/MA0570/versions/", json=good)
+    httpx_mock.add_response(url=f"{_API}/MA0570.1/", json=_DETAIL)
+    async with httpx.AsyncClient() as client:
+        assert (await jaspar.lookup_matrix(client, "MA0570"))["matrix_id"] == "MA0570.1"
+    assert len(httpx_mock.get_requests()) == 3
 
 
 @pytest.mark.asyncio
