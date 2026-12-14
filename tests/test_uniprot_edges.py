@@ -56,7 +56,11 @@ def test_a_gene_without_a_name_does_not_hide_the_next_gene() -> None:
 
 @pytest.mark.parametrize(
     ("hit", "shown"),
-    [({"uniProtkbId": "X_ARATH"}, "None"), ({"primaryAccession": "Q9M7Q5/../x"}, "'Q9M7Q5/../x'")],
+    [
+        ({"uniProtkbId": "X_ARATH"}, "None"),
+        ({"primaryAccession": "Q9M7Q5/../x"}, "'Q9M7Q5/../x'"),
+        ({"primaryAccession": "Q9M7Q5\n"}, "'Q9M7Q5\\n'"),
+    ],
 )
 def test_a_record_whose_accession_is_not_an_accession_is_refused(
     hit: dict[str, Any], shown: str
@@ -501,3 +505,12 @@ async def test_a_search_row_whose_accession_is_not_an_accession_is_an_outage_and
     async with httpx.AsyncClient() as client:
         assert (await uniprot.lookup_locus(client, "AT1G01010"))["primaryAccession"] == "Q0WV96"
     assert len(httpx_mock.get_requests()) == 2
+
+
+def test_an_accession_with_a_trailing_newline_is_not_an_accession() -> None:
+    # ``$`` matches before a final newline; the pattern is anchored with ``\Z``.
+    assert not uniprot._looks_like_uniprot_accession("Q9M7Q5\n")
+    assert not uniprot._looks_like_uniprot_accession("Q9M7Q5.1\n")
+    # Positive control: the bare and versioned accessions still are.
+    assert uniprot._looks_like_uniprot_accession("Q9M7Q5")
+    assert uniprot._looks_like_uniprot_accession("Q9M7Q5.1")

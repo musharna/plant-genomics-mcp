@@ -47,8 +47,10 @@ NO_ENTRY_404_RE = re.compile(r"Resource not found")
 # Either the 6-char legacy form (e.g. P12345, Q9LIV2) or the 10-char form
 # (e.g. A0A1B2C3D4). We allow an optional trailing `.N` version suffix
 # because BLAST text reports emit `Q9FLJ2.1` rather than the bare accession.
+# ``\Z``, not ``$``: ``$`` also matches before a trailing newline, so
+# ``"Q9LIV2\n"`` passed and was spliced into InterPro/AlphaFold/PDBe paths.
 _UNIPROT_ACCESSION_RE = re.compile(
-    r"^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})$"
+    r"^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})\Z"
 )
 
 
