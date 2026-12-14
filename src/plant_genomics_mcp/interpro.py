@@ -74,6 +74,18 @@ _PAGE_ROWS = _http.expect_page("count", "results")
 _NEXT_PREFIX = f"{BASE_URL}/interpro/api/"
 
 
+def _on_api(link: str) -> bool:
+    """Whether ``link`` is on InterPro's API as httpx will request it.
+
+    httpx collapses ``..`` segments, so a raw prefix check passed
+    ``…/interpro/api/../../x``, which was asked for at ``/x`` (#96).
+    """
+    try:
+        return str(httpx.URL(link)).startswith(_NEXT_PREFIX)
+    except httpx.InvalidURL:
+        return False
+
+
 def _page_shape(value: object) -> dict[str, Any]:
     """A page whose ``next`` link, if any, stays on InterPro's own API.
 
@@ -82,7 +94,7 @@ def _page_shape(value: object) -> dict[str, Any]:
     """
     page = _PAGE_ROWS(value)
     nxt = page.get("next")
-    if nxt is not None and not (isinstance(nxt, str) and nxt.startswith(_NEXT_PREFIX)):
+    if nxt is not None and not (isinstance(nxt, str) and _on_api(nxt)):
         raise _http.UnreadableBody(f"next link {str(nxt)[:80]!r} is not on {_NEXT_PREFIX}")
     # Rows read as lookup_by_uniprot reads them, before the store: a
     # ``proteins`` or ``metadata`` of the wrong type leaked a raw

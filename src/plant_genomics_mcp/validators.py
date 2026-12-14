@@ -118,6 +118,22 @@ def assert_valid_jaspar_matrix_id(matrix_id: str, *, backend: str) -> None:
         raise NotFoundError(f"{backend}: invalid matrix id {matrix_id!r} (expected e.g. MA0570.1)")
 
 
+def path_safe(value: object) -> bool:
+    """Whether an upstream ``value`` can be spliced into a URL as one segment.
+
+    The check :func:`assert_no_path_metachars` holds a caller's input to, as a
+    predicate: an id an upstream named is spliced where the user's would be, and
+    a ``/``, ``?``, ``#`` or ``..`` in it named another endpoint (#96).
+    """
+    return (
+        isinstance(value, str)
+        and bool(value)
+        and not _PATH_METACHARS.search(value)
+        and not _CONTROL_CHARS.search(value)
+        and value not in _DOT_SEGMENTS
+    )
+
+
 def assert_no_path_metachars(value: str, *, field: str, backend: str) -> None:
     """Raise ``NotFoundError`` if ``value`` contains URL path/query metacharacters.
 

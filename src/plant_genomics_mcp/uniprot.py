@@ -153,7 +153,12 @@ def _normalize(hit: dict[str, Any], locus_query: str) -> dict[str, Any]:
     re-fetch from ``https://rest.uniprot.org/uniprotkb/{accession}.json``
     if they need everything.
     """
-    accession = hit.get("primaryAccession", "")
+    accession = hit.get("primaryAccession")
+    # Every reader splices it into a path (InterPro, AlphaFold, PDBe, the
+    # FASTA fetch) or a query (STRING, QuickGO): one that is not an accession
+    # named another endpoint there. Read here, before the store (#96).
+    if not (isinstance(accession, str) and _UNIPROT_ACCESSION_RE.match(accession)):
+        raise _http.UnreadableBody(f"primaryAccession is {accession!r}, not an accession")
     entry_type = hit.get("entryType", "")
     recommended = (
         hit.get("proteinDescription", {})
@@ -192,7 +197,7 @@ def _normalize(hit: dict[str, Any], locus_query: str) -> dict[str, Any]:
         "organism": organism.get("scientificName"),
         "taxonId": organism.get("taxonId"),
         "sequenceLength": sequence.get("length"),
-        "web_url": f"https://www.uniprot.org/uniprotkb/{accession}" if accession else None,
+        "web_url": f"https://www.uniprot.org/uniprotkb/{accession}",
         # UniProt states its release on every response, so this is the release
         # that produced THIS record. None means the header was absent, never
         # that no release exists.

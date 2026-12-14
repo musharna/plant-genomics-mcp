@@ -34,7 +34,7 @@ from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring as _defused_fromstring  # BioCyc XML is remote input
 
 from plant_genomics_mcp import _http, cache, organisms, validators
-from plant_genomics_mcp.errors import PlantGenomicsError
+from plant_genomics_mcp.errors import PlantGenomicsError, UpstreamUnavailableError
 
 BASE_URL = "https://pmn.plantcyc.org"
 DEFAULT_TIMEOUT = 30.0
@@ -65,6 +65,11 @@ async def _getxml(client: httpx.AsyncClient, orgid: str, frame: str) -> ET.Eleme
     runner, 2026-09-30; local hosts get Incapsula's challenge), so a real frame
     cannot be hidden this way; see test_live_an_unknown_frame_is_a_404_not_an_empty_frame.
     """
+    # Every frame here is one PlantCyc named, spliced raw into the query: a
+    # ``#`` cut the request short, and its answer was stored under the uncut
+    # frame (#96).
+    if not validators.path_safe(frame):
+        raise UpstreamUnavailableError(f"PlantCyc named frame {frame!r}, not a frame id")
     key = cache.make_key("GET", BASE_URL, "/getxml", {"frame": f"{orgid}:{frame}"})
     cached = _CACHE.get(key)
     if cached is not None:

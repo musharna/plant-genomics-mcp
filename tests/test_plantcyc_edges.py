@@ -164,3 +164,24 @@ async def test_an_invalid_locus_is_refused_in_plantcycs_name(httpx_mock: HTTPXMo
     assert str(err.value) == (
         "[NotFoundError] PlantCyc: invalid locus 'AT1G01010; DROP' (must match ^[A-Za-z0-9._-]+\\Z)"
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("frame", ["RXN-1#x", "RXN-1?y", "..", "PWY 1"])
+async def test_a_frame_plantcyc_named_that_is_not_a_frame_id_is_never_asked_for(
+    httpx_mock: HTTPXMock, frame: str
+) -> None:
+    # Spliced raw into ``getxml?ARA:<frame>``, a ``#`` cut the request short
+    # and its answer was stored under the uncut frame (#96).
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as e:
+            await plantcyc._getxml(client, "ARA", frame)
+    assert (
+        str(e.value) == f"[UpstreamUnavailableError] PlantCyc named frame {frame!r}, not a frame id"
+    )
+    assert httpx_mock.get_requests() == []
+    # Positive control: a frame id is asked for.
+    _install_router(httpx_mock)
+    async with httpx.AsyncClient() as client:
+        root = await plantcyc._getxml(client, "ARA", "RXN-1")
+    assert root.find(".//Reaction") is not None

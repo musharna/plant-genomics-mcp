@@ -598,3 +598,35 @@ async def test_an_unusable_record_id_is_an_outage_and_not_stored(
         result = await ensembl_plants.get_sequence(client, "AT1G01020.1")
     assert str(looked_up.value) == str(sequenced.value) == expected
     assert result["sequence"] == _REAL
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("extra", "problem"),
+    [
+        ({"seq_region_name": "1/../x"}, "seq_region_name is '1/../x', not a region name"),
+        ({"seq_region_name": ".."}, "seq_region_name is '..', not a region name"),
+        ({"start": "1"}, "start is '1', not a coordinate"),
+        ({"end": True}, "end is True, not a coordinate"),
+    ],
+)
+async def test_a_region_or_coordinate_that_cannot_form_a_region_path_is_an_outage_and_not_stored(
+    httpx_mock: HTTPXMock, extra: dict[str, object], problem: str
+) -> None:
+    """``locus_variants`` splices the region and coordinates into
+    ``/overlap/region/<slug>/<region>:<start>-<end>``: a region with ``/`` or
+    ``..`` named another endpoint (#96)."""
+    real = {"seq_region_name": "1", "start": 3631, "end": 5899}
+    bad = _lookup_record("AT1G01010", **{**real, **extra})
+    for body in (bad, bad, _lookup_record("AT1G01010", **real)):
+        httpx_mock.add_response(url=_LOOKUP.format("AT1G01010"), json=body)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as e:
+            await ensembl_plants.lookup_locus(client, "AT1G01010")
+        # Positive control: nothing was stored, so a well-formed record is read.
+        good = await ensembl_plants.lookup_locus(client, "AT1G01010")
+    assert str(e.value) == (
+        "[UpstreamUnavailableError] Ensembl Plants /lookup/id/AT1G01010 answered 200 twice "
+        f"without a readable result ({problem}); this is not a count of zero"
+    )
+    assert (good["seq_region_name"], good["start"], good["end"]) == ("1", 3631, 5899)

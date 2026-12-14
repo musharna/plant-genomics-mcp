@@ -99,3 +99,17 @@ async def test_go_terms_are_passed_through(httpx_mock: HTTPXMock) -> None:
     async with httpx.AsyncClient() as client:
         out = await interpro.lookup_by_uniprot(client, "Q9SZ92")
     assert out["domains"][0]["go_terms"] == terms
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "off",
+    ["https://www.ebi.ac.uk/interpro/api/../../x", "https://www.ebi.ac.uk/interpro/api/\x00x"],
+)
+async def test_a_next_link_that_climbs_off_the_api_is_refused(
+    httpx_mock: HTTPXMock, off: str
+) -> None:
+    # The raw prefix check passed both: httpx collapses ``..``, so the first was
+    # asked for at https://www.ebi.ac.uk/x, and refuses to parse the second (#96).
+    text, _ = await _refused_then_good(httpx_mock, json=_page(*_GOOD["results"], nxt=off))
+    assert text == _unreadable(f"next link {off!r} is not on https://www.ebi.ac.uk/interpro/api/")
