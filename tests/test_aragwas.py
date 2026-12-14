@@ -29,7 +29,8 @@ live_only = pytest.mark.skipif(not LIVE, reason="set PLANT_GENOMICS_MCP_LIVE=1 t
 _URL = f"{aragwas.BASE_URL}/api/genes/AT1G01060/associations/"
 # The first page asks for the default limit (one 25-row page).
 _FIRST = f"{_URL}?limit=25"
-_NEXT = f"{_URL}?limit=25&offset=25"
+# Page one held one row, so page two is asked for at offset 1.
+_NEXT = f"{_URL}?limit=25&offset=1"
 
 # Real-shaped association (key names verified live 2026-07-20, AT1G01060).
 _ASSOC: dict[str, Any] = {

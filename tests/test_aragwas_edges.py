@@ -121,3 +121,42 @@ async def test_an_invalid_agi_is_refused_in_aragwass_name(httpx_mock: HTTPXMock)
     httpx_mock.add_response(url=_FIRST, json={"count": 1, "results": [_ASSOC]})
     async with httpx.AsyncClient() as client:
         assert (await aragwas.lookup_locus(client, "AT1G01060"))["locus"] == "AT1G01060"
+
+
+@pytest.mark.asyncio
+async def test_a_next_link_naming_another_endpoint_is_not_fetched(httpx_mock: HTTPXMock) -> None:
+    # Followed, a link naming the gene search stored this page under the key
+    # ``_has_gene`` reads, past its shape. The link only says more rows follow.
+    search = "https://aragwas.1001genomes.org/api/genes/autocomplete/?term=AT1G01060"
+    httpx_mock.add_response(
+        url=_FIRST, json={"count": 2, "links": {"next": search}, "results": [_ASSOC]}
+    )
+    httpx_mock.add_response(
+        url=f"{_FIRST}&offset=1", json={"count": 2, "links": {"next": None}, "results": [_ASSOC]}
+    )
+    async with httpx.AsyncClient() as client:
+        r = await aragwas.lookup_locus(client, "AT1G01060")
+    # Positive control: the second page is still read, on this locus's own URL.
+    assert (r["returned"], r["truncated"]) == (2, False)
+    assert [str(q.url) for q in httpx_mock.get_requests()] == [_FIRST, f"{_FIRST}&offset=1"]
+
+
+@pytest.mark.asyncio
+async def test_a_page_naming_a_next_page_with_no_rows_is_an_outage_and_not_stored(
+    httpx_mock: HTTPXMock,
+) -> None:
+    # Asked for at the offset read so far, the next page would be this one again.
+    empty = {"count": 3, "links": {"next": f"{_FIRST}&offset=25"}, "results": []}
+    httpx_mock.add_response(url=_FIRST, json=empty, is_reusable=True)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as e:
+            await aragwas.lookup_locus(client, "AT1G01060")
+    assert str(e.value) == (
+        "[UpstreamUnavailableError] AraGWAS associations answered 200 twice without a readable"
+        " result (a page naming a next page held no rows); this is not a count of zero"
+    )
+    # Positive control: nothing was stored, so the next call asks again and reads it.
+    httpx_mock.reset()
+    httpx_mock.add_response(url=_FIRST, json={**empty, "links": {"next": None}})
+    async with httpx.AsyncClient() as client:
+        assert (await aragwas.lookup_locus(client, "AT1G01060"))["association_count"] == 3

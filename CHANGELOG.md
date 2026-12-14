@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **AraGWAS pages are asked for on the locus's own URL, not at the link the page names (#96).**
+  `aragwas_associations` followed each page's `next` link, checked only for
+  AraGWAS's host. A link naming another endpoint, the gene search the tool
+  falls back on, stored the page under that endpoint's cache key. The link
+  now says only that more rows follow; the next page is the locus's own URL
+  at the offset read so far, which is the link's form today. A page that
+  names a next page but holds no rows is unreadable: asked again, then
+  `UpstreamUnavailableError`, not stored.
+
 - **A JASPAR id that is not a JASPAR id no longer names another endpoint (#96).**
   The matrix ids in JASPAR's search rows and `versions/` rows go into the
   detail path a matrix is fetched by, and were checked only for being

@@ -73,7 +73,10 @@ def _page_shape(value: object) -> dict[str, Any]:
     page = _PAGE(value)
     for assoc in page["results"]:
         _project(assoc, "")
-    (page.get("links") or {}).get("next")
+    # The next page is asked for at the offset read so far, so a page that names
+    # one but holds no rows would ask for itself again.
+    if (page.get("links") or {}).get("next") and not page["results"]:
+        raise _http.UnreadableBody("a page naming a next page held no rows")
     return page
 
 
@@ -226,6 +229,7 @@ async def lookup_locus(
     associations: list[dict[str, Any]] = []
     total = 0
     pages = 0
+    read = offset
     while url and pages < MAX_PAGES and len(associations) < cap:
         try:
             page = await _get(client, url)
@@ -236,17 +240,19 @@ async def lookup_locus(
             raise
         total = _http.stated_count(page, "count", service="AraGWAS associations")
         associations.extend(_project(assoc, locus) for assoc in page["results"])
+        read += len(page["results"])
         links = page.get("links") or {}
-        # Only follow a same-host next link — the URL comes from the upstream
-        # body, so an off-host value would be an SSRF vector (audit L5).
         next_url = links.get("next")
-        # ``startswith(BASE_URL + "/")`` — a host match, not a bare prefix:
-        # ``BASE_URL`` has no trailing slash, so a plain ``startswith(BASE_URL)``
-        # would also accept ``https://aragwas.1001genomes.org.evil.example/…``
-        # and defeat this same-host SSRF guard.
-        url = (
-            next_url if isinstance(next_url, str) and next_url.startswith(BASE_URL + "/") else None
-        )
+        # The link says only that more rows follow; the next page is asked for
+        # on this locus's own URL at the offset read so far (the link's own
+        # form, live 2026-12-13), never at the link. Followed, a same-host link
+        # could name another endpoint, the gene search ``_has_gene`` reads, and
+        # store this page under its cache key past its shape (#96); off-host it
+        # was an SSRF vector (audit L5). Only a same-host link means more:
+        # ``startswith(BASE_URL + "/")`` is a host match, not a bare prefix,
+        # which would also take ``https://aragwas.1001genomes.org.evil.example/``.
+        more = isinstance(next_url, str) and next_url.startswith(BASE_URL + "/")
+        url = f"{first}&offset={read}" if more else None
         pages += 1
     # An upstream page longer than asked is cut here; the cursor below resumes
     # at the first row not returned, so the cut rows come next, not never.

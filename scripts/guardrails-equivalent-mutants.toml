@@ -247,30 +247,6 @@ why = "header names are case-insensitive in httpx (#318)"
 [[mutant]]
 function = "plant_genomics_mcp.aragwas.x__page_shape"
 diff = '''
--    (page.get("links") or {}).get("next")
-+    (page.get("links") or {}).get(None)
-'''
-why = "the result of .get on links is discarded; a dict answers any key and any other JSON value fails on .get whatever the key (#318)"
-
-[[mutant]]
-function = "plant_genomics_mcp.aragwas.x__page_shape"
-diff = '''
--    (page.get("links") or {}).get("next")
-+    (page.get("links") or {}).get("XXnextXX")
-'''
-why = "the result of .get on links is discarded; a dict answers any key and any other JSON value fails on .get whatever the key (#318)"
-
-[[mutant]]
-function = "plant_genomics_mcp.aragwas.x__page_shape"
-diff = '''
--    (page.get("links") or {}).get("next")
-+    (page.get("links") or {}).get("NEXT")
-'''
-why = "the result of .get on links is discarded; a dict answers any key and any other JSON value fails on .get whatever the key (#318)"
-
-[[mutant]]
-function = "plant_genomics_mcp.aragwas.x__page_shape"
-diff = '''
 -        _project(assoc, "")
 +        _project(assoc, None)
 '''
