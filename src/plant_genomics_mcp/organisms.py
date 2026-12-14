@@ -12,6 +12,7 @@ re-probes the per-backend IDs pre-release to catch upstream drift.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from .errors import OrganismNotFound, OrganismNotSupported
@@ -336,10 +337,10 @@ def _normalize(query: str) -> str:
     """Lower, strip, collapse whitespace/hyphens to underscores."""
     s = query.strip().lower()
     s = s.replace("-", "_").replace(" ", "_")
-    # Collapse runs of underscores from double-spaces, etc.
-    while "__" in s:
-        s = s.replace("__", "_")
-    return s
+    # Collapse runs of underscores from double-spaces, etc. Not a
+    # ``while "__" in s`` loop: one changed token made that loop endless, a
+    # hang no test can fail on, only time out (#96).
+    return re.sub(r"_+", "_", s)
 
 
 def _build_alias_index() -> dict[str, str]:

@@ -2687,15 +2687,17 @@ def _exceeds_depth(value: Any) -> bool:
 
 def _non_finite(value: Any) -> bool:
     """True if ``value`` holds a NaN or infinite float at any depth."""
-    stack: list[Any] = [value]
-    while stack:
-        node = stack.pop()
+    # Every node is read once from a list that only grows, so the walk ends
+    # when no node adds more. A ``while stack: stack.pop()`` walk ran forever
+    # if the pop was lost, a hang no test can fail on, only time out (#96).
+    nodes: list[Any] = [value]
+    for node in nodes:
         if isinstance(node, float) and not math.isfinite(node):
             return True
         if isinstance(node, dict):
-            stack.extend(node.values())
+            nodes.extend(node.values())
         elif isinstance(node, list):
-            stack.extend(node)
+            nodes.extend(node)
     return False
 
 
