@@ -109,7 +109,13 @@ async def _resolve_locus_to_entrez_id(
             f"Ensembl Plants /xrefs returned {count} {suffix}, "
             f"none from EntrezGene"
         )
-    return entrez_ids[0]
+    # Spliced into KEGG's paths (``/link/pathway/osa:<id>``): a non-numeric one
+    # from Ensembl named another KEGG path (#96).
+    entrez = entrez_ids[0]
+    if not (isinstance(entrez, str) and entrez.isascii() and entrez.isdigit()):
+        # The caller names the bridge (``KEGG bridge (Ensembl Plants /xrefs)``).
+        raise UpstreamUnavailableError(f"EntrezGene id {entrez!r} for {locus} is not an Entrez id")
+    return entrez
 
 
 def _text(value: object) -> str:

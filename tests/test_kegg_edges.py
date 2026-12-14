@@ -374,3 +374,33 @@ def test_a_link_pair_splits_on_its_tab_only() -> None:
     # Positive control: an id without a space reads the same way.
     plain = "osa:4326813\tpath:osa00010\n"
     assert kegg._parse_link_pathway(plain, "osa:4326813") == ["osa00010"]
+
+
+@pytest.mark.asyncio
+async def test_an_entrez_id_that_is_not_an_entrez_id_is_never_spliced(
+    httpx_mock: HTTPXMock,
+) -> None:
+    # Spliced into ``/link/pathway/osa:<id>``, ``4326813/../x`` asked another
+    # KEGG path (#96).
+    httpx_mock.add_response(
+        url="https://rest.ensembl.org/xrefs/id/Os01g0100100?species=oryza_sativa",
+        json=[{"dbname": "EntrezGene", "primary_id": "4326813/../x"}],
+    )
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as e:
+            await kegg.lookup_pathways(client, "Os01g0100100", organism="oryza_sativa")
+    assert str(e.value) == (
+        "[UpstreamUnavailableError] KEGG bridge (Ensembl Plants /xrefs): EntrezGene id"
+        " '4326813/../x' for Os01g0100100 is not an Entrez id"
+    )
+    assert len(httpx_mock.get_requests()) == 1  # KEGG never asked
+    # Positive control: a numeric id is the one the bridge hands KEGG.
+    httpx_mock.add_response(
+        url="https://rest.ensembl.org/xrefs/id/Os01g0100200?species=oryza_sativa",
+        json=[{"dbname": "EntrezGene", "primary_id": "4326814"}],
+    )
+    async with httpx.AsyncClient() as client:
+        got = await kegg._resolve_locus_to_entrez_id(
+            client, "Os01g0100200", organism="oryza_sativa"
+        )
+    assert got == "4326814"

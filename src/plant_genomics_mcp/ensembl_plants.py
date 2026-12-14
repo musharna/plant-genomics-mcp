@@ -113,6 +113,17 @@ def _lookup_shape(value: object) -> dict[str, Any]:
     transcript = record.get("canonical_transcript")
     if transcript is not None and not _spliceable(transcript):
         raise _http.UnreadableBody(f"canonical_transcript is {transcript!r}, not an id")
+    # ``locus_variants`` splices the region and coordinates into its path
+    # (``/overlap/region/<slug>/<region>:<start>-<end>``): a region with a
+    # ``/`` or ``..`` named another endpoint (#96). Checked when present: a
+    # translation has none.
+    region = record.get("seq_region_name")
+    if region is not None and not validators.path_safe(region):
+        raise _http.UnreadableBody(f"seq_region_name is {region!r}, not a region name")
+    for key in ("start", "end"):
+        bound = record.get(key)
+        if bound is not None and (isinstance(bound, bool) or not isinstance(bound, int)):
+            raise _http.UnreadableBody(f"{key} is {bound!r}, not a coordinate")
     return record
 
 

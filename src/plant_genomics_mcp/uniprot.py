@@ -47,8 +47,10 @@ NO_ENTRY_404_RE = re.compile(r"Resource not found")
 # Either the 6-char legacy form (e.g. P12345, Q9LIV2) or the 10-char form
 # (e.g. A0A1B2C3D4). We allow an optional trailing `.N` version suffix
 # because BLAST text reports emit `Q9FLJ2.1` rather than the bare accession.
+# ``\Z``, not ``$``: ``$`` also matches before a trailing newline, so
+# ``"Q9LIV2\n"`` passed and was spliced into InterPro/AlphaFold/PDBe paths.
 _UNIPROT_ACCESSION_RE = re.compile(
-    r"^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})$"
+    r"^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})\Z"
 )
 
 
@@ -153,7 +155,12 @@ def _normalize(hit: dict[str, Any], locus_query: str) -> dict[str, Any]:
     re-fetch from ``https://rest.uniprot.org/uniprotkb/{accession}.json``
     if they need everything.
     """
-    accession = hit.get("primaryAccession", "")
+    accession = hit.get("primaryAccession")
+    # Every reader splices it into a path (InterPro, AlphaFold, PDBe, the
+    # FASTA fetch) or a query (STRING, QuickGO): one that is not an accession
+    # named another endpoint there. Read here, before the store (#96).
+    if not (isinstance(accession, str) and _UNIPROT_ACCESSION_RE.match(accession)):
+        raise _http.UnreadableBody(f"primaryAccession is {accession!r}, not an accession")
     entry_type = hit.get("entryType", "")
     recommended = (
         hit.get("proteinDescription", {})
@@ -192,7 +199,7 @@ def _normalize(hit: dict[str, Any], locus_query: str) -> dict[str, Any]:
         "organism": organism.get("scientificName"),
         "taxonId": organism.get("taxonId"),
         "sequenceLength": sequence.get("length"),
-        "web_url": f"https://www.uniprot.org/uniprotkb/{accession}" if accession else None,
+        "web_url": f"https://www.uniprot.org/uniprotkb/{accession}",
         # UniProt states its release on every response, so this is the release
         # that produced THIS record. None means the header was absent, never
         # that no release exists.

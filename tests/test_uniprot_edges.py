@@ -7,6 +7,7 @@ nightly-guardrails 47072808539 (mutmut 3.8.1), re-run locally 2026-12-04.
 from __future__ import annotations
 
 import re
+from typing import Any
 
 import httpx
 import pytest
@@ -49,16 +50,30 @@ def _search_body(accession: str = "Q0WV96") -> dict:
 def test_a_gene_without_a_name_does_not_hide_the_next_gene() -> None:
     """``continue`` -> ``break`` and a ``geneName`` default of None survived:
     no record had a nameless gene before a named one."""
-    hit = {"primaryAccession": "Q1", "genes": [{}, {"geneName": {"value": "ARF5"}}]}
+    hit = {"primaryAccession": "Q00001", "genes": [{}, {"geneName": {"value": "ARF5"}}]}
     assert uniprot._normalize(hit, "AT1G19850")["geneNames"] == ["ARF5"]
 
 
-def test_a_record_without_an_accession_has_no_web_url() -> None:
-    out = uniprot._normalize({"uniProtkbId": "X_ARATH"}, "q")
-    assert (out["primaryAccession"], out["web_url"]) == ("", None)
+@pytest.mark.parametrize(
+    ("hit", "shown"),
+    [
+        ({"uniProtkbId": "X_ARATH"}, "None"),
+        ({"primaryAccession": "Q9M7Q5/../x"}, "'Q9M7Q5/../x'"),
+        ({"primaryAccession": "Q9M7Q5\n"}, "'Q9M7Q5\\n'"),
+    ],
+)
+def test_a_record_whose_accession_is_not_an_accession_is_refused(
+    hit: dict[str, Any], shown: str
+) -> None:
+    # Every reader splices the accession into a path (InterPro, AlphaFold, PDBe,
+    # the FASTA fetch) or a query: one that is not an accession named another
+    # endpoint there, and a record without one was served with no link (#96).
+    with pytest.raises(_http.UnreadableBody) as e:
+        uniprot._normalize(hit, "q")
+    assert str(e.value) == f"[UnreadableBody] primaryAccession is {shown}, not an accession"
     # Positive control: with an accession the link is built.
-    assert uniprot._normalize({"primaryAccession": "Q1"}, "q")["web_url"] == (
-        "https://www.uniprot.org/uniprotkb/Q1"
+    assert uniprot._normalize({"primaryAccession": "Q9M7Q5"}, "q")["web_url"] == (
+        "https://www.uniprot.org/uniprotkb/Q9M7Q5"
     )
 
 
@@ -399,7 +414,7 @@ async def test_a_shared_symbol_names_the_organism_and_a_full_first_page(
     for ``>=``, recased, "XXXX" otherwise) and the taxid passed as None
     survived: no test pinned the refusal's text or held a full page."""
     assert uniprot.SYMBOL_PROBE_SIZE == 25
-    page = [_locus_hit(f"Q{i}", "AT1G59750") for i in range(n_hits - 1)]
+    page = [_locus_hit(f"Q{i:05d}", "AT1G59750") for i in range(n_hits - 1)]
     page.append(_locus_hit("P36397", "AT2G47170"))
 
     async def fake(client: object, q: str, *, size: int = 1) -> list[dict]:
@@ -469,3 +484,33 @@ async def test_an_accession_without_a_fasta_is_not_found_by_its_bare_name(
         "/uniprotkb/P0XXX0.fasta",
         "/uniprotkb/Q0WV96.fasta",
     ]
+
+
+@pytest.mark.asyncio
+async def test_a_search_row_whose_accession_is_not_an_accession_is_an_outage_and_not_stored(
+    httpx_mock: HTTPXMock,
+) -> None:
+    # Spliced by InterPro, AlphaFold and PDBe into their paths, ``Q0WV96/../x``
+    # named another endpoint; stored, it did so for the whole TTL (#96).
+    httpx_mock.add_response(url=SEARCH, json=_search_body("Q0WV96/../x"))
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as e:
+            await uniprot.lookup_locus(client, "AT1G01010")
+    assert str(e.value) == (
+        "[UpstreamUnavailableError] UniProt search returned unexpected payload:"
+        " primaryAccession is 'Q0WV96/../x', not an accession"
+    )
+    # Positive control: nothing was stored, so the next call asks again and reads it.
+    httpx_mock.add_response(url=SEARCH, json=_search_body())
+    async with httpx.AsyncClient() as client:
+        assert (await uniprot.lookup_locus(client, "AT1G01010"))["primaryAccession"] == "Q0WV96"
+    assert len(httpx_mock.get_requests()) == 2
+
+
+def test_an_accession_with_a_trailing_newline_is_not_an_accession() -> None:
+    # ``$`` matches before a final newline; the pattern is anchored with ``\Z``.
+    assert not uniprot._looks_like_uniprot_accession("Q9M7Q5\n")
+    assert not uniprot._looks_like_uniprot_accession("Q9M7Q5.1\n")
+    # Positive control: the bare and versioned accessions still are.
+    assert uniprot._looks_like_uniprot_accession("Q9M7Q5")
+    assert uniprot._looks_like_uniprot_accession("Q9M7Q5.1")

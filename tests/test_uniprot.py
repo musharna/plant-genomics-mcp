@@ -772,7 +772,11 @@ def _hit(accession: str, *loci: str) -> dict:
         # Positive controls: a symbol whose entries are all one gene, and a
         # locus query whose first entry also lists a tandem duplicate.
         ("ARF5", [_hit("P93024", "AT1G19850"), _hit("A0A1P8AQ60", "AT1G19850")], "P93024"),
-        ("at1g19850", [_hit("X1", "AT1G19850", "AT1G19860"), _hit("X2", "AT1G19860")], "X1"),
+        (
+            "at1g19850",
+            [_hit("X1AAA1", "AT1G19850", "AT1G19860"), _hit("X2AAA1", "AT1G19860")],
+            "X1AAA1",
+        ),
     ],
 )
 @pytest.mark.asyncio
