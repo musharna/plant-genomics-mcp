@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Upstream ids are held to the shape of user input before they form a request (#96).**
+  Values one service named were spliced into another request unchecked:
+  - a UniProt accession into InterPro, AlphaFold, PDBe and the FASTA fetch;
+  - an Entrez id from Ensembl into KEGG's paths;
+  - an Ensembl region and its coordinates into the variant query;
+  - a PlantCyc frame into its raw query;
+  - InterPro's next link was checked as a raw string, not as httpx asks for it.
+
+  With a `/`, `?`, `#` or `..` such a value asked another endpoint. Each
+  is now checked before it is stored or sent, and refused as
+  `UpstreamUnavailableError` (asked again first where the answer is stored).
+  A UniProt record without an accession, served before with `web_url: null`,
+  is refused the same way.
+
 - **AraGWAS pages are asked for on the locus's own URL, not at the link the page names (#96).**
   `aragwas_associations` followed each page's `next` link, checked only for
   AraGWAS's host. A link naming another endpoint, the gene search the tool
