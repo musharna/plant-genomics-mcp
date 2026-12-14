@@ -238,8 +238,14 @@ def _versions_shape(value: object) -> dict[str, Any]:
     """
     body = _RESULTS(value)
     for i, row in enumerate(_http.object_rows(body["results"])):
-        if not isinstance(row.get("matrix_id"), str):
+        mid = row.get("matrix_id")
+        if not isinstance(mid, str):
             raise _http.UnreadableBody(f"versions row {i} has no matrix_id: {row!r:.120}")
+        # The newest row's id is spliced into the detail path (``fetch_matrix``):
+        # one that is not a JASPAR id named another endpoint, ``MA0570/versions``
+        # this one, and was answered from that endpoint's cache entry (#96).
+        if not validators.JASPAR_MATRIX_RE.match(mid):
+            raise _http.UnreadableBody(f"versions row {i} matrix_id is {mid!r}, not a JASPAR id")
     return body
 
 
@@ -421,7 +427,15 @@ async def lookup_locus(
     for name in names:
         for row in await _search_candidates(client, name, tax_id):
             mid = row.get("matrix_id")
-            if isinstance(mid, str) and mid not in candidates:
+            # Spliced into the detail path (``fetch_matrix``), an id that is not a
+            # JASPAR id named another endpoint, ``MA0570/versions``, and stored
+            # its body under that endpoint's cache key past that endpoint's
+            # shape check. It is no candidate, like a row with no id (#96).
+            if (
+                isinstance(mid, str)
+                and validators.JASPAR_MATRIX_RE.match(mid)
+                and mid not in candidates
+            ):
                 candidates[mid] = row
     if not candidates:
         return _empty(locus, accession, tax_id, names)

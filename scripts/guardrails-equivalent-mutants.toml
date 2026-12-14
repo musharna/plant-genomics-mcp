@@ -1197,7 +1197,7 @@ diff = '''
 -        raise PlantGenomicsError(f"JASPAR versions/{base_id} returned a row with no matrix_id")
 +        raise PlantGenomicsError(None)
 '''
-why = "unreachable: _versions_shape refuses any versions row without a str matrix_id before the store (jaspar.py:235-236) (#316)"
+why = "unreachable: _versions_shape refuses any versions row without a str matrix_id before the store, and one whose id is not a JASPAR id (jaspar.py:242-248), and no other call can store under the versions/ key since search-row ids are held to JASPAR_MATRIX_RE before they form a detail path (jaspar.py:434-438) (#316, #96)"
 
 [[mutant]]
 function = "plant_genomics_mcp.jaspar.x__search_candidates"
