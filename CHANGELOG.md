@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **A JASPAR id that is not a JASPAR id no longer names another endpoint (#96).**
+  The matrix ids in JASPAR's search rows and `versions/` rows go into the
+  detail path a matrix is fetched by, and were checked only for being
+  strings. One like `MA0570/versions` asked the versions endpoint instead
+  and stored its answer under that endpoint's cache key, so
+  `jaspar_motif` for `MA0570` could read a matrix for its version list, or
+  a version list for its matrix, for the whole TTL. Such a search row is
+  now no candidate, like a row with no id; such a `versions/` row makes the
+  answer unreadable, reported as `UpstreamUnavailableError` and not stored.
+
 - **A malformed id from Ensembl is an outage, not "invalid locus" (#96).**
   A transcript's own id, which `get_sequence` fetches by, was checked only
   where it entered the request path. A malformed one was stored for the
