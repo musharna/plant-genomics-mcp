@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Patterns that check a whole value end in `\Z`, not `$`.** `$` also matches
+  before a trailing newline. The one visible change: an AraGWAS study name that
+  is a tuple repr followed by a newline is now returned as sent, not unwrapped.
 - **Upstream ids are held to the shape of user input before they form a request (#96).**
   Values one service named were spliced into another request unchecked:
   - a UniProt accession into InterPro, AlphaFold, PDBe and the FASTA fetch;
