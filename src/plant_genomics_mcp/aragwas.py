@@ -134,7 +134,7 @@ def _annotation_for(snp: dict[str, Any], locus: str) -> dict[str, Any]:
 # Issue #137: AraGWAS stores study.name as a one-element Python tuple repr,
 # "('As75_raw_Full imputed genotype_amm',)" (live, 2026-09-22). Anchored,
 # no nested quantifiers: one quote, anything but that quote, the same quote.
-_TUPLE_REPR = re.compile(r"^\((['\"])([^'\"]*)\1,\)$")
+_TUPLE_REPR = re.compile(r"^\((['\"])([^'\"]*)\1,\)\Z")
 
 
 def _study_name(name: Any) -> Any:

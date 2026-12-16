@@ -97,7 +97,7 @@ def _alarm_handler(_signum: int, _frame: Any) -> None:  # noqa: ANN401
     raise _WalltimeError("probe walltime exceeded")
 
 
-_NUMERIC_PREFIX_RE = re.compile(r"^(\d+)(.*)$")
+_NUMERIC_PREFIX_RE = re.compile(r"^(\d+)(.*)\Z")
 
 
 def _chr_sort_key(name: str) -> tuple[int, int, str]:

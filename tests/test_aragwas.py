@@ -404,6 +404,10 @@ def test_the_study_name_is_unwrapped_and_its_thresholds_surface() -> None:
     # and a study without thresholds says so rather than inventing any.
     plain = aragwas._project({"study": {"name": "As75_raw"}}, "AT1G19850")
     assert plain["study"]["name"] == "As75_raw" and plain["study"]["thresholds"] == {}
+    # Only an exact tuple repr is unwrapped: one with a trailing newline is
+    # something else, and comes back as sent.
+    tail = aragwas._project({"study": {"name": "('As75_raw',)\n"}}, "AT1G19850")
+    assert tail["study"]["name"] == "('As75_raw',)\n"
 
 
 @live_only

@@ -689,7 +689,7 @@ async def test_region_query_passes_rows_missing_declared_fields_through(
     httpx_mock.add_response(
         url=re.compile(
             r"^https://rest\.ensembl\.org/overlap/region/"
-            r"solanum_lycopersicum_gca000188115v5cm/CM001064\.4:100000-200000\?feature=gene$"
+            r"solanum_lycopersicum_gca000188115v5cm/CM001064\.4:100000-200000\?feature=gene\Z"
         ),
         json=[_TOMATO_GENE],
     )
