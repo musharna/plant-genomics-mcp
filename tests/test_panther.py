@@ -227,15 +227,18 @@ async def test_live_arabidopsis_family() -> None:
 @live_only
 @pytest.mark.asyncio
 async def test_live_a_mapped_gene_with_no_family_is_found_with_null_family() -> None:
-    """PANTHER maps ATMG00940 and annotates GO terms but assigns no family.
+    """PANTHER maps ATMG00940 but assigns it no family.
 
     The schema documents that as found=True with null family and subfamily
-    (arf dossier, unclassified-member); LHY is the classified control.
+    (arf dossier, unclassified-member); LHY is the classified control. Before
+    release 20 the record also carried GO terms; release 20 sends only the
+    mapping and accession (live, 2026-12-17), so the accession is the check
+    that PANTHER mapped this gene.
     """
     async with httpx.AsyncClient() as client:
         unassigned = await panther.lookup_locus(client, "ATMG00940", "arabidopsis")
         classified = await panther.lookup_locus(client, "AT1G01060", "arabidopsis")
     assert unassigned["found"] is True
-    assert unassigned["go_molecular_function"], unassigned
+    assert "AGI_LocusCode=ATMG00940" in unassigned["accession"], unassigned
     assert (unassigned["family_id"], unassigned["subfamily_id"]) == (None, None), unassigned
     assert classified["subfamily_id"].startswith(classified["family_id"] + ":SF"), classified
