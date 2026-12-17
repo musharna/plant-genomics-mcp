@@ -123,6 +123,19 @@ repos:
         # 25 trailing pragmas across the fleet agree. Several lines take a
         # `# pragma: no mutate start` / `end` pair on lines of their own.
 
+      - id: no-dollar-anchored-match
+        name: "regex: a whole-value pattern ending in '$' also matches before a trailing newline (use \\Z or re.fullmatch)"
+        language: system
+        types: [python]
+        entry: python3 scripts/guardrails-hooks.py --dollar-anchor
+        # plant-genomics-mcp, twice: GENE_TREE_ID_RE (2026-12-02) and
+        # _UNIPROT_ACCESSION_RE (#370, 2026-12-13, after a LESSONS line about
+        # the first) ended in `$`, so an id with a trailing newline passed the
+        # check and failed later as a raw httpx InvalidURL. Flags a literal
+        # pattern starting `^` / `\A` (re.compile, re.match, re.search) or given
+        # to re.match, ending in `$`, without MULTILINE. Not flagged: re.fullmatch,
+        # an escaped `\$`, a `\s*$` ending. Escape: `# dollar-ok: <why>` on the call.
+
       - id: no-pathscoped-write-rule
         name: "Claude --allowed-tools: Write(path) matches nothing (use Edit(path)); Edit(/x) is project-relative (real root is //x)"
         language: pygrep
