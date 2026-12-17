@@ -30,7 +30,7 @@ from plant_genomics_mcp import synthesis
 from plant_genomics_mcp.errors import OrganismNotSupported, PlantGenomicsError
 from plant_genomics_mcp.models import StepRow
 
-_ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+_ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
 
 
 def shape(env) -> dict:

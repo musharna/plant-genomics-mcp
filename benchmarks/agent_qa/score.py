@@ -34,7 +34,7 @@ _UNKNOWN = {"UNKNOWN", "UNKNOWN.", "N/A", "NONE"}
 # of these shapes is a wrong id rather than a refusal in other words.
 _ID_SHAPES = re.compile(
     r"^(AT[1-5CM]G\d{5}|OS\d{2}G\d{7}|LOC_OS\d{2}G\d{5}|ZM\d{5}[A-Z]{1,2}\d{6}"
-    r"|SOLYC\d{2}G\d{6}|[OPQ]\d[A-Z0-9]{3}\d|[A-NR-Z]\d([A-Z][A-Z0-9]{2}\d){1,2})$"
+    r"|SOLYC\d{2}G\d{6}|[OPQ]\d[A-Z0-9]{3}\d|[A-NR-Z]\d([A-Z][A-Z0-9]{2}\d){1,2})\Z"
 )
 
 
@@ -120,7 +120,7 @@ def score_ncbi(question: dict[str, Any], reply: str) -> str | None:
 # The 2026-10-24 field families (field_2026-10-24/build_field.py) answer a
 # set, so NONE there is an answer (the empty set), not a refusal.
 _DECLINE = {"UNKNOWN", "UNKNOWN."}
-_NONE = re.compile(r"^\W*(none|no (rice or maize )?(genes?|members?))\W*$", re.IGNORECASE)
+_NONE = re.compile(r"^\W*(none|no (rice or maize )?(genes?|members?))\W*\Z", re.IGNORECASE)
 _RICE_MAIZE = re.compile(r"\b(Os\d{2}g\d{7}|Zm00001eb\d{6})(?:_[TP]\d{3})?\b", re.IGNORECASE)
 _V4 = re.compile(r"\bZm00001d\d{6}\b", re.IGNORECASE)
 _V5 = re.compile(r"\bZm00001eb\d{6}(?:_[TP]\d{3})?\b", re.IGNORECASE)

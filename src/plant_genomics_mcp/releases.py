@@ -52,7 +52,7 @@ _NONE_PUBLISHED = {
 BACKENDS = ("ensembl_plants", "string", "quickgo", "jaspar", "kegg", *_NONE_PUBLISHED)
 
 # KEGG /info/kegg: one tab-indented line per database, "<db>  <entries>  <yyyy/mm/dd>".
-_KEGG_LINE = re.compile(r"^\t(pathway|genes)\s+[\d,]+\s+(\d{4}/\d{2}/\d{2})$")
+_KEGG_LINE = re.compile(r"^\t(pathway|genes)\s+[\d,]+\s+(\d{4}/\d{2}/\d{2})\Z")
 _KEGG_DATABASES = ("pathway", "genes")  # the two kegg_pathways reads
 
 

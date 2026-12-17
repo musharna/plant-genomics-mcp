@@ -83,9 +83,9 @@ CANDIDATE_RE = re.compile(r"auxin|\bARF|\bB3\b", re.IGNORECASE)
 # Locus-id shapes per organism, for classifying `gramene_homologs` rows,
 # which carry no per-row taxon (`gaps.jsonl`, `identifier-with-no-tool`).
 LOCUS_SHAPES: dict[str, re.Pattern[str]] = {
-    "arabidopsis_thaliana": re.compile(r"^AT[1-5CM]G\d{5}$"),
-    "oryza_sativa": re.compile(r"^Os\d{2}g\d{7}$"),
-    "triticum_aestivum": re.compile(r"^TraesCS\w+G\d+$"),
+    "arabidopsis_thaliana": re.compile(r"^AT[1-5CM]G\d{5}\Z"),
+    "oryza_sativa": re.compile(r"^Os\d{2}g\d{7}\Z"),
+    "triticum_aestivum": re.compile(r"^TraesCS\w+G\d+\Z"),
 }
 # OrthoDB's `organism` strings for the same three.
 ORTHODB_ORGANISMS: dict[str, str] = {

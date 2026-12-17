@@ -440,7 +440,7 @@ def _raw_diff(merge_base: str, rev: str, git_dir: str) -> bytes:
 # (40 hex for SHA-1, 64 for SHA-256) BEFORE it reaches a git argv. The
 # remote sha is not needed: the gate's base ref, not the remote's current
 # tip, decides what counts as newly added text.
-_SHA_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+_SHA_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 
 
 def pre_push_revs(stdin_text: str) -> list[tuple[str, str]]:
