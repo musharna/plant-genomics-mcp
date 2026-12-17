@@ -34,7 +34,7 @@ def declared_extras(repo: Path) -> list[str]:
     """
     names, inside = [], False
     for ln in (repo / "pyproject.toml").read_text().splitlines():
-        head = re.match(r"\s*\[\s*([^\]]+?)\s*\]\s*(#.*)?$", ln)
+        head = re.match(r"\s*\[\s*([^\]]+?)\s*\]\s*(#.*)?\Z", ln)
         if head:
             inside = head.group(1) == "project.optional-dependencies"
         elif inside:

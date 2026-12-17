@@ -17,7 +17,7 @@ check() { # hook, filename, content, expect(pass|fail)
 	printf '%s\n' "$content" >"$tmp/r/$f"
 	out=$(cd "$tmp/r" && git add -A && uvx pre-commit run "$hook" --files "$f" 2>&1) && got=pass || got=fail
 	# A crash exits 1 too: an AST hook's rejection must name the file and line.
-	case $hook in no-bare-replace | no-fixed-wait-py | no-ignored-mutmut-pragma)
+	case $hook in no-bare-replace | no-fixed-wait-py | no-ignored-mutmut-pragma | no-dollar-anchored-match)
 		if [[ $got == fail ]] && ! grep -qE "^${f//./\\.}:[0-9]+: " <<<"$out"; then
 			got="a crash, not a hit ($(grep -m1 -E 'Error|Exception' <<<"$out" || true))"
 		fi
@@ -126,6 +126,25 @@ check no-ignored-mutmut-pragma q.py 'x = f(a)  # pragma: no mutate' pass
 check no-ignored-mutmut-pragma q2.py $'for a, b in zip(x, y, strict=True):  # pragma: no mutate\n    pass' pass
 check no-ignored-mutmut-pragma q3.py $'# pragma: no mutate start\nx = f(\n    a,\n)\n# pragma: no mutate end' pass
 check no-ignored-mutmut-pragma q4.py 'note = "a,  # pragma: no mutate"' pass
+check no-dollar-anchored-match d.py 'ACC = re.compile(r"^[A-Z0-9]+$")' fail
+check no-dollar-anchored-match d2.py 'm = re.match(r"[A-Z]+$", s)' fail
+check no-dollar-anchored-match d9.py 'ACC = re.compile(r"^a$", __import__("re").I)' fail
+check no-dollar-anchored-match d10.py 'ACC = re.compile(r"^a$  ", re.X)' fail
+check no-dollar-anchored-match d3.py 'ACC = re.compile(r"(?i)^[a-z]+$", re.ASCII)' fail
+check no-dollar-anchored-match d4.py $'ACC = re.compile(\n    r"^a"\n    r"b$"\n)' fail
+check no-dollar-anchored-match d5.py 'ACC = __import__("re").compile(r"^[OPQ][0-9]$|^[A-N][0-9]$")' fail
+check no-dollar-anchored-match d6.py $'import re as regex\nACC = regex.compile(r"^a$")' fail
+check no-dollar-anchored-match d7.py $'from re import compile as rc\nACC = rc(r"^a$")' fail
+check no-dollar-anchored-match d8.py 'URL = re.compile(rf"^https://x/{species}(\?.*)?$")' fail
+check no-dollar-anchored-match e.py 'ACC = re.compile(r"^[A-Z0-9]+\Z")' pass
+check no-dollar-anchored-match e8.py 'URL = re.compile(rf"^https://x/{species}\Z")' pass
+check no-dollar-anchored-match e9.py $'import re as regex\nLINE = regex.compile(r"^a$", regex.M)' pass
+check no-dollar-anchored-match e2.py 'ok = re.fullmatch(r"[A-Z0-9]+", s)' pass
+check no-dollar-anchored-match e3.py 'SUFFIX = re.search(r"\.py$", name)' pass
+check no-dollar-anchored-match e4.py 'LINE = re.compile(r"^key: (.*)$", re.MULTILINE)' pass
+check no-dollar-anchored-match e5.py 'PRICE = re.compile(r"^cost \$")' pass
+check no-dollar-anchored-match e6.py 'FENCE = re.compile(r"^\s*```+\s*$")' pass
+check no-dollar-anchored-match e7.py 'ACC = re.compile(r"^[A-Z]+$")  # dollar-ok: only ever used with .fullmatch' pass
 # Every hit is reported, not only the first (pygrep --multiline stops at one per file).
 printf '%s\n' 'page.wait_for_timeout(1)' 'x = 1' 'page.wait_for_timeout(2)' 'page.wait_for_timeout(3)' >"$tmp/r/m.py"
 hits=$(cd "$tmp/r" && git add -A && uvx pre-commit run no-fixed-wait-py --files m.py 2>&1 | grep -cE '^m\.py:[0-9]+:' || true)

@@ -56,6 +56,8 @@ Each rule is an incident, not a preference:
 - A workflow `uses:` pins a full commit SHA with the version as a comment, never a tag.
 - A trailing `# pragma: no mutate` ends a one-line statement; inside brackets or
   after a multi-line statement mutmut ignores it. Wrap lines in `start` / `end`.
+- A pattern that checks a whole value ends in `\Z` or goes to `re.fullmatch`, never
+  `$`: without MULTILINE, `$` also matches before a trailing newline.
 
 Never narrow, skip or `--no-verify` a hook to get a commit through. If a hook
 is wrong, fix the hook in `repo-template` and resync.

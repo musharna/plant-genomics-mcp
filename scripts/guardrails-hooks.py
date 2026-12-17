@@ -32,6 +32,18 @@ it covers the first line, not the one it sits on. data-aggregator-mcp #342
 (2026-10-19) added two inside brackets; both suppressed nothing and the nightly
 kept their mutants. Several lines take a `# pragma: no mutate start` / `end`
 pair, each on a line of its own (those are not trailing, so not checked here).
+
+dollar-anchor (`--dollar-anchor`, hook no-dollar-anchored-match): a pattern
+literal that is meant to match the whole value but ends in `$`. Without
+MULTILINE, `$` also matches before a trailing newline, so `^[A-Z0-9]+$` passes
+"Q9LIV2\\n", which then fails downstream (a raw httpx InvalidURL) or reaches a
+path. Whole-value means it starts with `^` or `\\A` (re.compile, re.match,
+re.search), or it is given to re.match. Use `\\Z`, or `re.fullmatch` with no
+anchors. re.fullmatch, MULTILINE patterns and a `\\s*$` ending (it already takes
+the newline) are not checked. Excused by a
+`# dollar-ok: <why>` comment on any line the call spans. plant-genomics-mcp
+made this miss twice (GENE_TREE_ID_RE, then `_UNIPROT_ACCESSION_RE`), the
+second after a lesson about the first.
 """
 
 import ast
@@ -280,9 +292,134 @@ def mutmut_pragma(_tree, src):
             start = tok.start[0]
 
 
+DOLLAR_OK = re.compile(r"dollar-ok:[ \t]*\S")
+MSG_DOLLAR = (
+    "a whole-value pattern ending in '$' also matches before a trailing newline:"
+    " end it with \\Z, or use re.fullmatch (or '# dollar-ok: <why>' on the call)"
+)
+_RE_CALLS = {"compile": 1, "match": 2, "search": 2}  # positional index of flags
+_INLINE_FLAGS = re.compile(r"\(\?([aiLmsux]+)\)")
+
+
+def _re_bindings(tree):
+    """Names bound to the re module, and to re.compile / match / search, by any import."""
+    mods, funcs = {"re"}, {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            mods |= {a.asname or a.name for a in n.names if a.name == "re"}
+        elif isinstance(n, ast.ImportFrom) and n.module == "re" and not n.level:
+            for a in n.names:
+                if a.name in _RE_CALLS:
+                    funcs[a.asname or a.name] = a.name
+    return mods, funcs
+
+
+def _is_re_module(expr, mods):
+    if isinstance(expr, ast.Name):
+        return expr.id in mods
+    # __import__("re")
+    return (
+        isinstance(expr, ast.Call)
+        and isinstance(expr.func, ast.Name)
+        and expr.func.id == "__import__"
+        and len(expr.args) == 1
+        and isinstance(expr.args[0], ast.Constant)
+        and expr.args[0].value == "re"
+    )
+
+
+def _re_call(node, mods, funcs):
+    """'compile' / 'match' / 'search' for a call into re by any spelling; else None."""
+    f = node.func
+    if isinstance(f, ast.Attribute) and _is_re_module(f.value, mods):
+        return f.attr if f.attr in _RE_CALLS else None
+    if isinstance(f, ast.Name):
+        return funcs.get(f.id)
+    return None
+
+
+def _pattern_text(expr):
+    """A literal pattern's text; an f-string's with each {field} as one character."""
+    if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+        return expr.value
+    if isinstance(expr, ast.JoinedStr):
+        text = ""
+        for v in expr.values:
+            text += v.value if isinstance(v, ast.Constant) else "\x00"
+        return text
+    return None
+
+
+def _flag_names(expr, mods):
+    """Names of re flags in a flags expression; None if it is not plain re.X | re.Y."""
+    names = set()
+    for n in ast.walk(expr):
+        if isinstance(n, ast.Attribute) and _is_re_module(n.value, mods):
+            names.add(n.attr)
+        elif isinstance(n, ast.Name) and n.id not in mods and n.id != "__import__":
+            return None  # a variable: what it holds is unknown
+    return names
+
+
+def _ends_in_dollar(pat, verbose):
+    if verbose:
+        pat = pat.rstrip()
+    if not pat.endswith("$"):
+        return False
+    slashes = len(pat) - len(pat[:-1].rstrip("\\")) - 1
+    if slashes % 2:  # an escaped '\$' is a literal dollar sign
+        return False
+    # '\s*$' already takes a trailing newline: it matches what '\s*\Z' does
+    return not pat[:-1].endswith("\\s*")
+
+
+def _dollar_ok_lines(src):
+    lines = set()
+    for tok in tokenize.generate_tokens(io.StringIO(src).readline):
+        if tok.type == tokenize.COMMENT and DOLLAR_OK.search(tok.string):
+            lines.add(tok.start[0])
+    return lines
+
+
+def dollar_anchor(tree, src):
+    ok = None
+    mods, funcs = _re_bindings(tree)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        kind = _re_call(node, mods, funcs)
+        if kind is None or not node.args:
+            continue
+        text = _pattern_text(node.args[0])
+        if text is None:
+            continue
+        flags = set()
+        given = [kw.value for kw in node.keywords if kw.arg == "flags"]
+        if len(node.args) > _RE_CALLS[kind]:
+            given.append(node.args[_RE_CALLS[kind]])
+        for expr in given:
+            names = _flag_names(expr, mods)
+            if names is None:
+                break
+            flags |= names
+        else:
+            lead = _INLINE_FLAGS.match(text)
+            if lead:
+                flags |= set(lead.group(1).upper())
+                text = text[lead.end() :]
+            if flags & {"M", "MULTILINE"}:
+                continue
+            whole = kind == "match" or text.startswith(("^", "\\A"))
+            if whole and _ends_in_dollar(text, bool(flags & {"X", "VERBOSE"})):
+                ok = _dollar_ok_lines(src) if ok is None else ok
+                if not _excused(node, ok):
+                    yield node.lineno, MSG_DOLLAR
+
+
 CHECKS = (bare_replace, defused_parseerror)
 FIXED_WAIT_CHECKS = (fixed_wait,)
 MUTMUT_PRAGMA_CHECKS = (mutmut_pragma,)
+DOLLAR_ANCHOR_CHECKS = (dollar_anchor,)
 
 
 def check_files(paths, checks=CHECKS):
@@ -307,4 +444,6 @@ if __name__ == "__main__":
         sys.exit(check_files(args[1:], FIXED_WAIT_CHECKS))
     if args[:1] == ["--mutmut-pragma"]:
         sys.exit(check_files(args[1:], MUTMUT_PRAGMA_CHECKS))
+    if args[:1] == ["--dollar-anchor"]:
+        sys.exit(check_files(args[1:], DOLLAR_ANCHOR_CHECKS))
     sys.exit(check_files(args))
