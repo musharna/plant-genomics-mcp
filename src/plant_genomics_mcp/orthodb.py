@@ -29,7 +29,8 @@ BASE_URL = "https://data.orthodb.org"
 # Every request names the release it asks for, so the release that answered is
 # known by construction (upstream_version). Probed live 2026-09-26: /v12/ answers
 # exactly as /current/ does, /v11/ answers with different group ids, and an
-# unknown release (/v99/) is refused with a 302 rather than served. Bump this
+# unknown release (/v99/) is refused rather than served (a 302 then; a 404 since,
+# live 2026-12-17). Bump this
 # when OrthoDB publishes a new release; until then results stay on v12.
 ORTHODB_RELEASE = "v12"
 DEFAULT_TIMEOUT = 30.0

@@ -220,7 +220,8 @@ async def test_live_arabidopsis_family() -> None:
         r = await panther.lookup_locus(client, "AT1G01060", "arabidopsis")
     assert r["found"] is True
     assert r["family_id"].startswith("PTHR")
-    # The release comes from the same answer as the family (live 2026-09-26: 19).
+    # The release comes from the same answer as the family (live 2026-09-26: 19;
+    # 2026-12-17: 20).
     assert r["upstream_version"] and r["upstream_version"].isdigit(), r["upstream_version"]
 
 
@@ -239,6 +240,6 @@ async def test_live_a_mapped_gene_with_no_family_is_found_with_null_family() -> 
         unassigned = await panther.lookup_locus(client, "ATMG00940", "arabidopsis")
         classified = await panther.lookup_locus(client, "AT1G01060", "arabidopsis")
     assert unassigned["found"] is True
-    assert "AGI_LocusCode=ATMG00940" in unassigned["accession"], unassigned
+    assert "AGI_LocusCode=ATMG00940" in (unassigned["accession"] or ""), unassigned
     assert (unassigned["family_id"], unassigned["subfamily_id"]) == (None, None), unassigned
     assert classified["subfamily_id"].startswith(classified["family_id"] + ":SF"), classified
