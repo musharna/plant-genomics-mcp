@@ -23,7 +23,7 @@ from plant_genomics_mcp.errors import PlantGenomicsError, UpstreamUnavailableErr
 
 
 def _assembly_url(species: str) -> re.Pattern[str]:
-    return re.compile(rf"^https://rest\.ensembl\.org/info/assembly/{species}(\?.*)?$")
+    return re.compile(rf"^https://rest\.ensembl\.org/info/assembly/{species}(\?.*)?\Z")
 
 
 def _answer(regions: list[tuple[str, int, str]], karyotype: list[str], **extra) -> dict:

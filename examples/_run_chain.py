@@ -386,7 +386,7 @@ async def run_biological_context() -> dict[str, Any]:
 
 
 _UNIPROT_RE = __import__("re").compile(
-    r"^[OPQ][0-9][A-Z0-9]{3}[0-9]$|^[A-NR-Z][0-9][A-Z][A-Z0-9]{2}[0-9]$"
+    r"^[OPQ][0-9][A-Z0-9]{3}[0-9]\Z|^[A-NR-Z][0-9][A-Z][A-Z0-9]{2}[0-9]\Z"
 )
 
 
