@@ -253,6 +253,8 @@ async def test_live_the_pinned_release_selects_the_data_and_an_unknown_one_is_re
 
     /v11/ and /v12/ answer the same search with different group ids, so the
     reported release follows the data; /v99/ is refused, not served as current.
+    OrthoDB refused it with a 302 until 2026-12; it answers 404 now (live,
+    2026-12-17), so the check is the refusal naming /v99/, not one status.
     """
     async with httpx.AsyncClient() as client:
         v12 = await orthodb.lookup_locus(client, "AT1G01010", "arabidopsis", limit=1)
@@ -264,7 +266,8 @@ async def test_live_the_pinned_release_selects_the_data_and_an_unknown_one_is_re
     assert (v12["found"], v12["upstream_version"]) == (True, "v12"), v12
     assert (v11["found"], v11["upstream_version"]) == (True, "v11"), v11
     assert v12["group"]["id"] != v11["group"]["id"], (v12["group"], v11["group"])
-    assert "302" in str(refused.value), refused.value
+    assert "/v99/" in str(refused.value), refused.value
+    assert re.search(r"HTTP (302|404)\b", str(refused.value)), refused.value
 
 
 # --- member_count must describe the DATA, not the returned list -------------

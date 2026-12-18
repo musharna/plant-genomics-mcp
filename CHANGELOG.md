@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The ARF example's `genes.tsv` holds PANTHER release 20 subfamilies.**
+  Release 20 renumbered the subfamilies of 33 of its 114 rows and left one,
+  rice ARF7A (Os06g0702600), with none; each now holds the live value. The
+  dossier in `PAGE.md` and its `raw/` captures stay as run, against release 19.
+  Two live tests follow upstream changes: PANTHER now sends ATMG00940 with no
+  GO terms, and OrthoDB refuses an unknown release with a 404, not a 302.
 - **Patterns that check a whole value end in `\Z`, not `$`.** `$` also matches
   before a trailing newline. The one visible change: an AraGWAS study name that
   is a tuple repr followed by a newline is now returned as sent, not unwrapped.
