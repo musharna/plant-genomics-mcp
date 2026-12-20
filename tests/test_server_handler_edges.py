@@ -16,7 +16,9 @@ from typing import Any
 import httpx
 import pytest
 from mcp import Client, ClientSession
+from mcp.shared.exceptions import MCPError
 from mcp.shared.memory import create_client_server_memory_streams
+from mcp.types import INVALID_PARAMS, ErrorData
 
 from plant_genomics_mcp import prompts, quickgo, resources, server, uniprot
 from plant_genomics_mcp.errors import InvalidArguments
@@ -68,6 +70,27 @@ async def test_prompts_are_listed_and_rendered_through_a_client() -> None:
     # The client adds serverInfo under meta; the rest is what the prompt module rendered.
     assert rendered.model_dump(exclude={"meta"}) == direct.model_dump(exclude={"meta"})
     assert "AT1G01010" in rendered.messages[0].content.text  # type: ignore[union-attr]
+
+
+@pytest.mark.asyncio
+async def test_prompt_and_resource_refusals_reach_the_client_whole() -> None:
+    # mcp 2.4.0 sends any handler exception other than MCPError as a bare
+    # "Internal server error" (live nightly 50502996489), so both handlers raise
+    # MCPError with the message themselves.
+    async with Client(server.server) as client:
+        with pytest.raises(MCPError) as prompt_refusal:
+            await client.get_prompt("nope", {})
+        with pytest.raises(MCPError) as resource_refusal:
+            await client.read_resource("pgmcp://nope")
+        # The same session still serves both.
+        await client.get_prompt("analyze_locus", {"locus": "AT1G01010"})
+        await client.read_resource(_STATIC[0])
+    assert prompt_refusal.value.error == ErrorData(
+        code=INVALID_PARAMS, message="[NotFoundError] unknown prompt: 'nope'"
+    )
+    assert resource_refusal.value.error == ErrorData(
+        code=INVALID_PARAMS, message="unknown resource URI: pgmcp://nope"
+    )
 
 
 @pytest.mark.asyncio

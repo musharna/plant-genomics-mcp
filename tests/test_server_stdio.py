@@ -28,7 +28,7 @@ import sys
 import pytest
 from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
-from mcp.types import TextContent
+from mcp.types import INVALID_PARAMS, TextContent
 
 # Opt-in: the smoke test spawns a subprocess, costs ~500ms, and we don't
 # want it in the default `pytest -q` run.
@@ -253,7 +253,12 @@ async def test_get_biological_context_prompt_renders_chain(
 async def test_get_prompt_unknown_name_surfaces_typed_error(
     server_params: StdioServerParameters,
 ) -> None:
-    """Anti-rot guard for [NotFoundError] prefix on the prompts/get path."""
+    """Anti-rot guard for [NotFoundError] prefix on the prompts/get path.
+
+    mcp 2.4.0 began sending any handler exception other than MCPError as a
+    bare "Internal server error" (live nightly 50502996489); the server
+    re-raises its typed errors as MCPError so the prefix survives.
+    """
     from mcp.shared.exceptions import MCPError
 
     async with stdio_client(server_params) as (read, write):
@@ -264,6 +269,34 @@ async def test_get_prompt_unknown_name_surfaces_typed_error(
             assert "[NotFoundError]" in str(exc_info.value), (
                 f"missing typed prefix in: {exc_info.value!r}"
             )
+            assert "unknown prompt: 'nonexistent_prompt'" in str(exc_info.value)
+            assert exc_info.value.error.code == INVALID_PARAMS
+            # The same session still serves a real prompt.
+            result = await session.get_prompt("analyze_locus", {"locus": "AT1G01010"})
+            assert result.description and "AT1G01010" in result.description
+
+
+@pytest.mark.asyncio
+async def test_read_resource_unknown_uri_names_the_uri(
+    server_params: StdioServerParameters,
+) -> None:
+    """resources/read of an unknown URI says which URI, not "Internal server error"."""
+    from mcp.shared.exceptions import MCPError
+
+    from plant_genomics_mcp.resources import CACHE_STATS_URI
+
+    async with stdio_client(server_params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            with pytest.raises(MCPError) as exc_info:
+                await session.read_resource("pgmcp://no-such-resource")
+            assert "unknown resource URI: pgmcp://no-such-resource" in str(exc_info.value), (
+                f"got: {exc_info.value!r}"
+            )
+            assert exc_info.value.error.code == INVALID_PARAMS
+            # The same session still serves a real resource.
+            result = await session.read_resource(CACHE_STATS_URI)
+            assert result.contents and result.contents[0].uri == CACHE_STATS_URI
 
 
 @pytest.mark.asyncio

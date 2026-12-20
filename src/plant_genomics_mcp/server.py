@@ -90,6 +90,7 @@ from jsonschema.exceptions import best_match
 from mcp import types
 from mcp.server import Server, ServerRequestContext
 from mcp.server.stdio import stdio_server
+from mcp.shared.exceptions import MCPError
 
 from plant_genomics_mcp import (
     __version__,
@@ -128,7 +129,7 @@ from plant_genomics_mcp import (
     uniprot,
     uniprot_idmapping,
 )
-from plant_genomics_mcp.errors import InvalidArguments
+from plant_genomics_mcp.errors import InvalidArguments, PlantGenomicsError
 from plant_genomics_mcp.models import (
     AlphaFoldStructure,
     ArabidopsisNaturalVariation,
@@ -2832,6 +2833,11 @@ async def _read_resource(
     # 1.x accepted the SDK's ReadResourceContents helper straight back; 2.x
     # wants wire types, so map onto TextResourceContents here. Every resource
     # we serve is text (JSON or markdown) — bytes would need BlobResourceContents.
+    # mcp >= 2.4 sends only an MCPError's message to the client; any other
+    # exception reaches it as a bare "Internal server error", so an unknown
+    # URI is refused here, before the read, as MCPError.
+    if params.uri not in {resource.uri for resource in resources.RESOURCES}:
+        raise MCPError(code=types.INVALID_PARAMS, message=f"unknown resource URI: {params.uri}")
     contents = await resources.read_resource(params.uri)
     return types.ReadResourceResult(
         contents=[
@@ -2861,7 +2867,12 @@ async def _get_prompt(
     ctx: ServerRequestContext,
     params: types.GetPromptRequestParams,
 ) -> types.GetPromptResult:
-    return await prompts.get_prompt(params.name, params.arguments)
+    # mcp >= 2.4 sends only an MCPError's message to the client; re-raise ours
+    # as one so the [NotFoundError] prefix still reaches it.
+    try:
+        return await prompts.get_prompt(params.name, params.arguments)
+    except PlantGenomicsError as exc:
+        raise MCPError(code=types.INVALID_PARAMS, message=str(exc)) from exc
 
 
 # ---- dispatch ---------------------------------------------------------------

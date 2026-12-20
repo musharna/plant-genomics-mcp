@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Prompt and resource errors keep their text under mcp 2.4.** mcp 2.4.0 sends
+  any handler exception other than `MCPError` as a bare "Internal server error".
+  An unknown or malformed `prompts/get` now comes back as invalid params with its
+  `[NotFoundError]` text, and an unknown `resources/read` URI as invalid params
+  naming the URI.
 - **The ARF example's `genes.tsv` holds PANTHER release 20 subfamilies.**
   Release 20 renumbered the subfamilies of 33 of its 114 rows and left one,
   rice ARF7A (Os06g0702600), with none; each now holds the live value. The
