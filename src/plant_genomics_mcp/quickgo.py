@@ -50,30 +50,29 @@ class _FailureMemo:
     """The last failure of the search with taxonName, until it expires."""
 
     def __init__(self) -> None:
-        self._failed_at: float | None = None
-        self._reason = ""
+        # When it failed and why, as one value: they are set and cleared together.
+        self._failure: tuple[float, str] | None = None
 
     def record(self, reason: str) -> None:
-        self._failed_at = _clock()
-        self._reason = reason
+        self._failure = (_clock(), reason)
 
     def active(self) -> str | None:
         """Why the search with the name is being skipped, or None to try it."""
-        if self._failed_at is None:
+        if self._failure is None:
             return None
-        age = _clock() - self._failed_at
+        failed_at, reason = self._failure
+        age = _clock() - failed_at
         if age >= TAXON_NAME_FAILURE_TTL_S:
-            self._failed_at = None
+            self._failure = None
             return None
         return (
             f"QuickGO failed the search that asks for taxonName {age:.0f} s ago "
-            f"({self._reason}), so the search without it was sent instead; the "
+            f"({reason}), so the search without it was sent instead; the "
             f"search with it is tried again {TAXON_NAME_FAILURE_TTL_S - age:.0f} s from now"
         )
 
     def clear(self) -> None:
-        self._failed_at = None
-        self._reason = ""
+        self._failure = None
 
 
 _TAXON_NAME_FAILURE = _FailureMemo()

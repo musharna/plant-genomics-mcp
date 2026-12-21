@@ -2008,30 +2008,6 @@ diff = '''
 why = "unreachable: _search_shape's expect_count(\"numberOfHits\") refuses a non-integer count before the store, on both search paths (quickgo.py:115) (#352)"
 
 [[mutant]]
-function = "plant_genomics_mcp.quickgo.xǁ_FailureMemoǁ__init__"
-diff = '''
--    self._reason = ""
-+    self._reason = None
-'''
-why = "_reason is read only in active() while _failed_at is set, and only record() sets both together (quickgo.py:56-72) (#347)"
-
-[[mutant]]
-function = "plant_genomics_mcp.quickgo.xǁ_FailureMemoǁ__init__"
-diff = '''
--    self._reason = ""
-+    self._reason = "XXXX"
-'''
-why = "_reason is read only in active() while _failed_at is set, and only record() sets both together (quickgo.py:56-72) (#347)"
-
-[[mutant]]
-function = "plant_genomics_mcp.quickgo.xǁ_FailureMemoǁclear"
-diff = '''
--    self._reason = ""
-+    self._reason = "XXXX"
-'''
-why = "_reason is read only in active() while _failed_at is set, and only record() sets both together (quickgo.py:56-72)"
-
-[[mutant]]
 function = "plant_genomics_mcp.releases.x__ensembl"
 diff = '''
 -        headers={"Accept": "application/json"},
