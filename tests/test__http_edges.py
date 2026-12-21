@@ -14,7 +14,11 @@ import pytest
 from pytest_httpx import HTTPXMock
 
 from plant_genomics_mcp import _http
-from plant_genomics_mcp.errors import InvalidArguments, UpstreamUnavailableError
+from plant_genomics_mcp.errors import (
+    InvalidArguments,
+    PlantGenomicsError,
+    UpstreamUnavailableError,
+)
 from tests.test__http import _record_sleeps
 
 # ---------- decode_cursor ----------
@@ -124,6 +128,39 @@ async def test_an_exhausted_404_message_carries_the_first_200_characters_of_the_
         assert (
             await _http.request_with_retry(client, "GET", url, service="example")
         ).status_code == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [520, 521, 522, 523, 524, 525, 526, 530])
+async def test_a_cloudflare_origin_error_is_retried_then_reads_as_an_outage(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    """MaizeGDB down behind Cloudflare answered 522 and 523 in the 2026-12-21
+    live nightly; untyped and not retried, both read as regressions."""
+    sleeps = _record_sleeps(monkeypatch)
+    url = "https://example.test/origin-down"
+    page = "<!doctype html><title>temporarily unavailable</title>"
+    httpx_mock.add_response(url=url, status_code=status, text=page, is_reusable=True)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(UpstreamUnavailableError) as err:
+            await _http.request_with_retry(client, "GET", url, service="example")
+    assert str(err.value).endswith(f"example exhausted 3 retries (last HTTP {status})")
+    assert err.value.status == status
+    assert sleeps == [1.0, 2.0]
+    # Positive control: an origin back on the second try is an answer.
+    httpx_mock.reset()
+    httpx_mock.add_response(url=url, status_code=status, text=page)
+    httpx_mock.add_response(url=url, json={"ok": True})
+    async with httpx.AsyncClient() as client:
+        resp = await _http.request_with_retry(client, "GET", url, service="example")
+    assert resp.json() == {"ok": True}
+    # A 5xx that is no outage is still refused on the first answer.
+    httpx_mock.reset()
+    httpx_mock.add_response(url=url, status_code=501, text="not implemented")
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(PlantGenomicsError, match="example → HTTP 501") as other:
+            await _http.request_with_retry(client, "GET", url, service="example")
+    assert not isinstance(other.value, UpstreamUnavailableError)
 
 
 # ---------- messages that quote a body or an error ----------

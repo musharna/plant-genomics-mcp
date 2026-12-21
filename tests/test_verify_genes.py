@@ -316,6 +316,8 @@ def _skip_for_outage(reason: str) -> None:
     os.environ.get("PLANT_GENOMICS_MCP_LIVE") != "1",
     reason="set PLANT_GENOMICS_MCP_LIVE=1 to run (calls InterPro and PANTHER live)",
 )
+# Longer than its own deadline, which must fire first; the rest is for the probes.
+@pytest.mark.timeout(LIVE_DEADLINE_S + 240)
 def test_verify_genes_over_real_stdio_passes_the_manifest_and_catches_a_planted_bad_row(tmp_path):
     # Real-execution control for verify_genes.py itself (not just the
     # client): the checked-in genes.tsv must verify clean against the live
@@ -359,3 +361,15 @@ def test_verify_genes_over_real_stdio_passes_the_manifest_and_catches_a_planted_
     for tool, backends in BACKENDS.items():
         for name, url in backends:
             assert probe(url) is None, f"{tool}: {name} probe {url}"
+
+
+def test_the_live_checks_own_deadline_fires_before_its_pytest_cap():
+    """The nightly's --timeout=240 cut the live check off at its usual 3-4
+    minutes, so its deadline, which tells an outage from a slow run, never
+    fired (2026-12-19 and -21)."""
+    live = test_verify_genes_over_real_stdio_passes_the_manifest_and_catches_a_planted_bad_row
+    caps = [m.args[0] for m in live.pytestmark if m.name == "timeout"]
+    assert len(caps) == 1, "no cap of its own: the nightly's --timeout applies"
+    # Past the deadline every backend is probed, at up to 30 s each.
+    probes = sum(len(backends) for backends in BACKENDS.values())
+    assert caps[0] >= LIVE_DEADLINE_S + 30 * probes

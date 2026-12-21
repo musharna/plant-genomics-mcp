@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **A backend down behind Cloudflare is retried and typed as an outage.** HTTP
+  520-526 and 530 now retry like a 503 and end as `[UpstreamUnavailableError]`,
+  not an untyped error on the first answer.
 - **Prompt and resource errors keep their text under mcp 2.4.** mcp 2.4.0 sends
   any handler exception other than `MCPError` as a bare "Internal server error".
   An unknown or malformed `prompts/get` now comes back as invalid params with its

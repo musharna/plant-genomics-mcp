@@ -35,7 +35,8 @@ from plant_genomics_mcp.errors import (
 _RAISE = object()
 _RETRY_AFTER_CAP = 60.0
 _FIRST_BACKOFF = 1.0  # seconds before the first retry; doubles per attempt
-_RETRYABLE_STATUSES = (429, 500, 502, 503, 504)
+# 520-526 and 530 are Cloudflare's own: it could not reach the origin (MaizeGDB, 2026-12-21).
+_RETRYABLE_STATUSES = (429, 500, 502, 503, 504, *range(520, 527), 530)
 
 # Outbound response-size ceiling (env-tunable). Responses are streamed, so a
 # body larger than this is refused BEFORE it is fully buffered (audit L4): a
@@ -512,9 +513,8 @@ async def request_with_retry(
             and not_found_400_pattern.search(resp.text)
         ):
             raise NotFoundError(f"{service} → HTTP 400 (not found): {resp.text[:200]}")
-        # 429 and 5xx never get here: they are _RETRYABLE_STATUSES, so they
-        # retry or break to the "exhausted" raises below (#96: the raises for
-        # them that stood here were unreachable, and their mutants survived).
+        # _RETRYABLE_STATUSES never get here: they retry or break to the
+        # "exhausted" raises below (#96: raises for them here were unreachable).
         # A 403 left here is a refusal no request of ours can get past, not a
         # fault in it: Planteome refused a GitHub runner in the 2026-09-30
         # nightly while answering this host, and untagged it read as a
